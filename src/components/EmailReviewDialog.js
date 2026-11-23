@@ -44,7 +44,7 @@ export default function EmailReviewDialog() {
       const preference = await emailApi(`/preferences/${value.event}`);
       let next = value;
       if (preference?.templateId && value.templateOptions.some(option => option.id === preference.templateId)) {
-        const selected = await emailApi(value._id ? `/drafts/${value._id}/preview` : '/review-preview', { method: 'POST', body: JSON.stringify({ event: value.event, values: value.values, templateId: preference.templateId }) });
+        const selected = await emailApi(value._id ? `/drafts/${value._id}/preview` : '/review-preview', { method: 'POST', body: JSON.stringify({ event: value.event, values: value.values, templateId: preference.templateId, ...(value.trailId ? { trailId: value.trailId, trailAudience: value.trailAudience } : {}) }) });
         next = { ...value, ...selected, templatePreviewSubject: selected.subject, templatePreviewHtml: selected.html };
       }
       // Send via is not remembered per reviewer: it opens on the action's own setting (defaultChannel).
@@ -78,7 +78,7 @@ export default function EmailReviewDialog() {
   const locked = !!draft?.delivery?.lockedAt || draft?.status === 'failed' || draft?.status === 'sending';
   const preview = async body => {
     setBusy(true); setPreviewError(''); setTemplateNotice('');
-    try { return await emailApi(draft._id ? `/drafts/${draft._id}/preview` : '/review-preview', { method: 'POST', body: JSON.stringify({ ...(!draft._id ? { event: draft.event, values: draft.values, templateId: templateId === 'current' ? undefined : templateId } : {}), ...body }) }); }
+    try { return await emailApi(draft._id ? `/drafts/${draft._id}/preview` : '/review-preview', { method: 'POST', body: JSON.stringify({ ...(!draft._id ? { event: draft.event, values: draft.values, templateId: templateId === 'current' ? undefined : templateId, ...(draft.trailId ? { trailId: draft.trailId, trailAudience: draft.trailAudience } : {}) } : {}), ...body }) }); }
     catch (err) { setPreviewError(err.message); return null; }
     finally { setBusy(false); }
   };
@@ -119,7 +119,7 @@ export default function EmailReviewDialog() {
     let stale = false;
     const timer = setTimeout(async () => {
       try {
-        const value = await emailApi(draft._id ? `/drafts/${draft._id}/preview` : '/review-preview', { method: 'POST', body: JSON.stringify({ ...(!draft._id ? { event: draft.event, values: draft.values, templateId: templateId === 'current' ? undefined : templateId } : {}), subject, subjectDoc, doc: reviewDoc }) });
+        const value = await emailApi(draft._id ? `/drafts/${draft._id}/preview` : '/review-preview', { method: 'POST', body: JSON.stringify({ ...(!draft._id ? { event: draft.event, values: draft.values, templateId: templateId === 'current' ? undefined : templateId, ...(draft.trailId ? { trailId: draft.trailId, trailAudience: draft.trailAudience } : {}) } : {}), subject, subjectDoc, doc: reviewDoc }) });
         if (!stale) { setHtml(value.html); setPreviewError(''); }
       } catch (err) { if (!stale) setPreviewError(err.message); }
     }, 700);
@@ -133,27 +133,28 @@ export default function EmailReviewDialog() {
     if (busy || locked || (action !== 'new' && !templateMeta)) return;
     setBusy(true); setPreviewError('');
     try {
+      const trailFields = draft.trailId ? { trailId: draft.trailId, trailAudience: draft.trailAudience } : {};
       if (action === 'delete') {
-        await emailApi(`/templates/${templateMeta.id}`, { method: 'DELETE', body: JSON.stringify({ expectedUpdatedAt: templateMeta.revision, replacementTemplateId: replacementId || undefined }) });
+        await emailApi(`/templates/${templateMeta.id}`, { method: 'DELETE', body: JSON.stringify({ expectedUpdatedAt: templateMeta.revision, replacementTemplateId: replacementId || undefined, ...trailFields }) });
         setDraft(current => ({ ...current, templateOptions: current.templateOptions.filter(option => option.id !== templateMeta.id) }));
         setTemplateMeta(null); setTemplateId('current'); setTemplateAction('');
         await remember({ templateId: null }); setTemplateNotice('Template deleted. Your current message is kept.'); return;
       }
-      const updated = await emailApi(action === 'new' ? '/templates' : `/templates/${templateMeta.id}`, { method: action === 'new' ? 'POST' : action === 'rename' ? 'PATCH' : 'PUT', body: JSON.stringify(action === 'rename' ? { name: templateName.trim(), expectedUpdatedAt: templateMeta.revision } : { event: draft.event, ...(action === 'new' && templateMeta ? { sourceTemplateId: templateMeta.id } : {}), name: action === 'new' ? templateName.trim() : templateMeta.name, expectedUpdatedAt: templateMeta?.revision, subject, subjectDoc, doc: reviewDoc }) });
+      const updated = await emailApi(action === 'new' ? '/templates' : `/templates/${templateMeta.id}`, { method: action === 'new' ? 'POST' : action === 'rename' ? 'PATCH' : 'PUT', body: JSON.stringify(action === 'rename' ? { name: templateName.trim(), expectedUpdatedAt: templateMeta.revision, event: draft.event, ...trailFields } : { event: draft.event, ...(action === 'new' && templateMeta ? { sourceTemplateId: templateMeta.id } : {}), name: action === 'new' ? templateName.trim() : templateMeta.name, expectedUpdatedAt: templateMeta?.revision, subject, subjectDoc, doc: reviewDoc, ...trailFields }) });
       setTemplateMeta({ id: updated._id, name: updated.name, revision: updated.updatedAt });
       setTemplateId(updated._id);
       setDraft(current => ({ ...current, templateOptions: [...(current.templateOptions || []).filter(option => option.id !== updated._id), { id: updated._id, name: updated.name, system: !!updated.system }] }));
       setTemplateNotice(action === 'new' ? 'New template saved. Original unchanged.' : action === 'rename' ? 'Template renamed. Message edits are kept separately.' : 'Template updated.');
       if (action !== 'rename') setDirty(false);
       setTemplateAction(''); await remember({ templateId: updated._id });
-      const refreshed = await emailApi(draft._id ? `/drafts/${draft._id}/preview` : '/review-preview', { method: 'POST', body: JSON.stringify({ event: draft.event, values: draft.values, templateId: updated._id, subject, subjectDoc, doc: reviewDoc }) });
+      const refreshed = await emailApi(draft._id ? `/drafts/${draft._id}/preview` : '/review-preview', { method: 'POST', body: JSON.stringify({ event: draft.event, values: draft.values, templateId: updated._id, subject, subjectDoc, doc: reviewDoc, ...trailFields }) });
       setHtml(refreshed.html);
     } catch (error) { setPreviewError(error.message); }
     finally { setBusy(false); }
   };
   const finish = async choice => {
     if (busy) return;
-    const decision = { choice, subject, ...(subjectDoc ? { subjectDoc } : {}), doc: reviewDoc, ...(channel ? { channels: channel } : {}), ...(options.length ? { templateId } : {}) };
+    const decision = { choice, subject, ...(subjectDoc ? { subjectDoc } : {}), doc: reviewDoc, ...(channel ? { channels: channel } : {}), ...(options.length ? { templateId } : {}), ...(draft.trailId ? { trailId: draft.trailId, trailAudience: draft.trailAudience } : {}) };
     if (draft._id) {
       setBusy(true); setPreviewError('');
       try {

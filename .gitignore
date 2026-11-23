@@ -30,3 +30,5 @@ yarn-error.log*
 # Isolated verification build output
 /build-website-preview/
 /.responsive-verification-build/
+.vercel
+.env*
