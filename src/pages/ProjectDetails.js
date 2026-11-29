@@ -906,7 +906,7 @@ const ProjectDetails = ({ isAdminView = false }) => {
             </div>
           )}
 
-          {!isAdminView && !isOrderCancelled && !hasPendingPayment && order.hasUnpaidInvoice && (
+          {!isAdminView && !isOrderCancelled && !hasPendingPayment && !shouldShowPaymentAlert && !order?.paymentDueAlert && order.hasUnpaidInvoice && (
             <div className={g(
               'mb-6 rounded-2xl border border-amber-300 bg-amber-50 p-4', 'mb-6 rounded-2xl border border-[var(--badge-pending-border)] bg-[var(--badge-pending-bg)] p-4 backdrop-blur-md')}>
               <p className={g('text-base font-semibold text-amber-800', 'text-base font-semibold text-[var(--badge-pending-fg)]')}>
@@ -973,7 +973,7 @@ const ProjectDetails = ({ isAdminView = false }) => {
                 )}
 
                 <div className="grid grid-cols-2 items-stretch">
-                <aside className={g('h-[620px] border-r border-[var(--glass-border)]', 'relative h-[620px] border-r border-[var(--glass-border)]')}>
+                <aside className={g('min-h-[540px] border-r border-[var(--glass-border)]', 'relative min-h-[540px] border-r border-[var(--glass-border)]')}>
                   <div className="flex h-full min-h-0 flex-col p-4">
                       {/* Donut on the left, the snapshot facts it summarises on the right,
                           with the actions sitting under those facts. */}
@@ -1100,7 +1100,7 @@ const ProjectDetails = ({ isAdminView = false }) => {
                           </span>
                         </div>
 
-                        <div className="mt-2 min-h-0 flex-1 overflow-auto pr-1">
+                        <div className="mt-2 max-h-[320px] overflow-auto pr-1">
                           <UploadedDataList
                             uploads={uploadHistory}
                             loading={uploadHistoryLoading}
@@ -1114,7 +1114,7 @@ const ProjectDetails = ({ isAdminView = false }) => {
                   </div>
                 </aside>
 
-                <section className={g('min-w-0 h-[620px]', 'relative min-w-0 h-[620px]')}>
+                <section className={g('min-w-0 min-h-[540px]', 'relative min-w-0 min-h-[540px]')}>
                   <div className="flex h-full min-h-0 flex-col p-4">
                     <div className={g('flex flex-col gap-2 border-b border-[var(--glass-border)] pb-4 sm:flex-row sm:items-center sm:justify-between', 'flex flex-col gap-2 border-b border-[var(--glass-border)] pb-4 sm:flex-row sm:items-center sm:justify-between')}>
                       <div>
@@ -1126,7 +1126,7 @@ const ProjectDetails = ({ isAdminView = false }) => {
                       </span>
                     </div>
 
-                    <div ref={timelineRef} className="mt-3 flex-1 min-h-0 overflow-auto pr-1">
+                    <div ref={timelineRef} className="mt-3 max-h-[620px] flex-1 min-h-0 overflow-auto pr-1">
                       <div className="relative pl-2">
                         <div className="space-y-2">
                           {timelineNodes.map((node) => {
@@ -1219,14 +1219,39 @@ const ProjectDetails = ({ isAdminView = false }) => {
 
                   {!isAdminView ? (
                     <div className="relative mt-4 space-y-3">
-                      {!portalUploadsOff && <button
-                        type="button"
-                        onClick={() => setUpdateModalOpen(true)}
-                        className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-accent-solid px-4 py-3 text-base font-semibold text-accent-on-solid transition hover:bg-accent-solid-hover"
-                      >
-                        <Upload className="h-4 w-4" />
-                        Upload Data
-                      </button>}
+                      {portalUploadsOff ? (
+                        <p className="rounded-2xl border border-[var(--glass-border)] bg-[var(--glass-bg)] px-4 py-2.5 text-center text-sm text-[var(--text-secondary)]">
+                          This package includes progress updates only. No files are needed from you.
+                        </p>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setUpdateModalOpen(true)}
+                          disabled={isUploadLocked}
+                          title={uploadLockMeta.title}
+                          className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-accent-solid px-4 py-3 text-base font-semibold text-accent-on-solid transition hover:bg-accent-solid-hover disabled:cursor-not-allowed disabled:bg-slate-400 disabled:hover:bg-slate-400"
+                        >
+                          {isOrderCancelled ? (
+                            <>
+                              <X className="h-4 w-4" />
+                              Project Cancelled
+                            </>
+                          ) : isProjectComplete ? (
+                            <>
+                              <Check className="h-4 w-4" />
+                              Project Completed
+                            </>
+                          ) : (
+                            <>
+                              <Upload className="h-4 w-4" />
+                              Upload Data
+                              {uploadLockMeta.badge && (
+                                <span className="ml-1 rounded-full bg-[var(--glass-bg-strong)] px-2 py-0.5 text-xs font-semibold">{uploadLockMeta.badge}</span>
+                              )}
+                            </>
+                          )}
+                        </button>
+                      )}
                       {order.projectLink && order.projectLink.trim() !== '' ? (
                         <a
                           href={order.projectLink}

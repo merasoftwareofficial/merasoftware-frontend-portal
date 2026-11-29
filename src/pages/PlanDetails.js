@@ -16,7 +16,6 @@ import { isInvoicePayable } from '../helpers/invoicePresentation';
 import { getNextCycleOutcome, getTimeUntilText, getTermRemainingText, CYCLE_OUTCOME } from '../helpers/servicePlanCycle';
 import { goToCustomerReturn } from '../helpers/customerReturnNavigation';
 import UploadedDataList from '../components/UploadedDataList';
-import PlanUpdateCards from '../components/PlanUpdateCards';
 import OrderLinkStrip from '../components/OrderLinkStrip';
 import PaymentAlert from '../components/PaymentAlert';
 import { downloadAuthenticatedFile } from '../helpers/downloadFile';
@@ -346,6 +345,22 @@ const PlanDetails = ({ isProjectServiceView = false }) => {
   const filesPerRequest = isServiceKind
     ? Number(plan.servicePlanSnapshot?.filesLimit || 0)
     : 0;
+  const nextPeriodSummary = isServiceKind
+    ? nextCycle.outcome === CYCLE_OUTCOME.RETURNS
+      ? {
+          label: nextCycle.totalCycles ? `Period ${nextCycle.cycleNumber + 1} of ${nextCycle.totalCycles}` : 'Next period',
+          value: `Starts ${formatDate(nextCycle.returnsOn)}`,
+        }
+      : nextCycle.outcome === CYCLE_OUTCOME.FINISHED
+        ? { label: 'Current period', value: 'Last period of this plan' }
+        : null
+    : null;
+  const nextReleaseDate = isServiceKind &&
+    plan.uploadAllowance &&
+    Number(plan.uploadAllowance.cycleLimit || 0) > Number(plan.uploadAllowance.limit || 0) &&
+    plan.uploadAllowance.nextReleaseAt
+    ? formatDate(plan.uploadAllowance.nextReleaseAt)
+    : null;
 
   return (
     <DashboardLayout user={user}>
@@ -472,14 +487,9 @@ const PlanDetails = ({ isProjectServiceView = false }) => {
               </section>
             )}
 
-            {/* One card per update of this period (owner decision Q7). */}
-            {isServiceKind && plan.servicePlanSnapshot?.capability === 'upload_data' && (
-              <PlanUpdateCards plan={plan} uploads={requests} />
-            )}
-
-            {/* Desktop 3-column layout, same skeleton as ProjectDetails.js */}
-            <div className="relative hidden lg:grid lg:grid-cols-[280px_minmax(0,1fr)_360px] lg:items-stretch">
-              <aside className="relative h-[620px] border-r border-[var(--glass-border)]">
+            {/* Desktop 2-column layout: compact donut + plan facts on the left, full-width upload list on the right */}
+            <div className="relative hidden lg:grid lg:grid-cols-[280px_minmax(0,1fr)] lg:items-stretch">
+              <aside className="relative min-h-[540px] border-r border-[var(--glass-border)]">
                 <div className="flex h-full min-h-0 flex-col p-4">
                   <div className="flex items-center justify-center">
                       <div className="relative flex h-40 w-40 items-center justify-center">
@@ -622,17 +632,25 @@ const PlanDetails = ({ isProjectServiceView = false }) => {
                             <p className="mt-0.5 text-base font-semibold text-[var(--text-primary)]">{filesPerRequest}</p>
                           </div>
                         )}
+                        {nextReleaseDate && (
+                          <div className="rounded-2xl border border-[var(--glass-border)] bg-[var(--glass-bg)] px-4 py-2.5">
+                            <p className="text-sm text-[var(--text-secondary)]">Next updates open</p>
+                            <p className="mt-0.5 text-base font-semibold text-[var(--text-primary)]">{nextReleaseDate}</p>
+                          </div>
+                        )}
+                        {nextPeriodSummary && (
+                          <div className="rounded-2xl border border-[var(--glass-border)] bg-[var(--glass-bg)] px-4 py-2.5">
+                            <p className="text-sm text-[var(--text-secondary)]">{nextPeriodSummary.label}</p>
+                            <p className="mt-0.5 text-base font-semibold text-[var(--text-primary)]">{nextPeriodSummary.value}</p>
+                          </div>
+                        )}
                       </div>
                     </div>
                 </div>
               </aside>
 
-              {/* Upload history. Was a two-column split — a list of requests on the left
-                  and a details pane on the right that only filled once a row was picked.
-                  Both halves are now one UploadedDataList, the same component the project
-                  page and the admin workspace render, so every surface shows the same
-                  records and offers the same zip download. */}
-              <section className="relative min-w-0 h-[620px]">
+              {/* Upload history — full width on the right using the shared UploadedDataList. */}
+              <section className="relative min-w-0 min-h-[540px]">
                 <div className="flex h-full min-h-0 flex-col p-4">
                   {/* One heading, not three. This was an eyebrow ("Uploaded Data"), a heading
                       ("Everything you have sent on this plan") and a counter chip ("1 request")
@@ -724,6 +742,18 @@ const PlanDetails = ({ isProjectServiceView = false }) => {
                       <div className="rounded-2xl border border-[var(--glass-border)] bg-[var(--glass-bg)] p-3">
                         <p className="text-sm text-[var(--text-secondary)]">Files at once</p>
                         <p className="mt-1 text-base font-semibold text-[var(--text-primary)]">{filesPerRequest}</p>
+                      </div>
+                    )}
+                    {nextReleaseDate && (
+                      <div className="rounded-2xl border border-[var(--glass-border)] bg-[var(--glass-bg)] p-3">
+                        <p className="text-sm text-[var(--text-secondary)]">Next updates open</p>
+                        <p className="mt-1 text-base font-semibold text-[var(--text-primary)]">{nextReleaseDate}</p>
+                      </div>
+                    )}
+                    {nextPeriodSummary && (
+                      <div className="rounded-2xl border border-[var(--glass-border)] bg-[var(--glass-bg)] p-3">
+                        <p className="text-sm text-[var(--text-secondary)]">{nextPeriodSummary.label}</p>
+                        <p className="mt-1 text-base font-semibold text-[var(--text-primary)]">{nextPeriodSummary.value}</p>
                       </div>
                     )}
                   </div>

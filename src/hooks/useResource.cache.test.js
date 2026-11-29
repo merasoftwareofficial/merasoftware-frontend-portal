@@ -235,8 +235,12 @@ test('rapid route transition keeps live feed connected so cached order details o
     }
     await act(async () => root.render(<Detail />));
     expect(sources).toHaveLength(1);
+    // Initial SSE ready reconciles any pre-connect in-flight read; once the reconciled read finishes,
+    // the cache entry is fresh while the feed remains connected.
     await act(async () => sources[0].onmessage({ data: JSON.stringify({ type: 'ready' }) }));
     await act(async () => reply(requests[0], 'cached-order'));
+    await act(async () => new Promise(resolve => setTimeout(resolve, 250)));
+    await act(async () => reply(requests[1], 'cached-order'));
     expect(container.textContent).toBe('cached-order');
 
     // Simulate navigating away and back within the grace window.
@@ -244,6 +248,7 @@ test('rapid route transition keeps live feed connected so cached order details o
     await act(async () => root.render(<Detail />));
     expect(sources).toHaveLength(1);
     expect(sources[0].closed).toBe(false);
+    expect(requests).toHaveLength(2);
     expect(container.textContent).toBe('cached-order');
   } finally {
     await act(async () => root.render(null));

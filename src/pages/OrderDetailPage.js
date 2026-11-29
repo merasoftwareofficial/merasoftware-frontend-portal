@@ -264,31 +264,30 @@ const OrderDetailPage = () => {
                 </div>
               </div>
             ) : (
-            <div className="relative grid w-full grid-cols-1 gap-5 lg:grid-cols-2">
+            <div className={`relative grid w-full grid-cols-1 gap-6 ${visibleInvoices.length > 0 ? 'lg:grid-cols-2' : ''}`}>
 
-              {/* "Plan Snapshot" was the system naming its own data structure. The card
-                  holds dates and how the order is paid, so it says that instead. */}
-              <Surface tone="subtle" radius="panel" className="p-5">
+              {/* Document-style divider rows inside the main panel — no nested box-in-box clutter. */}
+              <div>
                 <h3 className="mb-3 text-lg font-semibold text-[var(--text-primary)]">Your plan</h3>
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between rounded-2xl bg-[var(--glass-bg-subtle)] px-4 py-2.5 text-base">
+                <div className="divide-y divide-[var(--divider)] border-y border-[var(--glass-border)]">
+                  <div className="flex items-center justify-between gap-3 py-3 text-base">
                     <span className="text-[var(--text-secondary)]">Start Date</span>
                     <span className="font-medium text-[var(--text-primary)]">{formatDate(startDate)}</span>
                   </div>
 
                   {isRecurringPlan ? (
                     <>
-                      <div className="flex items-center justify-between rounded-2xl bg-[var(--glass-bg-subtle)] px-4 py-2.5 text-base">
+                      <div className="flex items-center justify-between gap-3 py-3 text-base">
                         <span className="text-[var(--text-secondary)]">End Date</span>
                         <span className="font-medium text-[var(--text-primary)]">{formatDate(endDate)}</span>
                       </div>
-                      <div className="flex items-center justify-between rounded-2xl bg-[var(--glass-bg-subtle)] px-4 py-2.5 text-base">
+                      <div className="flex items-center justify-between gap-3 py-3 text-base">
                         <span className="text-[var(--text-secondary)]">Payment Due Date</span>
                         <span className="font-medium text-[var(--text-primary)]">
                           {formatDate(order.monthlyLimitResetDate || order.currentMonthExpiryDate)}
                         </span>
                       </div>
-                      <div className="flex items-center justify-between rounded-2xl bg-[var(--glass-bg-subtle)] px-4 py-2.5 text-base">
+                      <div className="flex items-center justify-between gap-3 py-3 text-base">
                         <span className="text-[var(--text-secondary)]">Payment Cycle</span>
                         <span className="font-medium text-[var(--text-primary)]">Monthly</span>
                       </div>
@@ -296,7 +295,7 @@ const OrderDetailPage = () => {
                   ) : (
                     // "Installments (3)" counted the parts inside a field labelled Payment
                     // Method, where the question is how it was paid, not how many rows exist.
-                    <div className="flex items-center justify-between rounded-2xl bg-[var(--glass-bg-subtle)] px-4 py-2.5 text-base">
+                    <div className="flex items-center justify-between gap-3 py-3 text-base">
                       <span className="text-[var(--text-secondary)]">How you paid</span>
                       <span className="font-medium text-[var(--text-primary)]">
                         {order.isPartialPayment ? 'In parts' : 'In full'}
@@ -305,23 +304,23 @@ const OrderDetailPage = () => {
                   )}
                 </div>
                 {/* What was agreed when this was bought: price, included work, terms. */}
-                <div className="mt-3"><PackageDetails order={order} /></div>
+                <div className="mt-4"><PackageDetails order={order} /></div>
                 {/* A custom project has no package agreement: its category and add-on terms, frozen when it was created. */}
                 {!order?.projectSnapshot?.salesAgreement && order?.projectSnapshot?.terms?.length > 0 && (
-                  <div className="mt-3">
+                  <div className="mt-4">
                     <h3 className="text-base font-bold text-[var(--text-primary)]">Terms &amp; conditions</h3>
                     <ul className="mt-2 list-disc space-y-1 pl-5 text-[var(--text-secondary)]">
                       {order.projectSnapshot.terms.map((line, index) => <li key={index} className="break-words">{line}</li>)}
                     </ul>
                   </div>
                 )}
-              </Surface>
+              </div>
 
               {/* Invoice history — shown whenever this order has any invoice records */}
               {visibleInvoices.length > 0 && (
-                <Surface tone="subtle" radius="panel" className="p-5">
+                <div className="lg:border-l lg:border-[var(--glass-border)] lg:pl-6">
                   <h3 className="mb-3 text-lg font-semibold text-[var(--text-primary)]">Your bills</h3>
-                  <div className="space-y-3">
+                  <div className="space-y-2.5">
                     {visibleInvoices.map((invoice) => {
                       // A project_final invoice is a statement of the whole project, not an amount
                       // to collect — its installments are billed separately. Showing it a "Due"
@@ -365,7 +364,7 @@ const OrderDetailPage = () => {
                       );
                     })}
                   </div>
-                </Surface>
+                </div>
               )}
             </div>
             )}

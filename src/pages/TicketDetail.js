@@ -6,7 +6,7 @@ import { format } from 'date-fns';
 import { ArrowLeft, Send, User, Check, X, AlertTriangle } from 'lucide-react';
 import { toast } from 'sonner';
 import SummaryApi from '../common';
-import TriangleMazeLoader from '../components/TriangleMazeLoader';
+import GlassPageState from '../components/GlassPageState';
 import DashboardLayout from '../components/DashboardLayout';
 import Surface from '../components/Surface';
 import Badge from '../components/Badge';
@@ -146,8 +146,11 @@ const TicketDetail = ({ isAdmin = false }) => {
   if (loading) {
     return (
       <DashboardLayout user={userDetails}>
-        <div className="flex justify-center items-center p-12">
-          <TriangleMazeLoader />
+        <div className="relative flex min-h-[calc(100vh-4rem)] items-center justify-center px-4 py-10 sm:px-6 lg:px-8">
+          <div className="pointer-events-none absolute inset-0 bg-[var(--scrim)]" />
+          <div className="relative w-full max-w-md">
+            <GlassPageState message="Loading ticket details…" />
+          </div>
         </div>
       </DashboardLayout>
     );
@@ -259,40 +262,30 @@ const TicketDetail = ({ isAdmin = false }) => {
           </div>
         </div>
 
-        {/* Status History Timeline */}
-        <div className="relative mb-8">
-          <h2 className="text-sm font-medium text-[var(--text-muted)] mb-4">Status History</h2>
-
-          <div className="relative">
-            {/* Line that connects all the timeline events */}
-            <div className="absolute h-full w-0.5 bg-[var(--glass-bg-strong)] left-2.5 top-0"></div>
-
-            {/* Timeline events */}
-            <div className="space-y-6 relative">
-              {ticket.statusHistory?.map((status, index) => (
-                <div key={index} className="flex items-start">
-                  {/* A timeline dot IS a status, so it keeps its colour — but
-                      amber-500/60 and emerald-500/60 were picked against the dark
-                      page. The badge tokens invert for light mode. */}
-                  <div className={`
-                    z-10 h-5 w-5 flex-shrink-0 rounded-full border
-                    ${status.status === 'pending' ? 'border-[var(--badge-pending-border)] bg-[var(--badge-pending-fg)]' : ''}
-                    ${status.status === 'open' ? 'border-[var(--glass-border-strong)] bg-[var(--glass-bg-strong)]' : ''}
-                    ${status.status === 'closed' ? 'border-[var(--badge-success-border)] bg-[var(--badge-success-fg)]' : ''}
-                  `}></div>
-                  <div className="ml-4">
-                    <p className="text-base font-medium text-[var(--text-primary)] capitalize">
-                      {status.status}
-                    </p>
-                    <p className="text-sm text-[var(--text-secondary)]">
-                      {formatDateTime(status.timestamp)}
-                    </p>
-                  </div>
+        {/* Compact Status History strip so Conversation stays immediately visible */}
+        {ticket.statusHistory?.length > 0 && (
+          <div className="relative mb-6 border-y border-[var(--glass-border)] py-3.5">
+            <h2 className="mb-2.5 text-sm font-medium text-[var(--text-muted)]">Status History</h2>
+            <div className="flex flex-wrap items-center gap-2">
+              {ticket.statusHistory.map((status, index) => (
+                <div
+                  key={index}
+                  className="inline-flex items-center gap-2 rounded-full border border-[var(--glass-border)] bg-[var(--glass-bg-subtle)] px-3 py-1 text-sm"
+                >
+                  <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${
+                    status.status === 'pending'
+                      ? 'bg-[var(--badge-pending-fg)]'
+                      : status.status === 'closed'
+                        ? 'bg-[var(--badge-success-fg)]'
+                        : 'bg-[var(--text-secondary)]'
+                  }`} />
+                  <span className="font-medium capitalize text-[var(--text-primary)]">{status.status}</span>
+                  <span className="text-xs text-[var(--text-muted)]">{formatDateTime(status.timestamp)}</span>
                 </div>
               ))}
             </div>
           </div>
-        </div>
+        )}
 
         {/* Conversation */}
         <div className="relative mb-2">
