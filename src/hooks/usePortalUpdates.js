@@ -5,14 +5,21 @@ import { markAllStale, noteChanges, setFeedConnected } from '../utils/resourceCa
 // One transport per visible tab for every migrated domain. Queues hold only
 // invalidation identifiers and are cleared on identity changes/disconnect.
 const subscribers = new Set();
-let source, timer, reconnectTimer, reconcile = false;
+let source, timer, reconnectTimer, disconnectTimer, listenersAttached = false, reconcile = false;
 const resources = new Map();
 let connectionStatus = 'connecting';
 function status(value) { connectionStatus = value; for (const listener of subscribers) listener.status(value); }
+function detachListeners() {
+  if (!listenersAttached) return;
+  listenersAttached = false;
+  document.removeEventListener('visibilitychange', visible);
+  window.removeEventListener('online', visible);
+}
 function reset() {
   setFeedConnected(false);
   source?.close(); source = null;
   clearTimeout(timer); timer = null; clearTimeout(reconnectTimer); reconnectTimer = null;
+  clearTimeout(disconnectTimer); disconnectTimer = null;
   resources.clear(); reconcile = false;
 }
 function schedule(message) {
@@ -74,12 +81,28 @@ export function usePortalUpdates(onUpdate, domains = [], id) {
     const selected = JSON.parse(domainKey);
     if (!selected.length) return;
     const listener = { status: setLiveStatus, domains: selected, id: id ? String(id) : null, update: () => callback.current() };
+    clearTimeout(disconnectTimer); disconnectTimer = null;
     subscribers.add(listener); setLiveStatus(connectionStatus);
-    if (subscribers.size === 1) { document.addEventListener('visibilitychange', visible); window.addEventListener('online', visible); }
+    if (!listenersAttached) {
+      listenersAttached = true;
+      document.addEventListener('visibilitychange', visible);
+      window.addEventListener('online', visible);
+    }
     connect();
     return () => {
       subscribers.delete(listener);
-      if (!subscribers.size) { reset(); connectionStatus = 'connecting'; document.removeEventListener('visibilitychange', visible); window.removeEventListener('online', visible); }
+      if (!subscribers.size) {
+        if (!source && !reconnectTimer) {
+          reset(); connectionStatus = 'connecting'; detachListeners();
+        } else {
+          // Keep the live stream alive briefly across route transitions so customer pages
+          // (which mount their own layout) do not kill SSE and invalidate fresh cache on every click.
+          disconnectTimer = setTimeout(() => {
+            disconnectTimer = null;
+            if (!subscribers.size) { reset(); connectionStatus = 'connecting'; detachListeners(); }
+          }, 1000);
+        }
+      }
     };
   }, [domainKey, id]);
   return liveStatus;

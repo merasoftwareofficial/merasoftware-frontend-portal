@@ -9,7 +9,7 @@ import SummaryApi from '../common';
 import Context from '../context';
 import displayINRCurrency from '../helpers/displayCurrency';
 import DashboardLayout from '../components/DashboardLayout';
-import TriangleMazeLoader from '../components/TriangleMazeLoader';
+import GlassPageState from '../components/GlassPageState';
 import Surface from '../components/Surface';
 import Badge from '../components/Badge';
 import GlassButton from '../components/GlassButton';
@@ -251,8 +251,11 @@ const InvoiceDetailPage = () => {
   if (loading) {
     return (
       <DashboardLayout user={user}>
-        <div className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center">
-          <TriangleMazeLoader />
+        <div className="relative flex min-h-[calc(100vh-4rem)] items-center justify-center px-4 py-10 sm:px-6 lg:px-8">
+          <div className="pointer-events-none absolute inset-0 bg-[var(--scrim)]" />
+          <div className="relative w-full max-w-md">
+            <GlassPageState message="Loading invoice details…" />
+          </div>
         </div>
       </DashboardLayout>
     );

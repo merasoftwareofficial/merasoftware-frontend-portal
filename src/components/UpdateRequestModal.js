@@ -32,8 +32,10 @@ const UpdateRequestModal = ({ plan, onClose, onSubmitSuccess }) => {
   // modal and the controller cannot disagree about what is being uploaded against.
   const isProjectUpload = !plan?.isServicePlan && plan?.isWebsiteProject === true;
 
+  const planId = plan?._id;
+  const isPlanService = Boolean(plan?.isServicePlan);
   useEffect(() => {
-    if (plan?.isServicePlan) return;
+    if (isPlanService) return;
     // A project uploads against ITSELF. Its portal access during development is
     // unlimited — it has no service to spend and none to pick. Borrowing one here is
     // what made a project upload land on an unrelated service order, spending that
@@ -45,7 +47,7 @@ const UpdateRequestModal = ({ plan, onClose, onSubmitSuccess }) => {
       setUploadServices(services);
       setSelectedServiceId(services[0]?._id || '');
     }).catch(() => toast.error('Could not load upload services.'));
-  }, [plan, isProjectUpload]);
+  }, [planId, isPlanService, isProjectUpload]);
   const selectedService = uploadServices.find((service) => service._id === selectedServiceId) || null;
   // Each kind states its own cap: a service's is frozen on its order, a project has its
   // own, and only a legacy plan uses the legacy number.

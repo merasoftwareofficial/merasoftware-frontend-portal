@@ -4,7 +4,7 @@ import { ArrowLeft, ChevronRight, FileText } from 'lucide-react';
 import { useResource } from '../hooks/useResource';
 import SummaryApi from '../common';
 import DashboardLayout from '../components/DashboardLayout';
-import TriangleMazeLoader from '../components/TriangleMazeLoader';
+import GlassPageState from '../components/GlassPageState';
 import Surface from '../components/Surface';
 import Badge from '../components/Badge';
 import GlassButton from '../components/GlassButton';
@@ -66,7 +66,7 @@ const OrderDetailPage = () => {
   const location = useLocation();
   const [order, setOrder] = useState(null);
   const [invoices, setInvoices] = useState([]);
-  const detail = useResource(`${SummaryApi.orderDetails.url}/${encodeURIComponent(orderId)}`, setOrder);
+  const detail = useResource(`${SummaryApi.orderDetails.url}/${encodeURIComponent(orderId)}`, setOrder, { eventId: orderId });
   const billing = useResource(`${SummaryApi.myInvoices.url}?orderId=${encodeURIComponent(orderId)}`, next => setInvoices(Array.isArray(next) ? next : []));
   const loading = detail.loading || billing.loading;
   const [user, setUser] = useState(null);
@@ -116,8 +116,11 @@ const OrderDetailPage = () => {
   if (loading) {
     return (
       <DashboardLayout user={user}>
-        <div className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center">
-          <TriangleMazeLoader />
+        <div className="relative flex min-h-[calc(100vh-4rem)] items-center justify-center px-4 py-10 sm:px-6 lg:px-8">
+          <div className="pointer-events-none absolute inset-0 bg-[var(--scrim)]" />
+          <div className="relative w-full max-w-md">
+            <GlassPageState message="Loading order details…" />
+          </div>
         </div>
       </DashboardLayout>
     );

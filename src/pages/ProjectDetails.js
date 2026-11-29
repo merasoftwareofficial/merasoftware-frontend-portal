@@ -13,6 +13,7 @@ import { toast } from 'sonner';
 import { getOrderCategoryLabel, getOrderDisplayName } from '../helpers/orderPresentation';
 import SummaryApi from '../common';
 import TriangleMazeLoader from '../components/TriangleMazeLoader';
+import GlassPageState from '../components/GlassPageState';
 import DashboardLayout from '../components/DashboardLayout';
 import UpdateRequestModal from '../components/UpdateRequestModal';
 import PaymentAlert from '../components/PaymentAlert';
@@ -421,7 +422,7 @@ const ProjectDetails = ({ isAdminView = false }) => {
         if (order.isPartialPayment) {
           checkPaymentStatus(mappedOrder);
         }
-  });
+  }, { eventId: orderId });
   useEffect(() => { if (uploadError || orderError) toast.error(uploadError || orderError); }, [uploadError, orderError]);
 
   // Soft refresh after the customer pays — InvoiceDetailPage sets a sessionStorage
@@ -618,13 +619,18 @@ const ProjectDetails = ({ isAdminView = false }) => {
   if (loading) {
     return (
       <Shell {...shellProps}>
-        {/* Shared with the admin view (no isAdminView gate), so this backdrop is left
-            as-is: theming it would change admin markup. */}
-        <div className="fixed inset-0 bg-black bg-opacity-10 flex items-center justify-center z-50">
-          <div className="rounded-lg p-8">
-            <TriangleMazeLoader />
+        {isAdminView ? (
+          <div className="flex min-h-[60vh] items-center justify-center p-8">
+            <TriangleMazeLoader label="Loading project details…" />
           </div>
-        </div>
+        ) : (
+          <div className="relative flex min-h-[calc(100vh-4rem)] items-center justify-center px-4 py-10 sm:px-6 lg:px-8">
+            <div className="pointer-events-none absolute inset-0 bg-[var(--scrim)]" />
+            <div className="relative w-full max-w-md">
+              <GlassPageState message="Loading project details…" />
+            </div>
+          </div>
+        )}
       </Shell>
     );
   }

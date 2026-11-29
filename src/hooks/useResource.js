@@ -39,6 +39,7 @@ export function useResource(url, onData, { revision, paginated = false, eventId,
   const [error, setError] = useState('');
   const [confirmed, setConfirmed] = useState(false);
   const [expired, setExpired] = useState(false);
+  const [hasLoaded, setHasLoaded] = useState(false);
   const key = cacheKey(scope, url, paginated);
   const request = useCallback((background = true, append = false) => {
     const current = state.current;
@@ -80,12 +81,13 @@ export function useResource(url, onData, { revision, paginated = false, eventId,
             setSnapshot({ key, data }); setConfirmed(!cacheRead?.stale && !current.again); setExpired(false);
             current.result = data; current.depth = depth; current.updatedAt = Date.now();
             if (paginated) paginationWindow.current = { key, depth };
-            current.loaded = true; setError(''); setLoading(false);
+            current.loaded = true; setHasLoaded(true); setError(''); setLoading(false);
             append = false; setLoadingMore(false); setRefreshing(current.again);
           } catch (failure) {
             if (state.current !== current || current.controller.signal.aborted || failure.name === 'AbortError') return;
-            // It no longer exists: the kept answer must not stand in for it.
-            if (cache && (cache.confirmedOnly || [401, 403, 404].includes(failure.status))) { removeCache(key); setConfirmed(false); callback.current?.(null, true); setSnapshot({ key, data: undefined }); setExpired(true); }
+            // Clear retained data if initial confirmation fails or the server revokes access (401/403/404).
+            // Transient errors during a background refresh keep the already-loaded screen intact.
+            if (cache && ((cache.confirmedOnly && !current.loaded) || [401, 403, 404].includes(failure.status))) { removeCache(key); setConfirmed(false); setHasLoaded(false); callback.current?.(null, true); setSnapshot({ key, data: undefined }); setExpired(true); }
             setError(failure.message || 'Could not refresh data.');
             // Honor an actual invalidation received during a failed page read.
             // No automatic network retry without that explicit pending signal.
@@ -107,14 +109,14 @@ export function useResource(url, onData, { revision, paginated = false, eventId,
   useLayoutEffect(() => {
     const depth = paginated && paginationWindow.current?.key === key ? paginationWindow.current.depth : 1;
     const current = { key, controller: new AbortController(), pending: null, loaded: false, again: false, depth, result: null };
-    state.current = current; setError(''); setLoading(Boolean(url)); setRefreshing(false); setLoadingMore(false); setConfirmed(false); setExpired(false);
+    state.current = current; setError(''); setLoading(Boolean(url)); setRefreshing(false); setLoadingMore(false); setConfirmed(false); setExpired(false); setHasLoaded(false);
     const kept = cache && url ? readCache(key) : null;
     if (kept) {
       callback.current?.(kept.data, true);
       setSnapshot({ key, data: kept.data }); setLoading(false); setConfirmed(kept.fresh);
       current.result = kept.data;
       current.updatedAt = Date.now() - (cacheAge(key) || 0);
-      if (kept.fresh) current.loaded = true;
+      if (kept.fresh) { current.loaded = true; setHasLoaded(true); }
       else { current.cached = true; void refresh(true); }
     } else if (url) void refresh(false);
     return () => { state.current = null; current.controller.abort(); };
@@ -139,5 +141,5 @@ export function useResource(url, onData, { revision, paginated = false, eventId,
     return () => { clearInterval(timer); document.removeEventListener('visibilitychange', check); window.removeEventListener('focus', check); };
   }, [cache, key, refresh]);
   const liveStatus = usePortalUpdates(refresh, resourceDomains(url), eventId);
-  return { liveStatus, data: snapshot.key === key ? snapshot.data : undefined, refresh, loadMore, loading: loading || (expired && !error) || Boolean(cache?.confirmedOnly && url && !confirmed && !error), refreshing, loadingMore, error, confirmed, expired };
+  return { liveStatus, data: snapshot.key === key ? snapshot.data : undefined, refresh, loadMore, loading: loading || (expired && !error) || Boolean(cache?.confirmedOnly && url && !confirmed && !hasLoaded && !error), refreshing, loadingMore, error, confirmed, expired };
 }

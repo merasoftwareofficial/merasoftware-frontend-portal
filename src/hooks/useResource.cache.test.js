@@ -187,3 +187,67 @@ test('customer order details block actions until a stale entry is checked', asyn
   expect(container.textContent).toBe('error');
   expect(container.textContent).not.toContain('new detail');
 });
+
+test('background refresh on confirmedOnly order details keeps visible screen and survives transient 503', async () => {
+  setResourceIdentity({ _id: 'customer-bg', role: 'customer' });
+  function Detail() {
+    const { data, loading, refreshing, refresh } = useResource('/api/order-details/bg-safe');
+    return (
+      <div>
+        <span>{loading ? 'checking' : `${data?.value || 'empty'}${refreshing ? ':refreshing' : ''}`}</span>
+        <button onClick={() => refresh()}>Refresh</button>
+      </div>
+    );
+  }
+  await act(async () => root.render(<Detail />));
+  expect(container.textContent).toContain('checking');
+  await act(async () => reply(requests[0], 'loaded'));
+  expect(container.textContent).toContain('loaded');
+
+  // Background refresh (focus / SSE / reconnect) must not unmount the screen into loading.
+  await act(async () => container.querySelector('button').click());
+  expect(container.textContent).toContain('loaded:refreshing');
+  expect(container.textContent).not.toContain('checking');
+
+  // Transient 503 during background refresh must preserve the already-loaded screen.
+  await act(async () => requests[1].resolve({ ok: false, status: 503, json: async () => ({ message: 'Temporary error' }) }));
+  expect(container.textContent).toContain('loaded');
+  expect(container.textContent).not.toContain('checking');
+
+  await act(async () => container.querySelector('button').click());
+  await act(async () => reply(requests[2], 'updated'));
+  expect(container.textContent).toContain('updated');
+});
+
+test('rapid route transition keeps live feed connected so cached order details open without loading', async () => {
+  const OriginalEventSource = global.EventSource;
+  const sources = [];
+  class FakeEventSource {
+    constructor(url) { this.url = url; this.closed = false; sources.push(this); }
+    close() { this.closed = true; }
+  }
+  global.EventSource = FakeEventSource;
+  try {
+    setResourceIdentity({ _id: 'customer-nav', role: 'customer' });
+    function Detail() {
+      const { data, loading } = useResource('/api/order-details/nav-safe');
+      return <span>{loading ? 'checking' : data?.value}</span>;
+    }
+    await act(async () => root.render(<Detail />));
+    expect(sources).toHaveLength(1);
+    await act(async () => sources[0].onmessage({ data: JSON.stringify({ type: 'ready' }) }));
+    await act(async () => reply(requests[0], 'cached-order'));
+    expect(container.textContent).toBe('cached-order');
+
+    // Simulate navigating away and back within the grace window.
+    await act(async () => root.render(null));
+    await act(async () => root.render(<Detail />));
+    expect(sources).toHaveLength(1);
+    expect(sources[0].closed).toBe(false);
+    expect(container.textContent).toBe('cached-order');
+  } finally {
+    await act(async () => root.render(null));
+    setResourceIdentity(null);
+    global.EventSource = OriginalEventSource;
+  }
+});

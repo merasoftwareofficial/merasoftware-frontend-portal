@@ -8,7 +8,7 @@ import {
   ArrowLeft, Clock, CalendarClock, AlertTriangle, Lock, Upload,
 } from 'lucide-react';
 import DashboardLayout from '../components/DashboardLayout';
-import TriangleMazeLoader from '../components/TriangleMazeLoader';
+import GlassPageState from '../components/GlassPageState';
 import UpdateRequestModal from '../components/UpdateRequestModal';
 import SummaryApi from '../common';
 import { isPlanItem } from '../helpers/orderType';
@@ -185,7 +185,7 @@ const PlanDetails = ({ isProjectServiceView = false }) => {
     if (!next) { setPlan(null); return; }
     if (!isPlanItem(next)) { navigate(`/project-details/${orderId}`, { replace: true, state: location.state }); return; }
     setPlan(next);
-  });
+  }, { eventId: orderId });
   const history = useResource(`${SummaryApi.orderUploads.url}/${orderId}/uploads`, next => setRequests(next || []));
   const loading = detail.loading || history.loading;
   const notFound = Boolean(detail.error && !plan);
@@ -236,9 +236,10 @@ const PlanDetails = ({ isProjectServiceView = false }) => {
   if (loading) {
     return (
       <DashboardLayout user={user}>
-        <div className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center">
-          <div className="rounded-lg p-8">
-            <TriangleMazeLoader />
+        <div className="relative flex min-h-[calc(100vh-4rem)] items-center justify-center px-4 py-10 sm:px-6 lg:px-8">
+          <div className="pointer-events-none absolute inset-0 bg-[var(--scrim)]" />
+          <div className="relative w-full max-w-md">
+            <GlassPageState message="Loading plan details…" />
           </div>
         </div>
       </DashboardLayout>
