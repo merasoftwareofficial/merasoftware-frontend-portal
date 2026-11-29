@@ -17,6 +17,7 @@ import CustomerWorkspaceTabs from '../components/CustomerWorkspaceTabs';
 import displayINRCurrency from '../helpers/displayCurrency';
 import { isOrderApproved } from '../helpers/orderVisibility';
 import PaymentStatusChip from '../components/PaymentStatusChip';
+import PaymentAlert from '../components/PaymentAlert';
 import Badge from '../components/Badge';
 import GlassButton from '../components/GlassButton';
 import { OrderList } from '../components/OrderListRow';
@@ -385,6 +386,16 @@ const OrdersPage = () => {
               Everything you have bought, and where each one stands.
             </p>
           </div>
+
+          {orders.some((o) => Boolean(o.paymentDueAlert)) && (
+            <div className="mt-6 space-y-2">
+              {orders
+                .filter((o) => Boolean(o.paymentDueAlert))
+                .map((o) => (
+                  <PaymentAlert key={`due-${o._id}`} paymentDueAlert={o.paymentDueAlert} />
+                ))}
+            </div>
+          )}
 
           <OrderList
             className="mt-10"

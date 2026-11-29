@@ -901,3 +901,23 @@ code {
     transform: translateY(20px);
   }
 }
+
+/* Brand Logo Interaction SSOT (matches merasoftware Header/Footer/Admin) */
+.brand-logo-link {
+  transition: opacity 0.18s ease, transform 0.09s ease;
+}
+.brand-logo-link:hover {
+  opacity: 0.82;
+}
+.brand-logo-link:active {
+  transform: scale(0.95);
+  opacity: 0.76;
+}
+@media (prefers-reduced-motion: reduce) {
+  .brand-logo-link {
+    transition: none;
+  }
+  .brand-logo-link:active {
+    transform: none;
+  }
+}

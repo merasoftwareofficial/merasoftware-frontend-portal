@@ -6,6 +6,7 @@ import DashboardLayout from '../components/DashboardLayout';
 import CustomerPageHeader from '../components/CustomerPageHeader';
 import GlassPageState from '../components/GlassPageState';
 import Surface from '../components/Surface';
+import { stripFormattedText } from '../helpers/formattedText';
 import { AnimatedSection, getStaggerDelay } from '../components/PageMotion';
 import useServerNow from '../hooks/useServerNow';
 import { formatCurrency } from '../helpers/paymentLedger';
@@ -79,7 +80,7 @@ const StartProjectRequest = () => {
                                 </div>
                               )}
                               <h2 className="text-xl font-bold tracking-tight text-[var(--text-primary)]">{item.name}</h2>
-                              {item.description && <p className="line-clamp-3 text-base text-[var(--text-secondary)]">{item.description}</p>}
+                              {item.description && <p className="line-clamp-3 text-base text-[var(--text-secondary)]">{stripFormattedText(item.description)}</p>}
                             </div>
                             <div className="relative flex items-baseline gap-2">
                               <strong className="text-2xl font-bold text-[var(--text-primary)]">{formatCurrency(item.price)}</strong>

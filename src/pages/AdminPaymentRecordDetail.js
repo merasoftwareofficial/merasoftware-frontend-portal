@@ -9,6 +9,7 @@ import { getTransactionPaymentLabel } from "../helpers/paymentLedger";
 import { getOrderDisplayName } from "../helpers/orderPresentation";
 import { getPaymentMethodText, isFreeInvoice, isComplimentaryInvoice, COMPLIMENTARY_INVOICE_LABEL } from "../helpers/invoicePresentation";
 import PaymentMethodFields from "../components/PaymentMethodFields";
+import RejectionReasonPicker from "../components/RejectionReasonPicker";
 import { createPaymentEntry, getPaymentEntryError, toPaymentRequest } from "../helpers/paymentMethodRules";
 import { adminReturnState, getAdminReturnTarget } from "../helpers/adminReturnNavigation";
 
@@ -443,17 +444,13 @@ const SinglePaymentRecordDetail = () => {
                         >
                           {actionLoading === "approve" ? "Approving..." : "Accept Payment"}
                         </button>
-                        <label className="block">
-                          <span className="text-sm font-semibold text-slate-700">Reject reason</span>
-                          <textarea
-                            value={rejectionReason}
-                            onChange={(event) => setRejectionReason(event.target.value)}
-                            disabled={Boolean(actionLoading)}
-                            rows={3}
-                            placeholder="Wrong UPI reference, amount mismatch, duplicate payment, etc."
-                            className="mt-2 w-full resize-none rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none focus:border-rose-400 disabled:cursor-not-allowed disabled:opacity-60"
-                          />
-                        </label>
+                        <RejectionReasonPicker
+                          label="Reject reason"
+                          value={rejectionReason}
+                          onChange={setRejectionReason}
+                          disabled={Boolean(actionLoading)}
+                          placeholder="Wrong UPI reference, amount mismatch, duplicate payment, etc."
+                        />
                         <button
                           type="button"
                           onClick={() => setConfirmAction("reject")}
@@ -1013,10 +1010,14 @@ const PaymentOrderHistory = ({ customerId, orderId }) => {
                     ) : null}
 
                     {["transaction", "projectApproval"].includes(actionTarget.type) ? (
-                      <label className="mt-5 block">
-                        <span className="text-sm font-semibold text-slate-700">Rejection reason</span>
-                        <textarea value={rejectionReason} onChange={(event) => setRejectionReason(event.target.value)} disabled={actionSubmitting} rows={3} placeholder="Required only when rejecting" className="mt-2 w-full resize-none rounded-xl border border-slate-200 px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-rose-400" />
-                      </label>
+                      <RejectionReasonPicker
+                        className="mt-5"
+                        label="Rejection reason"
+                        value={rejectionReason}
+                        onChange={setRejectionReason}
+                        disabled={actionSubmitting}
+                        placeholder="Required only when rejecting"
+                      />
                     ) : null}
 
                     <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">

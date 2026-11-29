@@ -588,6 +588,10 @@ const SummaryApi = {
             url: `${backendDomain}/api/wallet/delete-transaction`,
             method: "delete"
         },
+        paymentRejectionReasons: {
+            url: `${backendDomain}/api/admin/payment-rejection-reasons`,
+            method: "get"
+        },
     },
     // Monthly Invoice APIs
     invoices: {

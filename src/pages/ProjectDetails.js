@@ -833,6 +833,10 @@ const ProjectDetails = ({ isAdminView = false }) => {
             />
           )}
 
+          {!isAdminView && !isOrderCancelled && !shouldShowPaymentAlert && !order?.hasPendingPayment && order?.paymentDueAlert && (
+            <PaymentAlert paymentDueAlert={order.paymentDueAlert} />
+          )}
+
           {/* Exactly ONE payment banner renders, chosen by what is actually true — never two.
               Order matters: "money submitted, awaiting approval" is the more specific state and
               wins over "payment still due".

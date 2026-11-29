@@ -1,4 +1,5 @@
 import { getResourceScope } from '../utils/resourceClient';
+import RejectionReasonPicker from '../components/RejectionReasonPicker';
 import { useResource } from '../hooks/useResource';
 import { useListScroll } from '../hooks/useListScroll';
 import { buildCycleInstallmentPreview, buildInstallmentPreview, installmentName } from '../helpers/projectInstallments';
@@ -3907,10 +3908,14 @@ const PaymentOrderHistorySubpage = ({ customerId, orderId, onBack }) => {
                 ) : null}
 
                 {(actionTarget.type === "transaction" || actionTarget.type === "projectApproval") ? (
-                  <label className="mt-5 block">
-                    <span className="text-sm font-semibold text-slate-700">Rejection reason</span>
-                    <textarea value={rejectionReason} onChange={(event) => setRejectionReason(event.target.value)} disabled={actionSubmitting} rows={3} placeholder="Required only when rejecting" className="mt-2 w-full resize-none rounded-xl border border-slate-200 px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-rose-400" />
-                  </label>
+                  <RejectionReasonPicker
+                    className="mt-5"
+                    label="Rejection reason"
+                    value={rejectionReason}
+                    onChange={setRejectionReason}
+                    disabled={actionSubmitting}
+                    placeholder="Required only when rejecting"
+                  />
                 ) : null}
 
                 <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
@@ -4179,6 +4184,9 @@ const CreateProjectForClientForm = ({ clientName, customerId, onCancel, onCreate
   const [extendBusy, setExtendBusy] = useState(false);
   // Start date (back-dating, both modes): empty = now. Sent as billingDate (backend adminCreateProjectOrder.js).
   const [startDate, setStartDate] = useState("");
+  // Payment due date (both modes): auto-filled from Start date + package/offer dueDays; admin can override.
+  const [dueDate, setDueDate] = useState("");
+  const [dueDateTouched, setDueDateTouched] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -4487,6 +4495,29 @@ const CreateProjectForClientForm = ({ clientName, customerId, onCancel, onCreate
   const startDateValue = startDate ? new Date(startDate) : null;
   const startDateInvalid = Boolean(startDateValue && (!Number.isFinite(startDateValue.getTime()) || startDateValue.getTime() > Date.now() + 60000));
   useEffect(() => { if (selectedReservation) setStartDate(""); }, [selectedReservation]);
+  const formatLocalDateInput = (dateObj) => {
+    const d = new Date(dateObj);
+    if (!Number.isFinite(d.getTime())) return "";
+    d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+    return d.toISOString().slice(0, 10);
+  };
+  const effectiveDueDays = selectedOffer?.paymentPolicy && selectedOffer.paymentPolicy.mode !== "current"
+    ? Number(selectedOffer.paymentPolicy.dueDays || 0)
+    : 0;
+  useEffect(() => { setDueDateTouched(false); }, [packageId, offerSlug]);
+  useEffect(() => {
+    if (dueDateTouched) return;
+    if (effectiveDueDays > 0) {
+      const base = startDateValue && !startDateInvalid ? startDateValue : new Date();
+      setDueDate(formatLocalDateInput(new Date(base.getTime() + effectiveDueDays * 86400000)));
+    } else if (startDateValue && !startDateInvalid) {
+      setDueDate(formatLocalDateInput(startDateValue));
+    } else {
+      setDueDate("");
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [effectiveDueDays, startDate, dueDateTouched, startDateInvalid]);
+  const dueDateInPast = Boolean(!isFree && dueDate && new Date(`${dueDate}T23:59:59`).getTime() < Date.now());
   // A back-dated monthly plan whose first cycle has already ended: its next bill is raised at once (renewal run)
   // and the plan pauses until it is paid. Said before creating so it is not a surprise.
   const firstCycleEnd = isMonthly && startDateValue && monthlyChoice ? (() => { const end = new Date(startDateValue); end.setMonth(end.getMonth() + (CYCLE_MONTHS[monthlyChoice.billingCycle] || 1)); return end; })() : null;
@@ -4559,6 +4590,7 @@ const CreateProjectForClientForm = ({ clientName, customerId, onCancel, onCreate
       endedOfferSlug: endedOfferActive ? endedPackageOffer.slug : undefined,
       endedOfferReason: endedOfferActive ? endedOfferReason.trim() : undefined,
       billingDate: startDateValue && !selectedReservation ? startDateValue.toISOString() : undefined,
+      dueDate: !isFree && dueDate ? new Date(`${dueDate}T23:59:59`).toISOString() : undefined,
       priceAdjustment: isPricedSelection ? adjustmentAmount : 0,
       adjustmentLabel: isPricedSelection && adjustmentAmount !== 0 ? adjustmentLabel.trim() : "",
       recordPayment: recordsPayment
@@ -4846,6 +4878,24 @@ const CreateProjectForClientForm = ({ clientName, customerId, onCancel, onCreate
         <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
           Cycle 1 ended on {indiaDate(firstCycleEnd)}. The next cycle's bill will be raised at once and the plan paused until it is paid — record that payment after creating, if the client has paid.
         </p>
+      ) : null}
+      {!isFree ? (
+        <div className="pt-3 space-y-1.5">
+          <label htmlFor="create-due-date" className={projectFormLabelClassName}>
+            Payment due date <span className="font-normal normal-case tracking-normal text-slate-400">(optional — {effectiveDueDays > 0 ? `auto-filled: +${effectiveDueDays} days` : "leave empty for start date"})</span>
+          </label>
+          <input id="create-due-date" type="date" className={projectFormInputClassName} value={dueDate}
+            onChange={event => { setDueDateTouched(true); setDueDate(event.target.value); }} />
+          {dueDateInPast ? (
+            <p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+              This payment due date is in the past. If payment is not recorded now, set a future due date so reminders and overdue pause work cleanly.
+            </p>
+          ) : dueDate ? (
+            <p className="text-sm text-slate-600">
+              Unpaid bill will be due on {indiaDate(`${dueDate}T12:00:00`)}.{dueDateTouched && effectiveDueDays > 0 ? " (Custom override)" : ""}
+            </p>
+          ) : null}
+        </div>
       ) : null}
     </div>
   );
@@ -6137,12 +6187,12 @@ const WorkspaceDetailSubpage = ({
 
               {approvalMode === "reject" ? (
                 <div className="mt-4 rounded-2xl border border-rose-200 bg-white p-4">
-                  <label className={projectFormLabelClassName}>Rejection Reason</label>
-                  <input
-                    type="text"
-                    className={projectFormInputClassName}
+                  <RejectionReasonPicker
+                    label="Rejection Reason"
                     value={approvalRejectReason}
-                    onChange={(event) => setApprovalRejectReason(event.target.value)}
+                    onChange={setApprovalRejectReason}
+                    disabled={approvalSubmitting}
+                    rows={2}
                     placeholder="Reason shown to the customer"
                   />
                   <button

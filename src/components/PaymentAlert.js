@@ -5,7 +5,15 @@ import Surface from './Surface';
 import GlassButton from './GlassButton';
 import { installmentName } from '../helpers/projectInstallments';
 
+const formatShortDate = (value) => {
+  if (!value) return '';
+  const d = new Date(value);
+  if (!Number.isFinite(d.getTime())) return '';
+  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+};
+
 const PaymentAlert = ({
+  paymentDueAlert,
   installmentNumber,
   installment,
   installmentCount,
@@ -16,6 +24,76 @@ const PaymentAlert = ({
   onClick
 }) => {
   const navigate = useNavigate();
+
+  if (paymentDueAlert) {
+    const isDanger = paymentDueAlert.kind === 'overdue' || paymentDueAlert.isPaused || paymentDueAlert.deactivationDaysRemaining !== null;
+    const amountText = `\u20B9${Number(paymentDueAlert.amountDue || 0).toLocaleString('en-IN')}`;
+    const label = paymentDueAlert.orderName || 'your plan';
+    let title;
+    let body;
+    let ctaLabel = 'Pay Now';
+
+    if (paymentDueAlert.deactivationDaysRemaining !== null && paymentDueAlert.deactivationDaysRemaining !== undefined) {
+      const d = Number(paymentDueAlert.deactivationDaysRemaining);
+      title = `Deactivating in ${d} day${d === 1 ? '' : 's'} — ${label}`;
+      body = `Payment of ${amountText} is overdue. Pay now to keep your plan active.`;
+    } else if (paymentDueAlert.isPaused) {
+      title = `Plan Paused — Payment Overdue (${label})`;
+      body = `Your payment due date has passed. Pay ${amountText} to reactivate your plan immediately.`;
+      ctaLabel = 'Pay Now to Reactivate';
+    } else if (paymentDueAlert.kind === 'overdue') {
+      const d = Math.max(1, Number(paymentDueAlert.daysOverdue || 1));
+      const g = Number(paymentDueAlert.graceDaysRemaining || 0);
+      title = `Payment Overdue — ${label}`;
+      if (g > 0 && paymentDueAlert.isServicePlan) {
+        body = `Payment of ${amountText} is overdue. Pay within ${g} day${g === 1 ? '' : 's'} before your plan pauses.`;
+      } else if (g > 0 && paymentDueAlert.graceEndAction === 'auto_cancel') {
+        body = `Payment of ${amountText} is overdue. Pay within ${g} day${g === 1 ? '' : 's'} before this unpaid order expires.`;
+      } else {
+        body = `Payment of ${amountText} is overdue by ${d} day${d === 1 ? '' : 's'}. Complete payment to avoid interruption.`;
+      }
+    } else if (paymentDueAlert.kind === 'due_today') {
+      title = `Payment Due Today — ${label}`;
+      body = `Payment of ${amountText} is due today. Complete payment to keep your service running smoothly.`;
+    } else {
+      const d = Math.max(1, Number(paymentDueAlert.daysRemaining || 1));
+      title = `Payment Due in ${d} day${d === 1 ? '' : 's'} — ${label}`;
+      body = `Upcoming payment of ${amountText} is due on ${formatShortDate(paymentDueAlert.dueDate)}.`;
+    }
+
+    const handlePayDue = () => {
+      if (onClick) {
+        onClick(paymentDueAlert);
+        return;
+      }
+      if (paymentDueAlert.installmentNumber && paymentDueAlert.orderId) {
+        navigate(`/installment-payment/${paymentDueAlert.orderId}/${paymentDueAlert.installmentNumber}`);
+        return;
+      }
+      if (paymentDueAlert.invoiceId) {
+        navigate(`/invoice-detail/${paymentDueAlert.invoiceId}`);
+      }
+    };
+
+    return (
+      <Surface tone="subtle" radius="panel" className="mb-4 p-4">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-3">
+            <span className={`badge ${isDanger ? 'badge-error' : 'badge-pending'} mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full`}>
+              <AlertCircle className="h-4 w-4" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <h3 className="text-sm font-semibold text-[var(--text-primary)]">{title}</h3>
+              <p className="mt-1 text-sm text-[var(--text-secondary)]">{body}</p>
+            </div>
+          </div>
+          <GlassButton variant="primary" onClick={handlePayDue} className="shrink-0 self-start sm:self-center">
+            {ctaLabel}
+          </GlassButton>
+        </div>
+      </Surface>
+    );
+  }
  
   const handleMakePayment = () => {
     if (onClick) {

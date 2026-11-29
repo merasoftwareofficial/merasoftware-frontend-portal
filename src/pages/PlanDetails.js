@@ -1,4 +1,5 @@
 import { useResource } from '../hooks/useResource';
+import { stripFormattedText } from '../helpers/formattedText';
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import { useSelector } from 'react-redux';
@@ -17,6 +18,7 @@ import { goToCustomerReturn } from '../helpers/customerReturnNavigation';
 import UploadedDataList from '../components/UploadedDataList';
 import PlanUpdateCards from '../components/PlanUpdateCards';
 import OrderLinkStrip from '../components/OrderLinkStrip';
+import PaymentAlert from '../components/PaymentAlert';
 import { downloadAuthenticatedFile } from '../helpers/downloadFile';
 
 const formatDate = (date) => {
@@ -384,6 +386,10 @@ const PlanDetails = ({ isProjectServiceView = false }) => {
             </div>
           </div>
 
+          {plan?.paymentDueAlert && (
+            <PaymentAlert paymentDueAlert={plan.paymentDueAlert} />
+          )}
+
           <div className="relative overflow-hidden rounded-[1.75rem] border border-[var(--glass-border-strong)] bg-[var(--glass-bg)] shadow-[var(--card-shadow)] backdrop-blur-2xl backdrop-saturate-150">
             <div className="pointer-events-none absolute inset-x-0 top-0 h-1/2 bg-gradient-to-b from-[var(--glass-sheen)] to-transparent" />
 
@@ -398,7 +404,7 @@ const PlanDetails = ({ isProjectServiceView = false }) => {
             {plan.isServicePlan && (
               <section className="relative border-b border-[var(--glass-border)] px-5 py-4 text-[var(--text-primary)] sm:px-6">
                 <p className="text-sm text-[var(--text-secondary)]">
-                  {product.formattedDescriptions?.[0]?.content?.replace(/<[^>]*>/g, '') || plan.salesPackage?.package?.description || 'No additional information for this plan.'}
+                  {stripFormattedText(product.formattedDescriptions?.[0]?.content) || stripFormattedText(plan.salesPackage?.package?.description) || 'No additional information for this plan.'}
                 </p>
 
                 {serviceActionMessage && (

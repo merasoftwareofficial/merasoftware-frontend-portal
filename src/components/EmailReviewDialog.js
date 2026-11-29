@@ -40,7 +40,7 @@ export default function EmailReviewDialog() {
   const loadRemembered = useCallback(async value => {
     load(value); setBusy(true);
     try {
-      if (!value.event || !value.templateOptions || value.delivery?.lockedAt || ['failed', 'sending'].includes(value.status)) return;
+      if (!value.event || !value.templateOptions || value.trailId || value.delivery?.lockedAt || ['failed', 'sending'].includes(value.status)) return;
       const preference = await emailApi(`/preferences/${value.event}`);
       let next = value;
       if (preference?.templateId && value.templateOptions.some(option => option.id === preference.templateId)) {
@@ -100,7 +100,7 @@ export default function EmailReviewDialog() {
     await applyTemplate(id);
   };
   const remember = async fields => {
-    if (!draft.event || !draft.templateOptions) return;
+    if (!draft.event || !draft.templateOptions || draft.trailId) return;
     try { await emailApi(`/preferences/${draft.event}`, { method: 'PUT', body: JSON.stringify(fields) }); }
     catch { setTemplateNotice('Selection applies now, but could not be remembered. Choose it again to retry.'); }
   };
@@ -175,12 +175,25 @@ export default function EmailReviewDialog() {
     <dialog ref={dialogRef} aria-label="Preparing message" aria-busy="true" onCancel={event => event.preventDefault()} className="w-[min(680px,95vw)] rounded-2xl p-6 shadow-xl backdrop:bg-black/50">
       <h2 className="text-xl font-bold">Send message</h2><p role="status" className="my-3">Preparing your message…</p>
     </dialog>, document.body) : null;
-  const isWhatsapp = draft.channel === 'whatsapp' || (!draft.to?.length && channel === 'whatsapp');
+  const isWhatsapp = channel === 'whatsapp' || (!channel && (draft.channel === 'whatsapp' || !draft.to?.length));
+  const isEmailOnly = channel === 'email';
   const types = draft.messageTypes;
   const typeNote = types?.find(type => type.id === draft.event)?.note;
   // The person's alternate number gets the WhatsApp copy too (backend helpers/contactNumbers.js).
-  const altNumbers = ['whatsapp', 'both'].includes(channel) || isWhatsapp ? (draft.whatsappNumbers || []).filter(row => row.alt).map(row => `+${row.phone} (alternate)`) : [];
-  const recipients = [...(draft.to || []), ...(draft.whatsappTo && !draft.to?.includes(draft.whatsappTo) ? [`+${draft.whatsappTo}`] : []), ...altNumbers];
+  const altNumbers = !isEmailOnly && (['whatsapp', 'both'].includes(channel) || isWhatsapp)
+    ? (draft.whatsappNumbers || []).filter(row => row.alt).map(row => `+${row.phone} (alternate)`)
+    : [];
+  const primaryPhones = !isEmailOnly
+    ? (draft.whatsappTo
+      ? [draft.whatsappTo.startsWith('+') ? draft.whatsappTo : `+${draft.whatsappTo}`]
+      : (draft.whatsappNumbers || []).filter(row => !row.alt && row.phone).map(row => `+${row.phone}`))
+    : [];
+  const emailList = isWhatsapp ? [] : (draft.to || []);
+  const recipients = isWhatsapp
+    ? [...primaryPhones, ...altNumbers]
+    : isEmailOnly
+      ? [...emailList]
+      : [...emailList, ...primaryPhones.filter(p => !emailList.includes(p)), ...altNumbers];
   const selectedOption = options.find(option => option.id === templateId);
   const builtIn = !!selectedOption?.system;
   return createPortal(
@@ -251,7 +264,7 @@ export default function EmailReviewDialog() {
       </div><footer className="review-footer">
         <p>{locked ? 'This attempt keeps its original content and channels. Retry completes unfinished delivery only.' : 'Send uses this message once. Template changes save only with Save.'}</p>
         <button type="button" disabled={busy} className="rounded border px-4 py-2 disabled:opacity-40" onClick={() => finish('skip')}>{isWhatsapp ? 'Don’t Send' : 'Don’t Send Mail'}</button>
-        <button type="button" disabled={busy || draft.status === 'sending' || !subject.trim() || !docHasContent(reviewDoc) || (!!draft.channelOptions && !locked && !draft.channelOptions.find(option => option.id === channel)?.enabled)} className="rounded bg-emerald-700 px-4 py-2 text-white disabled:opacity-40" onClick={() => finish('send')}>{locked ? 'Retry unfinished' : channel === 'both' ? 'Send' : channel === 'whatsapp' || isWhatsapp ? 'Send WhatsApp' : 'Send Mail'}</button>
+        <button type="button" disabled={busy || draft.status === 'sending' || (!isWhatsapp && !subject.trim()) || !docHasContent(reviewDoc) || (!!draft.channelOptions && !locked && !draft.channelOptions.find(option => option.id === channel)?.enabled)} className="rounded bg-emerald-700 px-4 py-2 text-white disabled:opacity-40" onClick={() => finish('send')}>{locked ? 'Retry unfinished' : channel === 'both' ? 'Send' : channel === 'whatsapp' || isWhatsapp ? 'Send WhatsApp' : 'Send Mail'}</button>
       </footer></div>
     </dialog>, document.body,
   );

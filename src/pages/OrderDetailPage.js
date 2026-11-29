@@ -9,6 +9,7 @@ import Surface from '../components/Surface';
 import Badge from '../components/Badge';
 import GlassButton from '../components/GlassButton';
 import PackageDetails from '../components/PackageDetails';
+import PaymentAlert from '../components/PaymentAlert';
 import { getOrderCategoryLabel, getOrderDisplayName } from '../helpers/orderPresentation';
 import { getInstallmentPaymentEligibility } from '../helpers/installmentPaymentEligibility';
 import {
@@ -187,6 +188,10 @@ const OrderDetailPage = () => {
               </p>
             </div>
           </div>
+
+          {order?.paymentDueAlert && (
+            <PaymentAlert paymentDueAlert={order.paymentDueAlert} />
+          )}
 
           <Surface radius="panel" sheen className="overflow-hidden p-5 sm:p-6 lg:p-8">
 

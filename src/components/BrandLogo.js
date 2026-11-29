@@ -18,7 +18,11 @@ const BrandLogo = ({ onDark = false, className = "h-8 sm:h-9", linked = true }) 
   );
   if (!linked) return image;
   return (
-    <a href={WEBSITE_URL} className="flex shrink-0 items-center" aria-label="Mera Software website">
+    <a
+      href={WEBSITE_URL}
+      className="brand-logo-link flex shrink-0 items-center"
+      aria-label="Mera Software website"
+    >
       {image}
     </a>
   );

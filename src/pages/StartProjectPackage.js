@@ -6,6 +6,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import { CheckCircle2, Clock, Clock3 } from 'lucide-react';
 import DashboardLayout from '../components/DashboardLayout';
 import CustomerPageHeader from '../components/CustomerPageHeader';
+import { stripFormattedText } from '../helpers/formattedText';
 import GlassPageState from '../components/GlassPageState';
 import Spinner from '../components/Spinner';
 import Modal from '../components/Modal';
@@ -231,7 +232,7 @@ const PackageScreen = ({ packageId }) => {
   const upiLink = info && split && split.upi > 0
     ? `upi://pay?pa=${info.upiId}&pn=${encodeURIComponent(info.payeeName)}&am=${split.upi}&cu=INR&tn=${encodeURIComponent(`${item.name} project`)}` : '';
   const phoneMissing = needsPhone && !contact.phone.trim();
-  const header = <CustomerPageHeader title={item.name} subtitle={item.description} onBack={() => (processing ? undefined : navigate(PACKAGES_PATH))} />;
+  const header = <CustomerPageHeader title={item.name} subtitle={stripFormattedText(item.description)} onBack={() => (processing ? undefined : navigate(PACKAGES_PATH))} />;
 
   return (
     <Shell header={header} wide>
