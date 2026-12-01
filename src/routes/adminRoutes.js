@@ -19,7 +19,6 @@ import { Navigate } from "react-router-dom";
 export const adminPageLoaders = [];
 const adminPage = load => { adminPageLoaders.push(load); return lazyPage(load); };
 
-const AdminEmailControlPage = adminPage(() => import('../pages/AdminEmailControlPage'));
 const AdminSettingsPage = adminPage(() => import('../pages/AdminSettingsPage'));
 const AdminDashboard = adminPage(() => import('../pages/AdminDashboard'));
 const AdminClientsPage = adminPage(() => import('../pages/AdminClientsPage'));
@@ -36,7 +35,6 @@ const AdminMoneyManagementPage = adminPage(() => import('../pages/AdminMoneyMana
 
 export const adminRoutes = [
   { path: 'admin-panel/settings', element: <ProtectedRoute requireRole={['admin']}><AdminSettingsPage /></ProtectedRoute> },
-  { path: 'admin-panel/email-control', element: <ProtectedRoute requireRole={['admin']}><AdminEmailControlPage /></ProtectedRoute> },
   {
     path: "admin-panel/dashboard",
     element: (
