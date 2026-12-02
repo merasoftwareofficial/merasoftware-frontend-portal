@@ -18,6 +18,7 @@ import leadSourceOptions from "../helpers/leadSourceOptions";
 import { DEFAULT_SORT, nextSort, parseSort, sortRows, timeValue } from "../helpers/adminListSort";
 import { CLIENT_BEHAVIOUR_FILTERS, DEFAULT_CLIENT_BEHAVIOUR, DEFAULT_LEAD_STATUS, LEAD_STATUSES, PROPOSAL_SENT, leadStatusLabel, leadStatusStyle } from "../helpers/leadStatuses";
 import ProposalSentBadge from "../components/admin/ProposalSentBadge";
+import OfferSubscribedBadge from "../components/admin/OfferSubscribedBadge";
 import isAccountEmail from "../helpers/accountEmail";
 import { matchesSearch } from "../helpers/searchText";
 import { whatsappChatHref } from "../helpers/whatsappChat";
@@ -60,6 +61,8 @@ const AdminLeadsPage = () => {
   const setStatusFilter = value => setFilter("status", value, "all");
   const proposalSentOnly = searchParams.get("proposal") === "1";
   const setProposalSentOnly = value => setFilter("proposal", (typeof value === 'function' ? value(proposalSentOnly) : value) ? "1" : "");
+  const offerSubscribedOnly = searchParams.get("offer") === "1";
+  const setOfferSubscribedOnly = value => setFilter("offer", (typeof value === 'function' ? value(offerSubscribedOnly) : value) ? "1" : "");
   const [showAddModal, setShowAddModal] = useState(false);
   const [form, setForm] = useState(emptyForm);
   const [saving, setSaving] = useState(false);
@@ -383,6 +386,10 @@ const AdminLeadsPage = () => {
       result = result.filter((lead) => lead.proposalSentAt);
     }
 
+    if (offerSubscribedOnly) {
+      result = result.filter((lead) => lead.offerSubscribedAt || lead.status === "OfferSubscription");
+    }
+
     if (query) {
       result = result.filter((lead) => matchesSearch(query, {
         texts: [lead.name, lead.businessName, lead.email],
@@ -392,7 +399,7 @@ const AdminLeadsPage = () => {
 
     return sortRows(result, sort, sortColumns);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `sort` is rebuilt from these two strings each render.
-  }, [behaviourFilter, leads, proposalSentOnly, searchTerm, sort.key, sort.direction, sourceFilter, statusFilter]);
+  }, [behaviourFilter, leads, offerSubscribedOnly, proposalSentOnly, searchTerm, sort.key, sort.direction, sourceFilter, statusFilter]);
 
   const sourceFilterOptions = [
     { value: "all", label: "All" },
@@ -519,6 +526,19 @@ const AdminLeadsPage = () => {
             >
               {PROPOSAL_SENT}
             </button>
+            <button
+              type="button"
+              aria-pressed={offerSubscribedOnly}
+              onClick={() => setOfferSubscribedOnly((current) => !current)}
+              className={[
+                "rounded-full px-4 py-1.5 text-xs font-semibold transition",
+                offerSubscribedOnly
+                  ? "bg-teal-600 text-white"
+                  : "bg-slate-100 text-slate-600 hover:bg-slate-200",
+              ].join(" ")}
+            >
+              Offer Subscribed
+            </button>
           </div>
           {statusFilter === "Won" ? (
             <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -604,6 +624,7 @@ const AdminLeadsPage = () => {
                     </span>
                   ) : null}
                   {lead.proposalSentAt ? <ProposalSentBadge /> : null}
+                  {lead.offerSubscribedAt ? <OfferSubscribedBadge /> : null}
                   {lead.contactBlock && !["dead", "wrong"].includes(lead.contactBlock.reason) ? (
                     <span className="inline-flex rounded-full bg-slate-200 px-3 py-1 text-xs font-semibold text-slate-700">{lead.contactBlock.label}</span>
                   ) : null}

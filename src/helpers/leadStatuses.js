@@ -6,6 +6,7 @@ const LEAD_STATUS_DISPLAY = {
   Contacted: { label: "Neutral", style: "bg-blue-100 text-blue-800 border-blue-200", tone: "pending" },
   Positive: { label: "Positive", style: "bg-cyan-100 text-cyan-800 border-cyan-200", tone: "pending" },
   Reservation: { label: "Reservation", style: "bg-indigo-100 text-indigo-800 border-indigo-200", tone: "pending" },
+  OfferSubscription: { label: "Offer Subscription", style: "bg-teal-100 text-teal-800 border-teal-200", tone: "pending" },
   Active: { label: "Active", style: "bg-teal-100 text-teal-800 border-teal-200", tone: "pending" },
   Lazy: { label: "Lazy", style: "bg-yellow-100 text-yellow-800 border-yellow-200", tone: "pending" },
   Tough: { label: "Tough", style: "bg-orange-100 text-orange-800 border-orange-200", tone: "pending" },
@@ -18,7 +19,7 @@ const LEAD_STATUS_DISPLAY = {
   [PROPOSAL_SENT]: { label: PROPOSAL_SENT, style: "bg-amber-100 text-amber-800 border-amber-200", tone: "pending" },
 };
 
-export const LEAD_STATUSES = ["Inquiry", "Contacted", "Positive", "Reservation", "Active", "Lazy", "Tough", "NotNow", "Negative", "Unhappy", "Dead", "Wrong", "Won"];
+export const LEAD_STATUSES = ["Inquiry", "Contacted", "Positive", "Reservation", "OfferSubscription", "Active", "Lazy", "Tough", "NotNow", "Negative", "Unhappy", "Dead", "Wrong", "Won"];
 // Won is set only by a lead becoming a client, Inquiry only by WhatsApp Auto Reply, and Reservation only while the
 // person's offer reservation runs: none of them is chosen.
 // Active, Lazy and Tough are only shown on stored leads and old follow-ups (Active is now Positive).

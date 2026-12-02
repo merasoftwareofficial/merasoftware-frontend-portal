@@ -18,6 +18,7 @@ import isAccountEmail from "../helpers/accountEmail";
 import { clientBehaviourOptions, DEFAULT_CLIENT_BEHAVIOUR, DEFAULT_LEAD_STATUS, leadStatusLabel, leadStatusOptions, leadStatusStyle, offerStageOptions } from "../helpers/leadStatuses";
 import LeadProposals from "../components/admin/LeadProposals";
 import ProposalSentBadge from "../components/admin/ProposalSentBadge";
+import OfferSubscribedBadge from "../components/admin/OfferSubscribedBadge";
 import { whatsappChatHref } from "../helpers/whatsappChat";
 
 const formatDateTime = (value) => {
@@ -83,8 +84,8 @@ const AdminLeadDetailPage = () => {
     `${SummaryApi.leadDetail.url}/${leadId}`, (data, initial) => {
       setLead(data);
       if (data) {
-        const { name, nameFromWhatsapp, businessName, phone, altPhone, email, source, status, updatedAt, proposalSentAt, clientBehaviour, convertedToUserId } = data;
-        patchCachedRow(SummaryApi.adminLeads.url, data._id, { name, nameFromWhatsapp, businessName, phone, altPhone, email, source, status, updatedAt, proposalSentAt, clientBehaviour, convertedToUserId });
+        const { name, nameFromWhatsapp, businessName, phone, altPhone, email, source, status, updatedAt, proposalSentAt, offerSubscribedAt, clientBehaviour, convertedToUserId } = data;
+        patchCachedRow(SummaryApi.adminLeads.url, data._id, { name, nameFromWhatsapp, businessName, phone, altPhone, email, source, status, updatedAt, proposalSentAt, offerSubscribedAt, clientBehaviour, convertedToUserId });
       }
       // Live reads must not overwrite an in-progress follow-up selection. "Initial" is also the first
       // current answer after kept data, which corrects the kept stage unless the admin already chose one.
@@ -570,6 +571,11 @@ const AdminLeadDetailPage = () => {
               {lead?.proposalSentAt ? (
                 <div className="mt-3">
                   <ProposalSentBadge className="px-4 py-1.5 text-sm" />
+                </div>
+              ) : null}
+              {lead?.offerSubscribedAt ? (
+                <div className="mt-3">
+                  <OfferSubscribedBadge className="px-4 py-1.5 text-sm" />
                 </div>
               ) : null}
               {lead?.contactBlock ? (
