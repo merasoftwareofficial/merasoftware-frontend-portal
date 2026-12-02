@@ -31,8 +31,49 @@ const ClientSubmissionsPanel = ({
   onRetryDelivery,
   // A project page: uploads not downloaded yet, in place of the status count it does not keep.
   newCount = null,
+  embedded = false,
 }) => {
   const pendingCount = (submissions || []).filter((item) => item?.status === "pending").length;
+
+  const listBody = (
+    <div className={embedded ? "pt-5" : "rounded-[1.5rem] border border-slate-200 bg-white p-5"}>
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <div>
+          <h3 className="text-base font-bold text-slate-900">Upload History</h3>
+          <p className="mt-1 text-sm text-slate-500">
+            Data and files this client sent through this {String(recordLabel).toLowerCase()}.
+            Download an upload to get all of its files as one zip.
+            {onSetStatus ? " Downloading a plan upload marks it In progress and tells the client." : ""}
+          </p>
+        </div>
+        {embedded ? (
+          <p className="text-xs font-medium text-slate-500">
+            {(submissions || []).length} record{(submissions || []).length === 1 ? "" : "s"}
+            {newCount > 0 ? ` · ${newCount} new` : pendingCount > 0 ? ` · ${pendingCount} pending` : ""}
+          </p>
+        ) : null}
+      </div>
+
+      <div className="mt-4">
+        <UploadedDataList
+          uploads={submissions}
+          loading={loading}
+          error={error}
+          theme="light"
+          emptyText="Nothing uploaded against this record yet."
+          onDownload={onDownload}
+          downloadingId={downloadingId}
+          showStatusHistory
+          onSetStatus={onSetStatus}
+          statusBusyId={statusBusyId}
+          onRetryDelivery={onRetryDelivery}
+          showNew={newCount !== null}
+        />
+      </div>
+    </div>
+  );
+
+  if (embedded) return listBody;
 
   return (
     <div>
@@ -68,33 +109,7 @@ const ClientSubmissionsPanel = ({
         </div>
       </div>
 
-      <div className="rounded-[1.5rem] border border-slate-200 bg-white p-5">
-        <div>
-          <h3 className="text-lg font-bold text-slate-900">Upload History</h3>
-          <p className="mt-1 text-sm text-slate-500">
-            Data and files this client sent through this {String(recordLabel).toLowerCase()}.
-            Download an upload to get all of its files as one zip.
-            {onSetStatus ? " Downloading a plan upload marks it In progress and tells the client." : ""}
-          </p>
-        </div>
-
-        <div className="mt-4">
-          <UploadedDataList
-            uploads={submissions}
-            loading={loading}
-            error={error}
-            theme="light"
-            emptyText="Nothing uploaded against this record yet."
-            onDownload={onDownload}
-            downloadingId={downloadingId}
-            showStatusHistory
-            onSetStatus={onSetStatus}
-            statusBusyId={statusBusyId}
-            onRetryDelivery={onRetryDelivery}
-            showNew={newCount !== null}
-          />
-        </div>
-      </div>
+      {listBody}
     </div>
   );
 };

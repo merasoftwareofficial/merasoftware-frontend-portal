@@ -46,6 +46,7 @@ const getPaymentMethodLabel = (paymentMethod) => {
     cash: "Cash",
     bank_transfer: "Bank Transfer",
     cheque: "Cheque",
+    bonus: "Bonus",
     combined: "Combined",
     reward: "Referral Reward",
   };
@@ -61,7 +62,9 @@ export const getTransactionPaymentLabel = (transaction) => {
   if (transaction?.installmentNumber) return `${getOrdinal(transaction.installmentNumber)} Installment · ${paymentMethod}`;
   if (transaction?.type === "renewal" || source === "renewal") return "Renewal Payment";
   if (transaction?.type === "refund") return "Wallet Refund";
-  if (transaction?.type === "deposit" || source === "wallet") return "Wallet Recharge";
+  if (transaction?.type === "deposit" || source === "wallet") {
+    return transaction?.paymentMethod === "bonus" ? "Wallet Bonus" : "Wallet Recharge";
+  }
   if (transaction?.orderId) return `Full Payment · ${paymentMethod}`;
   return `Payment · ${paymentMethod}`;
 };

@@ -120,6 +120,7 @@ export const getPaymentMethodText = (method) => ({
   cash: 'Cash',
   bank_transfer: 'Bank transfer',
   cheque: 'Cheque',
+  bonus: 'Bonus',
   combined: 'Wallet + UPI',
   reward: 'Referral Reward',
 }[method] || 'UPI');

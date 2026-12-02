@@ -316,11 +316,11 @@ const SinglePaymentRecordDetail = () => {
   // do nothing on the first press and then jumped past the workspace on the second.
   // The workspace's own return target is carried through, so Back from there still
   // reaches whichever parent opened the client (clients list or dashboard).
+  const backTargetUrl = location.state?.backToUrl || `/admin-panel/clients/${customerId}?tab=payments`;
+  const backButtonLabel = location.state?.backLabel || "Back to Payments";
+
   const handleBackToPayments = () => {
-    // Which tab the workspace opens on is a URL param now, not location.state — the workspace
-    // derives activeTab from ?tab=. The return target stays in state; it is not navigation
-    // state of that page, it is where that page's own Back should go.
-    navigate(`/admin-panel/clients/${customerId}?tab=payments`, {
+    navigate(backTargetUrl, {
       replace: true,
       state: adminReturnState(getAdminReturnTarget(location, "/admin-panel/clients")),
     });
@@ -336,7 +336,7 @@ const SinglePaymentRecordDetail = () => {
             className="inline-flex items-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50"
           >
             <ArrowLeft size={16} />
-            Back to Payments
+            {backButtonLabel}
           </button>
 
           {loading ? (
@@ -838,11 +838,11 @@ const PaymentOrderHistory = ({ customerId, orderId }) => {
 
   // Same contract as the single-record view: Back to Payments is a step back, so it
   // replaces this history entry and forwards the workspace's own return target.
+  const backTargetUrl = location.state?.backToUrl || `/admin-panel/clients/${customerId}?tab=payments`;
+  const backButtonLabel = location.state?.backLabel || "Back to Payments";
+
   const handleBackToPayments = () => {
-    // Which tab the workspace opens on is a URL param now, not location.state — the workspace
-    // derives activeTab from ?tab=. The return target stays in state; it is not navigation
-    // state of that page, it is where that page's own Back should go.
-    navigate(`/admin-panel/clients/${customerId}?tab=payments`, {
+    navigate(backTargetUrl, {
       replace: true,
       state: adminReturnState(getAdminReturnTarget(location, "/admin-panel/clients")),
     });
@@ -858,7 +858,7 @@ const PaymentOrderHistory = ({ customerId, orderId }) => {
             className="inline-flex items-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50"
           >
             <ArrowLeft size={16} />
-            Back to Payments
+            {backButtonLabel}
           </button>
 
           {loading ? (

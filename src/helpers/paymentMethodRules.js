@@ -15,6 +15,13 @@ export const PAYMENT_METHOD_OPTIONS = [
   { value: "wallet", label: "Wallet" },
 ];
 
+// Includes wallet-recharge-only methods (e.g. bonus) so explicit `methods` props can opt in
+// without leaking bonus into project/invoice payment recording forms.
+export const ALL_PAYMENT_METHOD_OPTIONS = [
+  ...PAYMENT_METHOD_OPTIONS,
+  { value: "bonus", label: "Bonus" },
+];
+
 export const BANK_TRANSFER_MODE_OPTIONS = [
   { value: "neft", label: "NEFT" },
   { value: "imps", label: "IMPS" },
@@ -53,6 +60,7 @@ export const getPaymentEntryError = (entry) => {
       return entry.chequeDate ? "" : "Enter the cheque date";
     case "cash":
     case "wallet":
+    case "bonus":
       return "";
     default:
       return "Choose a payment method";

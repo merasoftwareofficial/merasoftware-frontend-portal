@@ -1,5 +1,6 @@
 import React from "react";
 import {
+  ALL_PAYMENT_METHOD_OPTIONS,
   BANK_TRANSFER_MODE_OPTIONS,
   PAYMENT_METHOD_OPTIONS,
 } from "../helpers/paymentMethodRules";
@@ -17,7 +18,7 @@ const PaymentMethodFields = ({
   inputClassName = "mt-2 w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-emerald-400",
 }) => {
   const options = methods
-    ? PAYMENT_METHOD_OPTIONS.filter((option) => methods.includes(option.value))
+    ? ALL_PAYMENT_METHOD_OPTIONS.filter((option) => methods.includes(option.value))
     : PAYMENT_METHOD_OPTIONS;
   const update = (patch) => onChange({ ...entry, ...patch });
   const hintClassName = "mt-1 block text-xs font-normal text-slate-500";

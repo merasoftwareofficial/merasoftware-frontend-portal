@@ -50,21 +50,22 @@ function ExtendForm({ row, onDone }) {
     } catch (error) { toast.error(error.message); } finally { setBusy(false); }
   };
   return (
-    <form onSubmit={submit} className="mt-3 space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
+    <form onSubmit={submit} className="mt-3 space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3">
       <label className="block text-sm font-medium text-slate-700">New payment deadline
-        <input type="datetime-local" value={until} onChange={event => setUntil(event.target.value)} required className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" />
+        <input type="datetime-local" value={until} onChange={event => setUntil(event.target.value)} required className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm" />
       </label>
-      <label className="block text-sm font-medium text-slate-700">Reason (kept in the audit history)
-        <textarea value={reason} onChange={event => setReason(event.target.value)} required maxLength={300} rows={2} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" />
+      <label className="block text-sm font-medium text-slate-700">Reason (kept in audit history)
+        <textarea value={reason} onChange={event => setReason(event.target.value)} required maxLength={300} rows={2} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm" />
       </label>
-      <button type="submit" disabled={busy || !reason.trim()} className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{busy ? 'Saving…' : 'Extend reservation'}</button>
+      <button type="submit" disabled={busy || !reason.trim()} className="rounded-lg bg-slate-900 px-3.5 py-2 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-50">{busy ? 'Saving…' : 'Extend reservation'}</button>
     </form>
   );
 }
 
-function ForceApplyForm({ row, projects, onDone }) {
-  const choices = projects.filter(project => project.orderVisibility !== 'cancelled' && (!row.projectId || String(project._id) === row.projectId));
-  const [orderId, setOrderId] = useState(row.projectId || '');
+function ForceApplyForm({ row, projects, fixedProjectId = '', onDone }) {
+  const lockedProjectId = fixedProjectId || row.projectId || '';
+  const choices = projects.filter(project => project.orderVisibility !== 'cancelled' && (!lockedProjectId || String(project._id) === String(lockedProjectId)));
+  const [orderId, setOrderId] = useState(lockedProjectId);
   const [preview, setPreview] = useState(null);
   const [reason, setReason] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -84,30 +85,32 @@ function ForceApplyForm({ row, projects, onDone }) {
     } catch (error) { toast.error(error.message); setPreview(null); } finally { setBusy(false); }
   };
   return (
-    <div className="mt-3 space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-3">
-      <label className="block text-sm font-medium text-slate-700">Project
-        <select value={orderId} onChange={event => { setOrderId(event.target.value); setPreview(null); }} disabled={Boolean(row.projectId)} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2">
-          <option value="">Choose a project</option>
-          {choices.map(project => <option key={project._id} value={project._id}>{projectName(project)} — {inr(project.totalAmount)}</option>)}
-        </select>
-      </label>
-      <button type="button" onClick={loadPreview} disabled={busy || !orderId} className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 disabled:opacity-50">{busy && !preview ? 'Checking…' : 'Show what will change'}</button>
+    <div className="mt-3 space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3">
+      {!fixedProjectId && (
+        <label className="block text-sm font-medium text-slate-700">Project
+          <select value={orderId} onChange={event => { setOrderId(event.target.value); setPreview(null); }} disabled={Boolean(row.projectId)} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+            <option value="">Choose a project</option>
+            {choices.map(project => <option key={project._id} value={project._id}>{projectName(project)} — {inr(project.totalAmount)}</option>)}
+          </select>
+        </label>
+      )}
+      <button type="button" onClick={loadPreview} disabled={busy || !orderId} className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-semibold text-slate-800 hover:bg-slate-100 disabled:opacity-50">{busy && !preview ? 'Checking…' : 'Preview price change'}</button>
       {preview && (
-        <form onSubmit={apply} className="space-y-2">
-          <div className="rounded-lg bg-white p-3 text-sm text-slate-800">
+        <form onSubmit={apply} className="space-y-2 border-t border-slate-200 pt-2">
+          <div className="space-y-0.5 text-sm text-slate-800">
             <p>Project price: <strong>{inr(preview.before.finalPrice)}</strong> → <strong>{inr(preview.after.finalPrice)}</strong></p>
             <p>First bill: {inr(preview.before.firstBill)} → {inr(preview.after.firstBill)}</p>
             {preview.after.walletCredit > 0 && <p>Surplus to customer wallet: {inr(preview.after.walletCredit)}</p>}
             {preview.after.installments.length > 0 && <p>Installments: {preview.after.installments.map(inr).join(' + ')}</p>}
-            <p className="mt-1 text-slate-600">{preview.note}</p>
+            {preview.note && <p className="text-slate-600">{preview.note}</p>}
           </div>
-          <label className="block text-sm font-medium text-slate-700">Reason (kept in the audit history)
-            <textarea value={reason} onChange={event => setReason(event.target.value)} required maxLength={300} rows={2} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" />
+          <label className="block text-sm font-medium text-slate-700">Reason (kept in audit history)
+            <textarea value={reason} onChange={event => setReason(event.target.value)} required maxLength={300} rows={2} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm" />
           </label>
-          <label className="block text-sm font-medium text-slate-700">To confirm, type the offer code <code className="rounded bg-white px-1">{preview.offerSlug}</code>
-            <input value={confirm} onChange={event => setConfirm(event.target.value)} required className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" />
+          <label className="block text-sm font-medium text-slate-700">To confirm, type the offer code <code className="rounded bg-white px-1 font-mono">{preview.offerSlug}</code>
+            <input value={confirm} onChange={event => setConfirm(event.target.value)} required className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm" />
           </label>
-          <button type="submit" disabled={busy || !reason.trim() || confirm.trim() !== preview.offerSlug} className="rounded-xl bg-amber-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{busy ? 'Applying…' : 'Apply reserved price'}</button>
+          <button type="submit" disabled={busy || !reason.trim() || confirm.trim() !== preview.offerSlug} className="rounded-lg bg-slate-900 px-3.5 py-2 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-50">{busy ? 'Applying…' : 'Apply reserved price'}</button>
         </form>
       )}
     </div>
@@ -119,6 +122,7 @@ function ForceApplyForm({ row, projects, onDone }) {
 // What the customer did on the package page: started buying it (Get this package) or asked for a callback.
 const packageStartStatus = row => row.status === 'requested' ? (row.kind === 'buy' ? 'Purchase started' : 'Callback requested')
   : row.closedReason === 'project_created' ? 'Project created' : row.closedReason === 'callback_requested' ? 'Moved to callback' : 'Closed';
+
 function PackageStarts({ rows, onDone }) {
   const [busy, setBusy] = useState('');
   const close = async row => {
@@ -132,23 +136,23 @@ function PackageStarts({ rows, onDone }) {
     } catch (error) { toast.error(error.message); } finally { setBusy(''); }
   };
   return (
-    <ul className="mt-4 space-y-3">
+    <ul className="mb-3 divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white">
       {rows.map(row => (
-        <li key={row.id} className="rounded-2xl border border-slate-200 p-4">
+        <li key={row.id} className="p-4">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <p className="font-semibold text-slate-900">{row.title}{row.price !== null ? ` · ${inr(row.price)}` : ''}</p>
-            <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">{packageStartStatus(row)}</span>
+            <p className="text-sm font-semibold text-slate-900">{row.title}{row.price !== null ? ` · ${inr(row.price)}` : ''}</p>
+            <span className="text-xs font-medium text-slate-500">{packageStartStatus(row)}</span>
           </div>
-          {row.choice && <p className="mt-1 text-sm font-semibold text-slate-700">Chose: {packageChoiceText(row.choice)}</p>}
-          <p className="mt-1 text-sm text-slate-600">Package start request {ist(row.requestedAt)}{row.status === 'requested' ? (row.kind === 'buy' ? ' · started buying on the website; the project is created when they pay, or create it here to close this.' : ' · call them, then create the project on this package to close it.') : row.closedAt ? ` · closed ${ist(row.closedAt)}` : ''}</p>
-          {row.status === 'requested' && <div className="mt-2"><button type="button" disabled={busy === row.id} onClick={() => close(row)} className="rounded-xl border border-slate-300 px-3 py-1.5 text-sm font-semibold text-slate-800 disabled:opacity-50">{busy === row.id ? 'Closing…' : 'Close request'}</button></div>}
+          {row.choice && <p className="mt-1 text-xs font-medium text-slate-700">Chose: {packageChoiceText(row.choice)}</p>}
+          <p className="mt-1 text-xs text-slate-500">Package start request {ist(row.requestedAt)}{row.status === 'requested' ? (row.kind === 'buy' ? ' · started buying on the website; the project is created when they pay, or create it here to close this.' : ' · call them, then create the project on this package to close it.') : row.closedAt ? ` · closed ${ist(row.closedAt)}` : ''}</p>
+          {row.status === 'requested' && <div className="mt-2"><button type="button" disabled={busy === row.id} onClick={() => close(row)} className="rounded-lg border border-slate-300 bg-white px-3 py-1 text-xs font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-50">{busy === row.id ? 'Closing…' : 'Close request'}</button></div>}
         </li>
       ))}
     </ul>
   );
 }
 
-export default function ReservedOffersPanel({ customerId, projects = [], onChanged }) {
+export default function ReservedOffersPanel({ customerId, projects = [], projectId = '', compact = false, onChanged }) {
   const [rows, setRows] = useState(null);
   const [starts, setStarts] = useState([]);
   const [error, setError] = useState('');
@@ -161,52 +165,96 @@ export default function ReservedOffersPanel({ customerId, projects = [], onChang
       setRows(result.data.reservations || []); setError('');
     } catch (err) { setError(err.message); }
     // Package start requests are optional here: an older backend without them simply shows none.
+    if (projectId) { setStarts([]); return; }
     try {
       const response = await fetch(`${SummaryApi.packageStarts.url}/user/${customerId}`, { credentials: 'include', cache: 'no-store' });
       const result = await response.json();
       setStarts(response.ok && result.success ? result.data.requests || [] : []);
     } catch { setStarts([]); }
-  }, [customerId]);
+  }, [customerId, projectId]);
   useEffect(() => { if (customerId) void load(); }, [customerId, load]);
   const done = () => { setOpen({}); void load(); if (onChanged) onChanged(); };
-  if (error) return <p role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</p>;
-  if (!rows?.length && !starts.length) return null;
+  if (error) return <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>;
+  const visibleRows = projectId
+    ? (rows || []).filter(row => !row.reuseNeedsReview && row.status !== 'confirmed' && row.resolution !== 'force_applied' && (!row.projectId || String(row.projectId) === String(projectId)))
+    : (rows || []);
+  const visibleStarts = projectId ? [] : starts;
+  if (!visibleRows.length && !visibleStarts.length) return null;
   const toggle = (id, form) => setOpen(current => ({ ...current, [id]: current[id] === form ? null : form }));
+
+  const listContent = (
+    <div className={compact || projectId ? 'pt-3' : ''}>
+      {visibleStarts.length > 0 && <PackageStarts rows={visibleStarts} onDone={done} />}
+      {visibleRows.length > 0 && (
+        <ul className="divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white">
+          {visibleRows.map(row => {
+            const canExtend = !row.reuseNeedsReview && !row.confirmedAt && row.status !== 'confirmed' && (!row.resolution || row.resolution === 'unchanged');
+            const canForce = !row.reuseNeedsReview && row.status !== 'confirmed' && row.resolution !== 'force_applied';
+            const project = projects.find(item => String(item._id) === row.projectId);
+            return (
+              <li key={row.id} className="p-4">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <p className="text-sm font-semibold text-slate-900">{row.title} · {inr(row.reservedPrice)}</p>
+                  <span className="text-xs font-medium text-slate-500">{STATUS[row.status] || row.status}</span>
+                </div>
+                <p className="mt-1 text-xs text-slate-600">Reserved {ist(row.reservedAt)} · {row.status === 'start_requested'
+                  ? `Start requested ${ist(row.startRequestedAt)} · countdown paused.`
+                  : `Deadline ${ist(row.deadline)}${row.extendedUntil ? ` (original ${ist(row.expiresAt)})` : ''}`}</p>
+                {!projectId && <p className="mt-0.5 text-xs text-slate-500">{project ? `Project: ${projectName(project)}` : row.projectId ? 'Linked to a project' : 'No project linked yet'}</p>}
+                {row.reuseNeedsReview && <p className="mt-1 text-xs font-medium text-amber-700">Previous project closed — financial review required before reuse.</p>}
+                {row.releases?.length > 0 && <p className="mt-0.5 text-xs text-slate-500">Released from previous project on {ist(row.releases[row.releases.length - 1].at)}.</p>}
+                {row.resolution && <p className="mt-1 text-xs font-medium text-amber-700">{RESOLUTION[row.resolution] || row.resolution}{row.resolutionNote ? ` — ${row.resolutionNote}` : ''}</p>}
+                {row.walletCredit > 0 && <p className="mt-1 text-xs font-semibold text-emerald-700">Surplus credited to customer wallet: {inr(row.walletCredit)}</p>}
+                {row.extensions?.length > 0 && <p className="mt-0.5 text-xs text-slate-500">Extended {row.extensions.length} time(s); last reason: {row.extensions[row.extensions.length - 1].reason}</p>}
+                <div className="mt-2.5 flex flex-wrap gap-2">
+                  {canExtend && <button type="button" onClick={() => toggle(row.id, 'extend')} className="rounded-lg border border-slate-300 bg-white px-3 py-1 text-xs font-semibold text-slate-800 hover:bg-slate-50">Extend deadline</button>}
+                  {canForce && <button type="button" onClick={() => toggle(row.id, 'force')} className="rounded-lg border border-slate-300 bg-white px-3 py-1 text-xs font-semibold text-slate-900 hover:bg-slate-50">Apply reserved price…</button>}
+                </div>
+                {open[row.id] === 'extend' && <ExtendForm row={row} onDone={done} />}
+                {open[row.id] === 'force' && <ForceApplyForm row={row} projects={projects} fixedProjectId={projectId} onDone={done} />}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+
+  if (projectId) {
+    return (
+      <details className="rounded-xl border border-slate-200 bg-white px-4 py-3">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-sm font-semibold text-slate-800">
+          <span>Apply a reserved offer to this project ({visibleRows.length} available)</span>
+          <span className="text-xs font-normal text-slate-500">Expand</span>
+        </summary>
+        {listContent}
+      </details>
+    );
+  }
+
+  if (compact) {
+    const totalCount = visibleRows.length + visibleStarts.length;
+    const openCount = visibleRows.filter(row => row.status === 'reserved' || row.status === 'start_requested').length
+      + visibleStarts.filter(row => row.status === 'requested').length;
+    return (
+      <details className="rounded-xl border border-slate-200 bg-white px-5 py-3.5">
+        <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2">
+          <span className="text-sm font-semibold text-slate-900">
+            Reserved Offers &amp; Package Requests ({totalCount})
+            {openCount > 0 ? <span className="ml-2 text-xs font-medium text-emerald-700">· {openCount} active</span> : null}
+          </span>
+          <span className="text-xs text-slate-500">View / manage</span>
+        </summary>
+        {listContent}
+      </details>
+    );
+  }
+
   return (
-    <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
-      <h3 className="text-lg font-semibold text-slate-900">Reserved offers</h3>
-      <p className="text-sm text-slate-500">Reservations and package start requests stay here as history. Times are India time.</p>
-      {starts.length > 0 && <PackageStarts rows={starts} onDone={done} />}
-      <ul className="mt-4 space-y-3">
-        {rows.map(row => {
-          const canExtend = !row.reuseNeedsReview && !row.confirmedAt && row.status !== 'confirmed' && (!row.resolution || row.resolution === 'unchanged');
-          const canForce = !row.reuseNeedsReview && row.status !== 'confirmed' && row.resolution !== 'force_applied';
-          const project = projects.find(item => String(item._id) === row.projectId);
-          return (
-            <li key={row.id} className="rounded-2xl border border-slate-200 p-4">
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <p className="font-semibold text-slate-900">{row.title} · {inr(row.reservedPrice)}</p>
-                <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">{STATUS[row.status] || row.status}</span>
-              </div>
-              <p className="mt-1 text-sm text-slate-600">Reserved {ist(row.reservedAt)} · {row.status === 'start_requested'
-                ? `Start requested ${ist(row.startRequestedAt)} · countdown paused. Create the project on it, or Extend deadline to resume.`
-                : `Deadline ${ist(row.deadline)}${row.extendedUntil ? ` (original ${ist(row.expiresAt)})` : ''}`}</p>
-              <p className="text-sm text-slate-600">{project ? `Project: ${projectName(project)}` : row.projectId ? 'Linked to a project' : 'No project yet'}</p>
-              {row.reuseNeedsReview && <p className="text-sm font-medium text-amber-700">The previous project is closed. Its payment or offer usage history prevents automatic reuse; financial review is required.</p>}
-              {row.releases?.length > 0 && <p className="text-sm text-slate-600">Released from a previous project on {ist(row.releases[row.releases.length - 1].at)}. Original reservation deadline retained.</p>}
-              {row.resolution && <p className="text-sm font-medium text-amber-700">{RESOLUTION[row.resolution] || row.resolution}{row.resolutionNote ? ` — ${row.resolutionNote}` : ''}</p>}
-              {row.walletCredit > 0 && <p className="text-sm font-semibold text-emerald-700">Surplus credited to customer wallet: {inr(row.walletCredit)}</p>}
-              {row.extensions?.length > 0 && <p className="text-xs text-slate-500">Extended {row.extensions.length} time(s); last reason: {row.extensions[row.extensions.length - 1].reason}</p>}
-              <div className="mt-2 flex flex-wrap gap-2">
-                {canExtend && <button type="button" onClick={() => toggle(row.id, 'extend')} className="rounded-xl border border-slate-300 px-3 py-1.5 text-sm font-semibold text-slate-800">Extend deadline</button>}
-                {canForce && <button type="button" onClick={() => toggle(row.id, 'force')} className="rounded-xl border border-amber-300 px-3 py-1.5 text-sm font-semibold text-amber-800">Apply reserved price…</button>}
-              </div>
-              {open[row.id] === 'extend' && <ExtendForm row={row} onDone={done} />}
-              {open[row.id] === 'force' && <ForceApplyForm row={row} projects={projects} onDone={done} />}
-            </li>
-          );
-        })}
-      </ul>
+    <section className="rounded-2xl border border-slate-200 bg-white p-5">
+      <h3 className="text-base font-bold text-slate-900">Reserved offers</h3>
+      <p className="mt-0.5 text-xs text-slate-500">Reservations and package start requests stay here as history. Times are India time.</p>
+      <div className="mt-3">{listContent}</div>
     </section>
   );
 }

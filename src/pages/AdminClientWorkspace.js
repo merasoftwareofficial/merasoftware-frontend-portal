@@ -13,7 +13,6 @@ import {
   Clock3,
   FileText,
   Grid2x2,
-  Inbox,
   Layers3,
   Loader2,
   ShieldCheck,
@@ -37,7 +36,6 @@ import {
   Download,
   Share2,
   Ban,
-  CreditCard,
   Globe,
   Info,
   MoreHorizontal,
@@ -68,7 +66,7 @@ import {
   buildLedgerItems,
   groupLedgerItemsByProject,
 } from "../helpers/paymentLedger";
-import { goToAdminReturn } from "../helpers/adminReturnNavigation";
+import { adminReturnState, getAdminReturnTarget, goToAdminReturn } from "../helpers/adminReturnNavigation";
 import DataSpinner from "../components/admin/DataSpinner";
 import focusFirstInteractiveElement, { getInteractiveElements } from "../utils/focusFirstInteractiveElement";
 import { getItemSummary, getOrderCategoryLabel, getOrderDisplayName } from "../helpers/orderPresentation";
@@ -83,19 +81,16 @@ const CANCEL_REFUND_MODE_OPTIONS = [
   { key: "manual", label: "Manual", hint: "Set each method yourself" },
 ];
 
-const OVERVIEW_TAB = { id: "overview", label: "Overview", active: true };
+const OVERVIEW_TAB = { id: "overview", label: "Client Profile", active: true };
 // One tab lists projects and plans together (owner decision 12 Nov 2026). Its id stays "projects" so
-// existing links keep working; an old ?tab=plans link is moved here (see the effect on activeTab).
+// existing links keep working; old ?tab=plans / upload-links / deleted-projects redirect here.
 const PROJECTS_TAB = { id: "projects", label: "Projects & Plans", active: true };
-const PAYMENTS_TAB = { id: "payments", label: "Payments", active: true };
-const DELETED_PROJECTS_TAB = { id: "deleted-projects", label: "Deleted Projects", active: true };
+const PAYMENTS_TAB = { id: "payments", label: "Wallet & Ledger", active: true };
 const DOCUMENTS_TAB = { id: "documents", label: "Documents", active: true };
-const UPLOAD_LINKS_TAB = { id: "upload-links", label: "Upload Links", active: true };
-const ACCESS_TAB = { id: "access", label: "Account & Access", active: true };
 
-// Fixed tab order (user-confirmed) — same for every client, no longer derived from whether the
-// client currently has an active project/plan.
-const WORKSPACE_TABS = [PROJECTS_TAB, PAYMENTS_TAB, DELETED_PROJECTS_TAB, DOCUMENTS_TAB, UPLOAD_LINKS_TAB, ACCESS_TAB, OVERVIEW_TAB];
+// Consolidated 4-tab layout: Projects & Plans (with per-project Payments, Uploads & Links, Website,
+// and Deleted filter), Wallet & Ledger (account-level wallet & general ledger), Documents, Client Profile.
+const WORKSPACE_TABS = [PROJECTS_TAB, PAYMENTS_TAB, DOCUMENTS_TAB, OVERVIEW_TAB];
 
 const safeDateTime = (value) => {
   if (!value) return null;
@@ -326,6 +321,7 @@ const AdminClientWorkspace = () => {
   const activePlanId = searchParams.get("plan") || null;
   const requestedProjectView = searchParams.get("view");
   const activeProjectView = activeProjectId && PROJECT_VIEWS.includes(requestedProjectView) ? requestedProjectView : null;
+  const activePlanView = activePlanId && ["uploads", "payments"].includes(requestedProjectView) ? requestedProjectView : null;
   const activePaymentGroupId = searchParams.get("group") || null;
   // "Create project" on a package request (website Communication → Reservations): open the create form
   // filled from that request once, then drop the param so a reload or Back does not open it again.
@@ -477,7 +473,6 @@ const AdminClientWorkspace = () => {
 
 
 
-  const [selectedUploadLinkOrderId, setSelectedUploadLinkOrderId] = useState("");
   const [uploadLinkMode, setUploadLinkMode] = useState("single");
   const [generatedUploadLink, setGeneratedUploadLink] = useState("");
   const [uploadLinkGenerating, setUploadLinkGenerating] = useState(false);
@@ -591,12 +586,11 @@ const AdminClientWorkspace = () => {
   };
 
   const handleOpenProjectView = (view) => {
-    setWorkspaceParams({ tab: "projects", project: activeProjectId, view });
+    setWorkspaceParams(view ? { tab: "projects", project: activeProjectId, view } : { tab: "projects", project: activeProjectId }, { replace: true });
   };
 
   const handleCloseProjectView = () => {
-    if (canStepBackInHistory()) navigate(-1);
-    else setWorkspaceParams({ tab: "projects", project: activeProjectId }, { replace: true });
+    setWorkspaceParams({ tab: "projects", project: activeProjectId }, { replace: true });
   };
 
   const handleSoftRefreshActiveProject = () => {
@@ -604,9 +598,13 @@ const AdminClientWorkspace = () => {
   };
 
   // Plans open inside the Projects & Plans tab, so every plan URL carries tab=projects.
-  const handleOpenPlan = (plan) => {
+  const handleOpenPlan = (plan, view = null) => {
     if (!plan?._id) return;
-    setWorkspaceParams({ tab: "projects", plan: plan._id });
+    setWorkspaceParams(view ? { tab: "projects", plan: plan._id, view } : { tab: "projects", plan: plan._id });
+  };
+
+  const handleOpenPlanView = (view) => {
+    setWorkspaceParams(view ? { tab: "projects", plan: activePlanId, view } : { tab: "projects", plan: activePlanId }, { replace: true });
   };
 
   // Same contract as Projects above.
@@ -1057,11 +1055,22 @@ const AdminClientWorkspace = () => {
   // Projects would silently switch tabs. Group keys are `group-<invoiceId>`,
   // `invoice-<id>-txn-<id>`, `transaction-<id>` or the literal "general"; all ASCII, but
   // encoded anyway rather than trusting that to stay true.
-  const paymentGroupTab = () => (activeTab === "deleted-projects" ? "deleted-projects" : "payments");
+  const paymentGroupTab = () => (activeTab === "projects" ? "projects" : "payments");
 
   const handleOpenPaymentGroup = (group) => {
     if (!group?.key) return;
     setWorkspaceParams({ tab: paymentGroupTab(), group: group.key });
+  };
+
+  const handleOpenPaymentRecord = (recordType, recordId, backLabel) => {
+    if (!customerId || !recordType || !recordId) return;
+    navigate(`/admin-panel/clients/${customerId}/payments/${recordType}/${recordId}`, {
+      state: {
+        ...adminReturnState(getAdminReturnTarget(location, "/admin-panel/clients")),
+        backToUrl: `${location.pathname}${location.search}`,
+        backLabel: backLabel || "Back to Project",
+      },
+    });
   };
 
   // Navigation only — nothing deletes a payment group, so there is no cleanup twin here.
@@ -1069,24 +1078,32 @@ const AdminClientWorkspace = () => {
     stepBackOrReplace(paymentGroupTab());
   };
 
-  const accessResource = useResource(activeTab === 'access' && customerId ? `${SummaryApi.clientCredentials.url}/${customerId}/credentials` : null, setAccessData);
+  const accessResource = useResource(activeTab === 'overview' && customerId ? `${SummaryApi.clientCredentials.url}/${customerId}/credentials` : null, setAccessData);
   const { loading: accessLoading, error: accessError, refresh: loadAccessData } = accessResource;
   const documentsResource = useResource(activeTab === 'documents' && customerId ? `${SummaryApi.adminClientDocuments.url}/${customerId}/documents` : null, next => setDocumentsList(next?.documents || []));
   const { loading: documentsLoading, error: documentsError, refresh: loadDocuments } = documentsResource;
 
   const linkOwner = useRef(customerId); linkOwner.current = customerId;
   useEffect(() => { linkOwner.current = customerId; return () => { linkOwner.current = null; }; }, [customerId]);
-  const linkHistory = useResource(activeTab === 'upload-links' && customerId ? `${SummaryApi.adminUploadLinks.url}/${customerId}/upload-links?limit=20` : null, undefined, { paginated: true, eventId: customerId });
+  const activeUploadLinkOrderId = activePlanId || (activeProjectView === "uploads" ? activeProjectId : null);
+  const linkHistory = useResource(
+    activeUploadLinkOrderId && customerId
+      ? `${SummaryApi.adminUploadLinks.url}/${customerId}/upload-links?limit=20&orderId=${encodeURIComponent(activeUploadLinkOrderId)}`
+      : null,
+    undefined,
+    { paginated: true, eventId: `${customerId}:${activeUploadLinkOrderId || ""}` }
+  );
   const uploadLinks = linkHistory.data?.items || null;
   const uploadLinksCursor = linkHistory.data?.nextCursor;
   const uploadLinksLoading = linkHistory.loading;
   const uploadLinksLoadingMore = linkHistory.loadingMore || linkHistory.refreshing;
   const uploadLinksError = linkHistory.error;
   const loadUploadLinks = linkHistory.refresh;
-  useEffect(() => { setGeneratedUploadLink(''); setUploadLinkGenerating(false); setUploadLinkRevokingId(''); }, [customerId]);
+  useEffect(() => { setGeneratedUploadLink(''); setUploadLinkGenerating(false); setUploadLinkRevokingId(''); }, [customerId, activeUploadLinkOrderId]);
 
-  const handleGenerateUploadLink = async () => {
-    if (!selectedUploadLinkOrderId || uploadLinkGenerating) return;
+  const handleGenerateUploadLink = async (targetOrderId = null) => {
+    const orderIdToUse = targetOrderId || activeUploadLinkOrderId;
+    if (!orderIdToUse || uploadLinkGenerating) return;
     const scope = getResourceScope();
     const current = () => linkOwner.current === customerId && getResourceScope() === scope;
     setUploadLinkGenerating(true);
@@ -1096,7 +1113,7 @@ const AdminClientWorkspace = () => {
         method: SummaryApi.generateAdminUploadLink.method,
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ orderId: selectedUploadLinkOrderId, mode: uploadLinkMode }),
+        body: JSON.stringify({ orderId: orderIdToUse, mode: uploadLinkMode }),
       });
       const result = await response.json();
       if (!current()) return;
@@ -1405,8 +1422,14 @@ const AdminClientWorkspace = () => {
     if (activeTab === null) {
       setWorkspaceParams({ tab: location.state?.activeTab || tabs[0].id }, { replace: true });
     } else if (activeTab === "plans") {
-      // The Plans tab is now part of Projects & Plans; an old link keeps its open plan.
       setWorkspaceParams({ tab: "projects", plan: activePlanId }, { replace: true });
+    } else if (activeTab === "upload-links") {
+      setWorkspaceParams({ tab: "projects" }, { replace: true });
+    } else if (activeTab === "deleted-projects") {
+      setWorkListType("deleted");
+      setWorkspaceParams({ tab: "projects" }, { replace: true });
+    } else if (activeTab === "access") {
+      setWorkspaceParams({ tab: "overview" }, { replace: true });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTab]);
@@ -1511,11 +1534,6 @@ const AdminClientWorkspace = () => {
     : projectOrders.find((order) => isSameId(order?._id, activeProjectId)) || { _id: activeProjectId };
 
   const handleBack = () => {
-    if (activeProjectView) {
-      handleCloseProjectView();
-      return;
-    }
-
     if (activeProjectId) {
       handleBackToProjects();
       return;
@@ -1580,13 +1598,14 @@ const AdminClientWorkspace = () => {
           {dataLoading ? <DataSpinner floating /> : null}
           <div className="p-5 sm:p-6" ref={tabContentRef} onKeyDown={handleTabContentKeyDown}>
         {activeTab === "overview" && (
-          <section>
-            <div className="mb-4">
-              <h2 className="text-xl font-bold text-slate-900">Overview</h2>
+          <section className="space-y-5">
+            <div className="mb-1">
+              <h2 className="text-xl font-bold text-slate-900">Client Profile</h2>
+              <p className="mt-0.5 text-sm text-slate-500">Contact details, account summary, login access, and security controls.</p>
             </div>
 
             {customer ? (
-              <div className="mb-4 rounded-3xl border border-slate-200 bg-white p-5">
+              <div className="rounded-2xl border border-slate-200 bg-white p-5">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <h3 className="text-sm font-bold uppercase tracking-wide text-slate-500">Contact</h3>
                   {customer.leadId ? (
@@ -1637,49 +1656,55 @@ const AdminClientWorkspace = () => {
               <EditLeadModal lead={editingLead} onClose={() => setEditingLead(null)} onSaved={handleClientDetailsSaved} />
             ) : null}
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-              {cards.map((card, cardIndex) => {
-                const Icon = card.icon;
-                return (
-                  <div
-                    key={card.id}
-                    tabIndex={cardIndex === 0 ? 0 : undefined}
-                    className="rounded-[1.5rem] border border-slate-200 bg-slate-50 p-5 outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
-                  >
-                    <div className="flex items-start justify-between gap-4">
-                      <div className="min-w-0">
-                        <p className="text-sm font-medium text-slate-500">{card.label}</p>
-                        <p className="mt-3 text-3xl font-bold text-slate-900">{dataLoading ? "..." : card.value}</p>
-                        <p className="mt-2 text-xs text-slate-500">{card.helper}</p>
-                      </div>
-                      <div className="rounded-2xl bg-white p-3 text-slate-700 shadow-sm">
-                        <Icon size={18} />
-                      </div>
-                    </div>
+            <div className="rounded-2xl border border-slate-200 bg-white p-5">
+              <h3 className="text-sm font-bold uppercase tracking-wide text-slate-500">Account Summary</h3>
+              <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-3 text-sm sm:grid-cols-4">
+                {cards.map((card, cardIndex) => (
+                  <div key={card.id} tabIndex={cardIndex === 0 ? 0 : undefined} className="border-l-2 border-slate-200 pl-3 outline-none focus-visible:ring-2 focus-visible:ring-emerald-400">
+                    <dt className="text-xs font-medium text-slate-500">{card.label}</dt>
+                    <dd className="mt-0.5 text-lg font-bold text-slate-900">{dataLoading ? "..." : card.value}</dd>
                   </div>
-                );
-              })}
-            </div>
-
-            <div className="mt-6 rounded-[1.5rem] border border-slate-200 bg-slate-50 p-5">
-              <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                  <h3 className="text-base font-semibold text-slate-900">Summary</h3>
-                  <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm text-slate-500">
-                    <span>{dataLoading ? "..." : allData.orders.length} orders</span>
-                    <span>{dataLoading ? "..." : allData.invoices.length} invoices</span>
-                    <span>{dataLoading ? "..." : allData.summary?.updateCount ?? 0} update requests</span>
-                  </div>
-                </div>
+                ))}
+              </dl>
+              <div className="mt-4 flex flex-wrap gap-x-5 gap-y-1 border-t border-slate-100 pt-3 text-xs text-slate-500">
+                <span>{dataLoading ? "..." : allData.orders.length} orders</span>
+                <span>{dataLoading ? "..." : allData.invoices.length} invoices</span>
+                <span>{dataLoading ? "..." : allData.summary?.updateCount ?? 0} update requests</span>
               </div>
             </div>
+
+            <AccountAccessPanel
+              accessData={accessData}
+              accessLoading={accessLoading}
+              accessError={accessError}
+              showPassword={showPassword}
+              setShowPassword={setShowPassword}
+              onCopyPassword={handleCopyPassword}
+              newPasswordInput={newPasswordInput}
+              setNewPasswordInput={setNewPasswordInput}
+              resetting={resetting}
+              onResetPassword={handleResetPassword}
+              statusUpdating={statusUpdating}
+              onToggleStatus={handleToggleAccountStatus}
+              onRequestTrash={() => setShowTrashConfirm(true)}
+            />
           </section>
         )}
 
         {activeTab === "projects" && (
           <section className="space-y-5">
-            {activeProjectId ? (
+            {activePaymentGroupId ? (
+              <PaymentOrderHistorySubpage
+                customerId={customerId}
+                orderId={activePaymentGroupId}
+                onBack={handleBackToPayments}
+                onPaymentChanged={() => setWorkspaceRefreshKey((current) => current + 1)}
+              />
+            ) : activeProjectId ? (
               <WorkspaceDetailSubpage
+                customerId={customerId}
+                customer={customer}
+                projectOrders={projectOrders}
                 item={projectItem}
                 ready={projectReady}
                 workspaceLoading={dataLoading}
@@ -1702,6 +1727,11 @@ const AdminClientWorkspace = () => {
                 selectedCheckpointId={selectedProjectCheckpointId}
                 onSelectCheckpoint={setSelectedProjectCheckpointId}
                 onSoftRefresh={handleSoftRefreshActiveProject}
+                onPaymentChanged={() => {
+                  setWorkspaceRefreshKey((current) => current + 1);
+                  handleSoftRefreshActiveProject();
+                }}
+                onOpenPaymentRecord={(recordType, recordId) => handleOpenPaymentRecord(recordType, recordId, "Back to Project")}
                 allInvoices={allData.invoices}
                 allTransactions={allData.transactions}
                 submissions={submissions}
@@ -1714,9 +1744,27 @@ const AdminClientWorkspace = () => {
                   setUploadsRefreshKey((current) => current + 1);
                   handleSoftRefreshActiveProject();
                 }}
+                uploadLinks={uploadLinks}
+                uploadLinksLoading={uploadLinksLoading}
+                uploadLinksLoadingMore={uploadLinksLoadingMore}
+                uploadLinksHasMore={Boolean(uploadLinksCursor)}
+                uploadLinksError={uploadLinksError}
+                uploadLinkMode={uploadLinkMode}
+                setUploadLinkMode={setUploadLinkMode}
+                generatedUploadLink={generatedUploadLink}
+                uploadLinkGenerating={uploadLinkGenerating}
+                uploadLinkRevokingId={uploadLinkRevokingId}
+                onGenerateUploadLink={handleGenerateUploadLink}
+                onCopyUploadLink={handleCopyGeneratedUploadLink}
+                onRevokeUploadLink={handleRevokeUploadLink}
+                onLoadMoreUploadLinks={linkHistory.loadMore}
+                onRefreshUploadLinks={() => loadUploadLinks()}
               />
             ) : activePlan ? (
               <WorkspaceDetailSubpage
+                customerId={customerId}
+                customer={customer}
+                projectOrders={projectOrders}
                 item={activePlan}
                 loading={activePlanLoading}
                 error={activePlanError}
@@ -1730,7 +1778,14 @@ const AdminClientWorkspace = () => {
                 formatDateTime={formatDateTime}
                 backLabel="Back to Projects & Plans"
                 detailLabel="Plan"
+                view={activePlanView}
+                onOpenView={handleOpenPlanView}
                 onSoftRefresh={() => setActivePlanRefreshKey((current) => current + 1)}
+                onPaymentChanged={() => {
+                  setWorkspaceRefreshKey((current) => current + 1);
+                  setActivePlanRefreshKey((current) => current + 1);
+                }}
+                onOpenPaymentRecord={(recordType, recordId) => handleOpenPaymentRecord(recordType, recordId, "Back to Plan")}
                 allInvoices={allData.invoices}
                 allTransactions={allData.transactions}
                 submissions={submissions}
@@ -1743,6 +1798,21 @@ const AdminClientWorkspace = () => {
                   setUploadsRefreshKey((current) => current + 1);
                   setActivePlanRefreshKey((current) => current + 1);
                 }}
+                uploadLinks={uploadLinks}
+                uploadLinksLoading={uploadLinksLoading}
+                uploadLinksLoadingMore={uploadLinksLoadingMore}
+                uploadLinksHasMore={Boolean(uploadLinksCursor)}
+                uploadLinksError={uploadLinksError}
+                uploadLinkMode={uploadLinkMode}
+                setUploadLinkMode={setUploadLinkMode}
+                generatedUploadLink={generatedUploadLink}
+                uploadLinkGenerating={uploadLinkGenerating}
+                uploadLinkRevokingId={uploadLinkRevokingId}
+                onGenerateUploadLink={handleGenerateUploadLink}
+                onCopyUploadLink={handleCopyGeneratedUploadLink}
+                onRevokeUploadLink={handleRevokeUploadLink}
+                onLoadMoreUploadLinks={linkHistory.loadMore}
+                onRefreshUploadLinks={() => loadUploadLinks()}
               />
             ) : (
               <>
@@ -1759,6 +1829,35 @@ const AdminClientWorkspace = () => {
                   }}
                 />
               ) : null}
+              {workListType === "deleted" ? (
+                <div className="space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div role="group" aria-label="Show" className="inline-flex w-fit rounded-xl border border-slate-200 bg-white p-1">
+                      {[["all", "All"], ["projects", "Projects"], ["plans", "Plans"], ["deleted", "Deleted"]].map(([id, label]) => (
+                        <button
+                          key={id}
+                          type="button"
+                          aria-pressed={workListType === id}
+                          onClick={() => setWorkListType(id)}
+                          className={[
+                            "rounded-lg px-3 py-1.5 text-sm font-semibold transition",
+                            workListType === id ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100",
+                          ].join(" ")}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <DeletedProjectsPanel
+                    loading={dataLoading}
+                    transactions={allData.transactions}
+                    invoices={allData.invoices}
+                    formatDateTime={formatDateTime}
+                    onOpenGroup={handleOpenPaymentGroup}
+                  />
+                </div>
+              ) : (
               <CompactWorkspaceCard
                 title="Projects & Plans"
                 subtitle={`${projectOrders.length} project${projectOrders.length === 1 ? "" : "s"} · ${planOrders.length} plan${planOrders.length === 1 ? "" : "s"}. Last updated ${dataLoading && !client ? "..." : lastUpdatedAt}.`}
@@ -1774,14 +1873,14 @@ const AdminClientWorkspace = () => {
                     <button
                       type="button"
                       onClick={() => { setCreateProjectMode("package"); setShowCreateProjectForm(true); }}
-                      className="inline-flex items-center justify-center gap-2 rounded-2xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-800"
+                      className="inline-flex items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-slate-800"
                     >
                       Create from Package
                     </button>
                     <button
                       type="button"
                       onClick={() => { setCreateProjectMode("custom"); setShowCreateProjectForm(true); }}
-                      className="inline-flex items-center justify-center gap-2 rounded-2xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 transition hover:bg-slate-100"
+                      className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 transition hover:bg-slate-100"
                     >
                       Create Custom Project
                     </button>
@@ -1789,7 +1888,7 @@ const AdminClientWorkspace = () => {
                       <button
                         type="button"
                         onClick={() => setStartPlanOpen(true)}
-                        className="inline-flex items-center justify-center rounded-2xl border border-emerald-300 bg-emerald-50 px-4 py-2.5 text-sm font-semibold text-emerald-800 transition hover:bg-emerald-100"
+                        className="inline-flex items-center justify-center rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 transition hover:bg-slate-100"
                       >
                         Start Service Plan
                       </button>
@@ -1798,15 +1897,15 @@ const AdminClientWorkspace = () => {
                 }
                 toolbar={
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                    <div role="group" aria-label="Show" className="inline-flex w-fit rounded-2xl border border-slate-200 bg-white p-1">
-                      {[["all", "All"], ["projects", "Projects"], ["plans", "Plans"]].map(([id, label]) => (
+                    <div role="group" aria-label="Show" className="inline-flex w-fit rounded-xl border border-slate-200 bg-white p-1">
+                      {[["all", "All"], ["projects", "Projects"], ["plans", "Plans"], ["deleted", "Deleted"]].map(([id, label]) => (
                         <button
                           key={id}
                           type="button"
                           aria-pressed={workListType === id}
                           onClick={() => setWorkListType(id)}
                           className={[
-                            "rounded-xl px-3 py-1.5 text-sm font-semibold transition",
+                            "rounded-lg px-3 py-1.5 text-sm font-semibold transition",
                             workListType === id ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100",
                           ].join(" ")}
                         >
@@ -1829,8 +1928,6 @@ const AdminClientWorkspace = () => {
                 renderMeta={(order) => (isPlanItem(order)
                   ? [
                       `Plan · ${getPlanTypeLabel(order)}`,
-                      // A service's allowance is frozen on the order; getItemSummary reads it from
-                      // there and returns "" for a reminder-only service, which then shows no usage line.
                       order.isServicePlan
                         ? (getItemSummary(order) ? `Usage: ${getItemSummary(order)}` : null)
                         : `Usage: ${
@@ -1845,19 +1942,55 @@ const AdminClientWorkspace = () => {
                       `Progress: ${order.projectProgress || 0}%`,
                     ])}
                 renderRight={(order) => {
-                  const status = isPlanItem(order) ? getPlanDisplayStatus(order) : getProjectDisplayStatus(order);
+                  const isPlan = isPlanItem(order);
+                  const status = isPlan ? getPlanDisplayStatus(order) : getProjectDisplayStatus(order);
+                  const matchesThisOrder = (ref) => isSameId(ref?._id || ref, order._id);
+                  const orderTxns = (allData.transactions || []).filter((txn) => matchesThisOrder(txn.orderId));
+                  const orderInvs = (allData.invoices || []).filter((inv) => matchesThisOrder(inv.orderId));
+                  const pendingTxn = orderTxns.find((txn) => txn.status === "pending");
+                  const actionablePlanInv = isPlan
+                    ? orderInvs.find((inv) => inv.invoiceType !== "project" && ["unpaid", "overdue"].includes(inv.status))
+                    : null;
+                  const actionableInitialProjectInv = !isPlan && order.orderVisibility === "pending-approval" && orderTxns.length === 0
+                    ? orderInvs
+                        .filter((inv) => inv.invoiceType === "project" && ["unpaid", "overdue"].includes(inv.status))
+                        .sort((a, b) => Number(a.installmentNumber || 1) - Number(b.installmentNumber || 1))[0]
+                    : null;
+                  const shortcut = pendingTxn
+                    ? { label: `Review payment (${formatCurrency(pendingTxn.amount)})` }
+                    : actionablePlanInv
+                    ? { label: `Record payment (${formatCurrency(actionablePlanInv.amount)})` }
+                    : actionableInitialProjectInv
+                    ? { label: `Record payment (${formatCurrency(actionableInitialProjectInv.amount)})` }
+                    : null;
                   return (
-                    <div className="flex flex-col items-end gap-2">
-                      <span className={["inline-flex rounded-full px-3 py-1 text-xs font-semibold", getBadgeClassName(status)].join(" ")}>
+                    <div className="flex flex-col items-end gap-1">
+                      <span className={["inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold", getBadgeClassName(status)].join(" ")}>
                         {status}
                       </span>
                       <span className="text-xs text-slate-500">{formatDateTime(order.updatedAt || order.createdAt)}</span>
+                      {shortcut ? (
+                        <button
+                          type="button"
+                          tabIndex={-1}
+                          onMouseDown={(event) => event.preventDefault()}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            if (isPlan) handleOpenPlan(order, "payments");
+                            else setWorkspaceParams({ tab: "projects", project: order._id, view: "payments" });
+                          }}
+                          className="mt-0.5 text-xs font-semibold text-emerald-700 underline underline-offset-2 hover:text-emerald-900"
+                        >
+                          {shortcut.label} →
+                        </button>
+                      ) : null}
                     </div>
                   );
                 }}
               />
-              {/* Offer reservations: extend a deadline or apply the saved reserved price. */}
-              <ReservedOffersPanel customerId={customerId} projects={projectOrders} onChanged={() => setWorkspaceRefreshKey((current) => current + 1)} />
+              )}
+              {/* Compact collapsible summary of reservations & package start requests */}
+              <ReservedOffersPanel compact customerId={customerId} projects={projectOrders} onChanged={() => setWorkspaceRefreshKey((current) => current + 1)} />
               </>
             )}
           </section>
@@ -1869,30 +2002,29 @@ const AdminClientWorkspace = () => {
               customerId={customerId}
               orderId={activePaymentGroupId}
               onBack={handleBackToPayments}
+              onPaymentChanged={() => setWorkspaceRefreshKey((current) => current + 1)}
             />
           ) : (
             <PaymentInvoicesPanel
               loading={dataLoading}
+              orders={allData.orders}
               transactions={allData.transactions}
               invoices={allData.invoices}
               getBadgeClassName={getBadgeClassName}
               formatDateTime={formatDateTime}
               onOpenGroup={handleOpenPaymentGroup}
+              onOpenOrderPayments={(orderId, isPlan) => {
+                if (isPlan) {
+                  setWorkspaceParams({ tab: "projects", plan: orderId, view: "payments" });
+                } else {
+                  setWorkspaceParams({ tab: "projects", project: orderId, view: "payments" });
+                }
+              }}
               customerId={customerId}
               walletBalance={Number(allData.summary?.walletBalance ?? customer?.walletBalance ?? 0)}
               onRecharged={() => setWorkspaceRefreshKey((current) => current + 1)}
             />
           )
-        )}
-
-        {activeTab === "deleted-projects" && (
-          <DeletedProjectsPanel
-            loading={dataLoading}
-            transactions={allData.transactions}
-            invoices={allData.invoices}
-            formatDateTime={formatDateTime}
-            onOpenGroup={handleOpenPaymentGroup}
-          />
         )}
 
         {activeTab === "documents" && (
@@ -1903,48 +2035,6 @@ const AdminClientWorkspace = () => {
             uploading={documentUploading}
             onUpload={handleUploadDocument}
             formatDateTime={formatDateTime}
-          />
-        )}
-
-        {activeTab === "upload-links" && (
-          <UploadLinksPanel
-            customer={customer}
-            orders={allData.orders}
-            links={uploadLinks}
-            loading={uploadLinksLoading}
-            loadingMore={uploadLinksLoadingMore}
-            hasMore={Boolean(uploadLinksCursor)}
-            error={uploadLinksError}
-            selectedOrderId={selectedUploadLinkOrderId}
-            setSelectedOrderId={setSelectedUploadLinkOrderId}
-            mode={uploadLinkMode}
-            setMode={setUploadLinkMode}
-            generatedLink={generatedUploadLink}
-            generating={uploadLinkGenerating}
-            revokingId={uploadLinkRevokingId}
-            onGenerate={handleGenerateUploadLink}
-            onCopy={handleCopyGeneratedUploadLink}
-            onRevoke={handleRevokeUploadLink}
-            onLoadMore={linkHistory.loadMore}
-            onRefresh={() => loadUploadLinks()}
-          />
-        )}
-
-        {activeTab === "access" && (
-          <AccountAccessPanel
-            accessData={accessData}
-            accessLoading={accessLoading}
-            accessError={accessError}
-            showPassword={showPassword}
-            setShowPassword={setShowPassword}
-            onCopyPassword={handleCopyPassword}
-            newPasswordInput={newPasswordInput}
-            setNewPasswordInput={setNewPasswordInput}
-            resetting={resetting}
-            onResetPassword={handleResetPassword}
-            statusUpdating={statusUpdating}
-            onToggleStatus={handleToggleAccountStatus}
-            onRequestTrash={() => setShowTrashConfirm(true)}
           />
         )}
 
@@ -2833,33 +2923,6 @@ const ClientDocumentsPanel = ({ documents, loading, error, uploading, onUpload, 
   );
 };
 
-const UploadLinksPanel = ({
-  customer, orders, links, loading, loadingMore, hasMore, error, selectedOrderId, setSelectedOrderId,
-  mode, setMode, generatedLink, generating, revokingId, onGenerate, onCopy, onRevoke, onLoadMore, onRefresh,
-}) => {
-  const eligibleOrders = (orders || []).filter((order) => {
-    if (order?.isWebsiteProject === true) return true;
-    const snapshot = order?.servicePlanSnapshot || {};
-    return order?.isServicePlan === true && (snapshot.capability === "upload_data" || snapshot.serviceBehavior === "portal_access_control");
-  });
-  const labelFor = (order) => order?.projectSnapshot?.displayName || order?.servicePlanSnapshot?.serviceName || order?.orderItems?.[0]?.name || "Untitled record";
-  return (
-    <section className="space-y-5">
-      <div className="rounded-2xl border border-slate-200 bg-white p-5">
-        <div className="flex items-start gap-3"><Share2 size={19} className="mt-0.5 text-slate-600" /><div><h2 className="text-lg font-bold text-slate-900">Secure Upload Link</h2><p className="mt-1 text-sm text-slate-500">Generate an upload-only link for one project or service. Generating again replaces its previous active link.</p></div></div>
-        <div className="mt-5 grid gap-4 md:grid-cols-[1fr_12rem_auto] md:items-end">
-          <label className="block"><span className="mb-1.5 block text-sm font-semibold text-slate-700">Project or service</span><select value={selectedOrderId} onChange={(event) => setSelectedOrderId(event.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm text-slate-800"><option value="">Select a record</option>{eligibleOrders.map((order) => <option key={order._id} value={order._id}>{labelFor(order)}</option>)}</select></label>
-          <label className="block"><span className="mb-1.5 block text-sm font-semibold text-slate-700">Link usage</span><select value={mode} onChange={(event) => setMode(event.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm text-slate-800"><option value="single">Single use</option><option value="multiple">Multiple use</option></select></label>
-          <button type="button" disabled={!selectedOrderId || generating} onClick={onGenerate} className="rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{generating ? "Generating…" : "Generate / Regenerate"}</button>
-        </div>
-        <div className={`mt-4 rounded-xl border px-4 py-3 text-sm ${customer?.allowLoginFreeUploadLinks ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-amber-200 bg-amber-50 text-amber-800"}`}>{customer?.allowLoginFreeUploadLinks ? "Client allows login-free upload links." : "Client requires credential verification before upload."}</div>
-        {generatedLink ? <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-4"><p className="text-sm font-semibold text-emerald-900">New link — copy it now</p><div className="mt-2 flex gap-2"><input readOnly value={generatedLink} className="min-w-0 flex-1 rounded-lg border border-emerald-200 bg-white px-3 py-2 text-sm text-slate-700" /><button type="button" onClick={onCopy} className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-3 py-2 text-sm font-semibold text-white"><Copy size={15} />Copy</button></div><p className="mt-2 text-xs text-emerald-700">For security, the full link is shown only when generated.</p></div> : null}
-      </div>
-      <div className="rounded-2xl border border-slate-200 bg-white p-5"><div className="flex items-center justify-between gap-3"><h3 className="text-base font-bold text-slate-900">Link history</h3><button type="button" onClick={onRefresh} disabled={loading || loadingMore} className="rounded-lg border border-slate-200 px-3 py-2 text-sm disabled:opacity-50">Refresh links</button></div>{loading ? <p className="mt-4 text-sm text-slate-500">Loading links…</p> : error && !(links || []).length ? <p className="mt-4 text-sm text-rose-600">{error}</p> : !(links || []).length ? <p className="mt-4 text-sm text-slate-500">No upload links generated.</p> : <div className="mt-4 space-y-3">{links.map((link) => <div key={link._id} className="flex flex-col gap-3 rounded-xl border border-slate-200 p-4 sm:flex-row sm:items-center sm:justify-between"><div><p className="text-sm font-semibold text-slate-800">{labelFor(link.orderId)}</p><p className="mt-1 text-xs text-slate-500">{link.mode === "single" ? "Single use" : "Multiple use"} · {link.status} · Used {link.useCount || 0} time(s)</p></div>{link.status === "active" ? <button type="button" onClick={() => onRevoke(link._id)} disabled={revokingId === link._id} className="inline-flex items-center justify-center gap-2 rounded-lg border border-rose-200 px-3 py-2 text-sm font-semibold text-rose-700 disabled:opacity-50"><Ban size={15} />{revokingId === link._id ? "Revoking…" : "Revoke"}</button> : null}</div>)}{error ? <p className="text-sm text-rose-600">{error}</p> : null}{hasMore ? <button type="button" onClick={onLoadMore} disabled={loadingMore} className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 disabled:opacity-50">{loadingMore ? "Loading…" : "Load more"}</button> : null}</div>}</div>
-    </section>
-  );
-};
-
 const AccountAccessPanel = ({
   accessData,
   accessLoading,
@@ -3034,11 +3097,13 @@ const AccountAccessPanel = ({
 
 const PaymentInvoicesPanel = ({
   loading = false,
+  orders = [],
   transactions,
   invoices,
   getBadgeClassName,
   formatDateTime,
   onOpenGroup,
+  onOpenOrderPayments,
   customerId,
   walletBalance = 0,
   onRecharged,
@@ -3053,9 +3118,13 @@ const PaymentInvoicesPanel = ({
     (left, right) => right.sortDate - left.sortDate
   );
   const allLedgerGroups = groupLedgerItemsByProject(ledgerItems);
-  // Deleted projects (order hard-deleted, but its transactions/invoices survive) are kept out
-  // of this tab entirely — they have their own "Deleted Projects" tab so this list stays clean.
-  const ledgerGroups = allLedgerGroups.filter((group) => !group.items.some((item) => item.orderDeleted));
+  const activeGroups = allLedgerGroups.filter((group) => !group.items.some((item) => item.orderDeleted));
+  const generalGroup = activeGroups.find((group) => group.key === "general") || null;
+  const orderGroups = activeGroups.filter((group) => group.key !== "general");
+  const pendingOrderGroups = orderGroups.filter((group) =>
+    group.items.some((item) => item.status === "pending" || item.status === "unpaid" || item.status === "overdue")
+  );
+  const orderById = new Map((orders || []).map((order) => [String(order._id), order]));
 
   // Admin wallet recharge — instant credit (creditWalletInstant), shows up in the same ledger.
   const [showRecharge, setShowRecharge] = useState(false);
@@ -3145,51 +3214,69 @@ const PaymentInvoicesPanel = ({
         </button>
       </div>
 
-      <div>
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h2 className="text-xl font-bold text-slate-900">Payments</h2>
-            <p className="mt-1 text-sm text-slate-500">Open a project or plan to see its complete payment history.</p>
-          </div>
-        </div>
-
-        <div className="mt-5 space-y-5">
-          {ledgerGroups.length === 0 ? (
-            <div className="overflow-hidden rounded-[1.5rem] border border-slate-200 p-6 text-center text-slate-500">
-              {loading ? "Loading..." : "No payment or invoice records found for this client."}
+      <div className="space-y-4">
+        {pendingOrderGroups.length > 0 ? (
+          <div className="rounded-xl border border-slate-200 bg-white">
+            <div className="border-b border-slate-200 px-5 py-3.5">
+              <h2 className="text-sm font-bold uppercase tracking-wide text-slate-500">Pending Project &amp; Plan Payments ({pendingOrderGroups.length})</h2>
+              <p className="mt-0.5 text-xs text-slate-500">Opens directly inside the project or plan for review and approval.</p>
             </div>
-          ) : (
-            ledgerGroups.map((group) => {
-              const finalInvoice = group.items.find((item) => item.raw?.invoiceType === "project_final")?.raw || null;
-              const finalInvoiceBalance = Math.max(
-                0,
-                Number(finalInvoice?.amount || 0) - Number(finalInvoice?.amountPaid || 0)
-              );
+            <div className="divide-y divide-slate-100">
+              {pendingOrderGroups.map((group) => {
+                const matchedOrder = orderById.get(String(group.key));
+                const isPlan = matchedOrder ? isPlanItem(matchedOrder) : false;
+                const pendingCount = group.items.filter((item) => item.status === "pending").length;
+                const unpaidCount = group.items.filter((item) => item.status === "unpaid" || item.status === "overdue").length;
+                return (
+                  <button
+                    key={group.key}
+                    type="button"
+                    onClick={() => (onOpenOrderPayments && matchedOrder ? onOpenOrderPayments(group.key, isPlan) : onOpenGroup?.(group))}
+                    className="flex w-full items-center justify-between gap-4 px-5 py-3.5 text-left transition hover:bg-slate-50"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-slate-900">{group.serviceName}</p>
+                      <p className="mt-0.5 text-xs text-slate-500">
+                        {[
+                          pendingCount > 0 ? `${pendingCount} awaiting approval` : null,
+                          unpaidCount > 0 ? `${unpaidCount} unpaid invoice${unpaidCount === 1 ? "" : "s"}` : null,
+                          `Last activity ${formatDateTime(group.items[0]?.date)}`,
+                        ].filter(Boolean).join(" · ")}
+                      </p>
+                    </div>
+                    <span className="shrink-0 text-xs font-semibold text-slate-700">Review →</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ) : null}
 
-              return (
-              <button
-                key={group.key}
-                type="button"
-                onClick={() => onOpenGroup?.(group)}
-                className="flex w-full items-center justify-between gap-4 rounded-[1.5rem] border border-slate-200 bg-white px-5 py-4 text-left transition hover:border-emerald-300 hover:bg-emerald-50/30"
-              >
-                <div className="min-w-0">
-                  <p className="truncate text-base font-bold text-slate-900">{group.serviceName}</p>
-                  <p className="mt-1 text-sm text-slate-500">
-                    {group.items.length} {group.items.length === 1 ? "payment" : "payments"} · Last activity {formatDateTime(group.items[0]?.date)}
-                  </p>
-                  {finalInvoice ? (
-                    <p className={`mt-2 text-xs font-bold ${finalInvoiceBalance === 0 ? "text-emerald-700" : "text-amber-700"}`}>
-                      {finalInvoiceBalance === 0 ? "Fully paid" : `Pending ${formatCurrency(finalInvoiceBalance)}`}
-                    </p>
-                  ) : null}
-                </div>
-                <span className="shrink-0 rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">
-                  Open payments
-                </span>
-              </button>
-              );
-            })
+        <div className="rounded-xl border border-slate-200 bg-white">
+          <div className="border-b border-slate-200 px-5 py-3.5">
+            <h2 className="text-sm font-bold uppercase tracking-wide text-slate-500">Wallet &amp; Account Ledger</h2>
+            <p className="mt-0.5 text-xs text-slate-500">
+              Account-level wallet recharges and general payments. Project-specific payments are managed inside each project under Projects &amp; Plans.
+            </p>
+          </div>
+          {generalGroup ? (
+            <button
+              type="button"
+              onClick={() => onOpenGroup?.(generalGroup)}
+              className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left transition hover:bg-slate-50"
+            >
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold text-slate-900">{generalGroup.serviceName}</p>
+                <p className="mt-0.5 text-xs text-slate-500">
+                  {generalGroup.items.length} {generalGroup.items.length === 1 ? "record" : "records"} · Last activity {formatDateTime(generalGroup.items[0]?.date)}
+                </p>
+              </div>
+              <span className="shrink-0 text-xs font-semibold text-slate-700">Open ledger →</span>
+            </button>
+          ) : (
+            <div className="px-5 py-5 text-sm text-slate-500">
+              {loading ? "Loading..." : "No general wallet transactions recorded yet."}
+            </div>
           )}
         </div>
       </div>
@@ -3222,17 +3309,17 @@ const PaymentInvoicesPanel = ({
               <PaymentMethodFields
                 entry={rechargeEntry}
                 onChange={setRechargeEntry}
-                methods={["upi", "bank_transfer", "cheque", "cash"]}
+                methods={["upi", "bank_transfer", "cheque", "cash", "bonus"]}
                 disabled={recharging}
                 inputClassName="mt-2 w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none focus:border-emerald-400"
               />
               <label className="block">
-                <span className="text-sm font-semibold text-slate-700">Note (internal, optional)</span>
+                <span className="text-sm font-semibold text-slate-700">Note (optional)</span>
                 <textarea
                   value={rechargeNote}
                   onChange={(e) => setRechargeNote(e.target.value)}
                   rows={2}
-                  placeholder="e.g. Cash collected in person"
+                  placeholder={rechargeEntry.method === "bonus" ? "e.g. Loyalty bonus / Goodwill credit" : "e.g. Cash collected in person"}
                   className="mt-2 w-full resize-none rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none focus:border-emerald-400"
                 />
               </label>
@@ -3358,7 +3445,7 @@ const getPaymentLabel = (transaction) => {
 // the onBack prop. Adapted from AdminPaymentRecordDetail.js's PaymentOrderHistory, which
 // remains a standalone routed page (used by any direct link) but is no longer how this
 // workspace's own Payments tab opens a project's history.
-const PaymentOrderHistorySubpage = ({ customerId, orderId, onBack }) => {
+const PaymentOrderHistorySubpage = ({ customerId, orderId, onBack, embedded = false, onPaymentChanged, onOpenRecordDetail }) => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [workspace, setWorkspace] = useState(null);
@@ -3653,6 +3740,7 @@ const PaymentOrderHistorySubpage = ({ customerId, orderId, onBack }) => {
       toast.success(result.message || "Payment record updated");
       setActionTarget(null);
       setReloadKey((current) => current + 1);
+      onPaymentChanged?.();
     } catch (actionError) {
       console.error("Error updating payment record:", actionError);
       toast.error(actionError.message || "Payment action failed");
@@ -3668,25 +3756,214 @@ const PaymentOrderHistorySubpage = ({ customerId, orderId, onBack }) => {
     ? `Installment ${order?.currentInstallment || 1} of ${order.installments.length}`
     : null;
 
+  const renderPaymentRecordsList = () => (
+    paymentGroups.length === 0 ? (
+      <p className="px-5 py-5 text-sm text-slate-500">No payment records found yet.</p>
+    ) : (
+      <div className={embedded ? "divide-y divide-slate-200" : "mt-4 space-y-3"}>
+        {paymentGroups.map((group) => {
+          const renderLeg = ({ key, invoice, transaction }, { compact } = {}) => {
+            const isRecurringPlanInvoice = invoice && invoice.invoiceType !== "project";
+            const canRecordPlanInvoice = invoice && isRecurringPlanInvoice && ["unpaid", "overdue"].includes(invoice.status);
+            const canResolvePendingProject = invoice
+              && invoice.invoiceType === "project"
+              && order?.orderVisibility === "pending-approval"
+              && transactions.length === 0
+              && String(invoice._id) === String(initialProjectInvoiceId);
+            const canReviewTransaction = transaction && transaction.status === "pending";
+
+            const displayLabel = invoice ? getInvoiceLabel(invoice) : getPaymentLabel(transaction);
+            const displayStatus = getLedgerStatusLabel(transaction?.status || invoice?.status);
+            const displayAmount = transaction?.amount ?? invoice?.amount ?? 0;
+            const isBusyDownload = invoiceRowAction === `download-${invoice?._id}`;
+            const detailTarget = transaction?._id
+              ? { type: "transaction", id: transaction._id }
+              : invoice?._id
+              ? { type: "invoice", id: invoice._id }
+              : null;
+            const clickable = Boolean(embedded && onOpenRecordDetail && detailTarget);
+
+            if (embedded) {
+              return (
+                <div
+                  key={key}
+                  onClick={clickable ? () => onOpenRecordDetail(detailTarget.type, detailTarget.id) : undefined}
+                  role={clickable ? "button" : undefined}
+                  tabIndex={clickable ? 0 : undefined}
+                  onKeyDown={clickable ? (event) => {
+                    if (event.target !== event.currentTarget) return;
+                    if (event.key === "Enter" || event.key === " ") {
+                      event.preventDefault();
+                      onOpenRecordDetail(detailTarget.type, detailTarget.id);
+                    }
+                  } : undefined}
+                  className={[
+                    compact ? "border-t border-slate-100 py-3 pl-4" : "px-5 py-3.5",
+                    clickable ? "cursor-pointer transition hover:bg-slate-50/80" : "",
+                  ].join(" ")}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="text-sm font-semibold text-slate-900">
+                          {compact ? getPaymentMethodText(transaction?.paymentMethod) : displayLabel}
+                        </p>
+                        <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${getBadgeClassName(displayStatus)}`}>
+                          {displayStatus}
+                        </span>
+                      </div>
+                      <p className="mt-0.5 text-xs text-slate-500">
+                        {!compact && invoice ? `Due ${formatDateTime(invoice.dueDate)}` : null}
+                        {!compact && invoice && transaction ? " · " : null}
+                        {transaction ? `${compact ? "" : `${getPaymentMethodText(transaction.paymentMethod)} · `}${formatDateTime(transaction.date || transaction.createdAt)}` : null}
+                      </p>
+                      {transaction?.rejectionReason ? <p className="mt-1 text-xs text-rose-700">Reason: {transaction.rejectionReason}</p> : null}
+                    </div>
+
+                    <div className="flex shrink-0 flex-wrap items-center gap-2.5">
+                      <p className="text-sm font-bold text-slate-900">
+                        {!transaction && isFreeInvoice(invoice) ? "FREE" : formatCurrency(displayAmount)}
+                      </p>
+
+                      {canReviewTransaction ? (
+                        <button type="button" onClick={(event) => { event.stopPropagation(); openAction("transaction", transaction); }} className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-slate-800">
+                          Review Payment
+                        </button>
+                      ) : canRecordPlanInvoice ? (
+                        <button type="button" onClick={(event) => { event.stopPropagation(); openAction("planInvoice", invoice); }} className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-700">
+                          Record Payment
+                        </button>
+                      ) : canResolvePendingProject ? (
+                        <button type="button" onClick={(event) => { event.stopPropagation(); openAction("projectApproval", invoice); }} className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-700">
+                          Record Initial Payment
+                        </button>
+                      ) : null}
+
+                      {!compact && invoice?.invoiceNumber && invoice.invoiceType !== "project" ? (
+                        <button type="button" onClick={(event) => { event.stopPropagation(); handleInvoiceDownload(invoice); }} disabled={Boolean(invoiceRowAction)} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60">
+                          <Download size={12} />
+                          {isBusyDownload ? "…" : "PDF"}
+                        </button>
+                      ) : null}
+
+                      {clickable ? (
+                        <span className="text-xs font-medium text-slate-400">Details →</span>
+                      ) : null}
+                    </div>
+                  </div>
+                </div>
+              );
+            }
+
+            return (
+              <div key={key} className={compact ? "border-t border-slate-100 pt-3" : "rounded-2xl border border-slate-200 p-4"}>
+                <div className="flex items-center justify-between gap-2">
+                  <p className="font-semibold text-slate-900">{compact ? getPaymentMethodText(transaction?.paymentMethod) : displayLabel}</p>
+                  <span className={`rounded-full px-3 py-1 text-xs font-semibold ${getBadgeClassName(displayStatus)}`}>{displayStatus}</span>
+                </div>
+                <p className="mt-1 text-xs text-slate-500">
+                  {!compact && invoice ? `Due ${formatDateTime(invoice.dueDate)} · Issued ${formatDateTime(invoice.invoiceDate)}` : null}
+                  {!compact && invoice && transaction ? " · " : null}
+                  {transaction ? `${compact ? "" : `${getPaymentMethodText(transaction.paymentMethod)} · `}${formatDateTime(transaction.date || transaction.createdAt)}` : null}
+                </p>
+                {transaction?.rejectionReason ? <p className="mt-1 text-xs text-rose-700">Reason: {transaction.rejectionReason}</p> : null}
+
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
+                  <p className="text-base font-bold text-slate-900">{!transaction && isFreeInvoice(invoice) ? "FREE" : formatCurrency(displayAmount)}</p>
+                  <div className="flex flex-wrap justify-end gap-2">
+                    {canReviewTransaction ? (
+                      <button type="button" onClick={() => openAction("transaction", transaction)} className="rounded-xl bg-slate-900 px-3 py-2 text-xs font-semibold text-white transition hover:bg-slate-800">Review Payment</button>
+                    ) : canRecordPlanInvoice ? (
+                      <button type="button" onClick={() => openAction("planInvoice", invoice)} className="rounded-xl bg-emerald-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700">Review & Record Payment</button>
+                    ) : canResolvePendingProject ? (
+                      <button type="button" onClick={() => openAction("projectApproval", invoice)} className="rounded-xl bg-emerald-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700">Review Initial Payment</button>
+                    ) : null}
+
+                    {!compact && invoice?.invoiceNumber && invoice.invoiceType !== "project" ? (
+                      <button type="button" onClick={() => handleInvoiceDownload(invoice)} disabled={Boolean(invoiceRowAction)} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 disabled:opacity-60"><Download size={13} />{isBusyDownload ? "Preparing..." : "Download"}</button>
+                    ) : null}
+                  </div>
+                </div>
+              </div>
+            );
+          };
+
+          if (group.records.length === 1) return renderLeg(group.records[0]);
+
+          const groupTotal = group.records.reduce((sum, record) => sum + Number(record.transaction?.amount ?? record.invoice?.amount ?? 0), 0);
+          const groupLabel = getInvoiceLabel(group.invoice);
+          const groupIsBusyDownload = invoiceRowAction === `download-${group.invoice._id}`;
+          return (
+            <div key={group.key} className={embedded ? "px-5 py-3.5" : "rounded-2xl border border-slate-200 p-4"}>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-sm font-semibold text-slate-900">{groupLabel}</p>
+                  <p className="mt-0.5 text-xs text-slate-500">
+                    Due {formatDateTime(group.invoice.dueDate)} · paid in {group.records.length} parts
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <p className="text-sm font-bold text-slate-900">{formatCurrency(groupTotal)}</p>
+                  {group.invoice.invoiceNumber && group.invoice.invoiceType !== "project" ? (
+                    <button type="button" onClick={() => handleInvoiceDownload(group.invoice)} disabled={Boolean(invoiceRowAction)} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 disabled:opacity-60">
+                      <Download size={12} />
+                      {groupIsBusyDownload ? "…" : "PDF"}
+                    </button>
+                  ) : null}
+                </div>
+              </div>
+              <div className="mt-2 space-y-1">
+                {group.records.map((record) => renderLeg(record, { compact: true }))}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    )
+  );
+
   return (
-    <section className="space-y-5">
-      <button
-        type="button"
-        onClick={onBack}
-        className="inline-flex items-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50"
-      >
-        <ArrowLeft size={16} />
-        Back to Payments
-      </button>
+    <section className="space-y-4">
+      {!embedded && onBack ? (
+        <button
+          type="button"
+          onClick={onBack}
+          className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+        >
+          <ArrowLeft size={16} />
+          Back
+        </button>
+      ) : null}
 
       {loading ? (
-        <div className="rounded-[2rem] border border-slate-200 bg-white p-6 text-center text-sm text-slate-500 shadow-sm">Loading payment history...</div>
+        <div className="rounded-xl border border-slate-200 bg-white p-5 text-center text-sm text-slate-500">Loading payment history...</div>
       ) : error ? (
-        <div className="rounded-[2rem] border border-rose-200 bg-rose-50 p-5 text-sm text-rose-700">{error}</div>
+        <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">{error}</div>
+      ) : embedded ? (
+        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-3.5">
+            <div>
+              <h3 className="text-base font-bold text-slate-900">Payments</h3>
+              <p className="mt-0.5 text-xs text-slate-600">
+                Total <strong className="text-slate-900">{formatCurrency(totalAmount)}</strong>
+                {" · "}Paid <strong className="text-emerald-700">{formatCurrency(paidAmount)}</strong>
+                {" · "}Remaining <strong className={remainingAmount > 0 ? "text-amber-700" : "text-slate-700"}>{formatCurrency(remainingAmount)}</strong>
+                {installmentProgress ? ` · ${installmentProgress}` : ""}
+              </p>
+            </div>
+            {finalInvoice ? (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="mr-1 text-xs font-medium text-slate-500">Summary PDF:</span>
+                <button type="button" onClick={handleFinalInvoiceView} disabled={Boolean(finalInvoiceAction)} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"><Eye size={12} />View</button>
+                <button type="button" onClick={handleFinalInvoiceDownload} disabled={Boolean(finalInvoiceAction)} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"><Download size={12} />{finalInvoiceAction === "download" ? "…" : "Download"}</button>
+                <button type="button" onClick={handleFinalInvoiceNativeShare} disabled={Boolean(finalInvoiceAction)} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"><Share2 size={12} />{finalInvoiceAction === "nativeShare" ? "…" : "Share"}</button>
+              </div>
+            ) : null}
+          </div>
+          {renderPaymentRecordsList()}
+        </div>
       ) : (
-        <div className="overflow-hidden rounded-[2rem] border border-slate-200 bg-white shadow-sm">
-          {/* Split layout: left keeps the title + summary table as-is, right starts from the
-              same top row (Payment Records) instead of sitting below a separate title band. */}
+        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
           <div className="grid grid-cols-1 lg:grid-cols-2">
             <div className="overflow-x-auto border-b border-slate-200 lg:border-b-0 lg:border-r">
               <div className="p-5 sm:p-6">
@@ -3745,8 +4022,6 @@ const PaymentOrderHistorySubpage = ({ customerId, orderId, onBack }) => {
             </div>
 
             <div className="p-5 sm:p-6">
-              {/* Combined project invoice — its own heading + card, one statement per project
-                  covering the total amount and every completed payment against it. */}
               {finalInvoice ? (
                 <>
                   <h2 className="text-sm font-bold uppercase tracking-wide text-slate-500">Summary</h2>
@@ -3770,106 +4045,11 @@ const PaymentOrderHistorySubpage = ({ customerId, orderId, onBack }) => {
                 </>
               ) : null}
 
-              {/* Payment records — one card per real payment event (invoice + its linked
-                  transaction combined), grouped by invoice so a bill split across several
-                  payments (e.g. part wallet, part UPI) reads as one thing with a total, not
-                  as two identically-named cards with no visible link between them. */}
               <div className={`flex items-center justify-between gap-3 ${finalInvoice ? "mt-6" : ""}`}>
                 <h2 className="text-sm font-bold uppercase tracking-wide text-slate-500">Payments</h2>
               </div>
 
-              {paymentGroups.length === 0 ? (
-                <p className="mt-4 rounded-2xl bg-slate-50 p-4 text-sm text-slate-500">No payment records found.</p>
-              ) : (
-                <div className="mt-4 space-y-3">
-                  {paymentGroups.map((group) => {
-                    const renderLeg = ({ key, invoice, transaction }, { compact } = {}) => {
-                      const isRecurringPlanInvoice = invoice && invoice.invoiceType !== "project";
-                      const canRecordPlanInvoice = invoice && isRecurringPlanInvoice && ["unpaid", "overdue"].includes(invoice.status);
-                      const canResolvePendingProject = invoice
-                        && invoice.invoiceType === "project"
-                        && order?.orderVisibility === "pending-approval"
-                        && transactions.length === 0
-                        && String(invoice._id) === String(initialProjectInvoiceId);
-                      const canReviewTransaction = transaction && transaction.status === "pending";
-
-                      // Transaction is the actual payment attempt, so its status/method/reference
-                      // take priority when both exist; invoice-only rows fall back to invoice status.
-                      const displayLabel = invoice ? getInvoiceLabel(invoice) : getPaymentLabel(transaction);
-                      const displayStatus = getLedgerStatusLabel(transaction?.status || invoice?.status);
-                      const displayAmount = transaction?.amount ?? invoice?.amount ?? 0;
-                      const isBusyDownload = invoiceRowAction === `download-${invoice?._id}`;
-
-                      return (
-                        <div key={key} className={compact ? "border-t border-slate-100 pt-3" : "rounded-2xl border border-slate-200 p-4"}>
-                          <div className="flex items-center justify-between gap-2">
-                            <p className="font-semibold text-slate-900">{compact ? getPaymentMethodText(transaction?.paymentMethod) : displayLabel}</p>
-                            <span className={`rounded-full px-3 py-1 text-xs font-semibold ${getBadgeClassName(displayStatus)}`}>{displayStatus}</span>
-                          </div>
-                          <p className="mt-1 text-xs text-slate-500">
-                            {!compact && invoice ? `Due ${formatDateTime(invoice.dueDate)} · Issued ${formatDateTime(invoice.invoiceDate)}` : null}
-                            {!compact && invoice && transaction ? " · " : null}
-                            {transaction ? `${compact ? "" : `${getPaymentMethodText(transaction.paymentMethod)} · `}${formatDateTime(transaction.date || transaction.createdAt)}` : null}
-                          </p>
-                          {transaction?.rejectionReason ? <p className="mt-1 text-xs text-rose-700">Reason: {transaction.rejectionReason}</p> : null}
-
-                          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
-                            <p className="text-base font-bold text-slate-900">{!transaction && isFreeInvoice(invoice) ? "FREE" : formatCurrency(displayAmount)}</p>
-                            <div className="flex flex-wrap justify-end gap-2">
-                              {canReviewTransaction ? (
-                                <button type="button" onClick={() => openAction("transaction", transaction)} className="rounded-xl bg-slate-900 px-3 py-2 text-xs font-semibold text-white transition hover:bg-slate-800">Review Payment</button>
-                              ) : canRecordPlanInvoice ? (
-                                <button type="button" onClick={() => openAction("planInvoice", invoice)} className="rounded-xl bg-emerald-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700">Review & Record Payment</button>
-                              ) : canResolvePendingProject ? (
-                                <button type="button" onClick={() => openAction("projectApproval", invoice)} className="rounded-xl bg-emerald-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700">Review Initial Payment</button>
-                              ) : null}
-
-                              {/* A project installment invoice is a payment target, not a document:
-                                  the whole project is stated once in the Combined Invoice card above,
-                                  which already carries the total, every installment and what is paid.
-                                  Plan/service cycle invoices keep their own download. */}
-                              {!compact && invoice?.invoiceNumber && invoice.invoiceType !== "project" ? (
-                                <button type="button" onClick={() => handleInvoiceDownload(invoice)} disabled={Boolean(invoiceRowAction)} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 disabled:opacity-60"><Download size={13} />{isBusyDownload ? "Preparing..." : "Download"}</button>
-                              ) : null}
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    };
-
-                    if (group.records.length === 1) return renderLeg(group.records[0]);
-
-                    // Multiple payments settling the same invoice: one wrapper card with the
-                    // combined total up top, each payment as its own compact row underneath —
-                    // same label, same amount fields, same per-leg buttons as a solo card, just
-                    // grouped so the split reads as one bill instead of two unrelated ones.
-                    const groupTotal = group.records.reduce((sum, record) => sum + Number(record.transaction?.amount ?? record.invoice?.amount ?? 0), 0);
-                    const groupLabel = getInvoiceLabel(group.invoice);
-                    const groupIsBusyDownload = invoiceRowAction === `download-${group.invoice._id}`;
-                    return (
-                      <div key={group.key} className="rounded-2xl border border-slate-200 p-4">
-                        <div className="flex items-center justify-between gap-2">
-                          <p className="font-semibold text-slate-900">{groupLabel}</p>
-                          <p className="text-base font-bold text-slate-900">{formatCurrency(groupTotal)}</p>
-                        </div>
-                        <p className="mt-1 text-xs text-slate-500">
-                          Due {formatDateTime(group.invoice.dueDate)} · Issued {formatDateTime(group.invoice.invoiceDate)} · paid in {group.records.length} parts
-                        </p>
-                        {/* One invoice behind every leg here, so one Download for the whole group —
-                            same button/handler a solo card would show, not repeated per leg. */}
-                        {group.invoice.invoiceNumber && group.invoice.invoiceType !== "project" ? (
-                          <div className="mt-3 flex justify-end">
-                            <button type="button" onClick={() => handleInvoiceDownload(group.invoice)} disabled={Boolean(invoiceRowAction)} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 disabled:opacity-60"><Download size={13} />{groupIsBusyDownload ? "Preparing..." : "Download"}</button>
-                          </div>
-                        ) : null}
-                        <div className="mt-3 space-y-3">
-                          {group.records.map((record) => renderLeg(record, { compact: true }))}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
+              {renderPaymentRecordsList()}
             </div>
           </div>
         </div>
@@ -4283,7 +4463,18 @@ const CreateProjectForClientForm = ({ clientName, customerId, onCancel, onCreate
   const applyPackage = (id) => {
     const item = packages.find(entry => entry.id === id);
     selectWithCategory(item?.category, () => {
-      setPackageId(item?.id || ""); setOfferSlug(""); setSellingPrice(""); setSelectedFeatureIds([]); setPriceAdjustment(""); setAdjustmentLabel("");
+      setPackageId(item?.id || "");
+      setOfferSlug("");
+      setOfferReservationId("");
+      setExtendingId("");
+      setExtendReason("");
+      setExtendUntil("");
+      setUseEndedOffer(false);
+      setEndedOfferReason("");
+      setSellingPrice("");
+      setSelectedFeatureIds([]);
+      setPriceAdjustment("");
+      setAdjustmentLabel("");
     });
   };
   // `fresh`: the row as just extended (extendAndUse), before the reservation list reloads.
@@ -4669,55 +4860,158 @@ const CreateProjectForClientForm = ({ clientName, customerId, onCancel, onCreate
     : (endedOfferActive ? endedQuote?.terms : selectedPackage?.quote.terms) || [];
   const shownPrice = isMonthly ? monthlyQuote?.finalPrice : quotedPrice;
 
+  const hasClientActivity = packageStarts.length > 0 || usableReservations.length > 0 || expiredReservations.length > 0;
+  const matchingUsableReservations = selectedPackage
+    ? usableReservations.filter(row => row.offerSnapshot?.packageId === selectedPackage.id)
+    : [];
+  const matchingExpiredReservations = selectedPackage
+    ? expiredReservations.filter(row => row.offerSnapshot?.packageId === selectedPackage.id)
+    : [];
+  const extendingReservation = expiredReservations.find(row => row.id === extendingId) || null;
+  const startExtendReservation = (row) => {
+    setOfferReservationId("");
+    setUseEndedOffer(false);
+    setEndedOfferReason("");
+    setExtendingId(row.id);
+    setExtendReason("");
+    const next = new Date(Date.now() + 48 * 3600000);
+    next.setMinutes(next.getMinutes() - next.getTimezoneOffset());
+    setExtendUntil(next.toISOString().slice(0, 16));
+  };
+
+  const clientActivityValue = startRequestId
+    ? `start:${startRequestId}`
+    : offerReservationId
+      ? `res:${offerReservationId}`
+      : extendingId
+        ? `exp:${extendingId}`
+        : "";
+
+  const handleClientActivityChange = (value) => {
+    if (!value) {
+      setStartRequestId("");
+      setOfferReservationId("");
+      setExtendingId("");
+      return;
+    }
+    if (value.startsWith("start:")) {
+      const row = packageStarts.find(item => item.id === value.slice(6));
+      if (row) {
+        setExtendingId("");
+        applyStartRequest(row);
+      }
+      return;
+    }
+    if (value.startsWith("res:")) {
+      setStartRequestId("");
+      setExtendingId("");
+      applyReservation(value.slice(4));
+      return;
+    }
+    if (value.startsWith("exp:")) {
+      const row = expiredReservations.find(item => item.id === value.slice(4));
+      if (row) {
+        setStartRequestId("");
+        const ownPackage = packages.find(item => item.id === row.offerSnapshot?.packageId);
+        if (ownPackage) {
+          applyPackage(ownPackage.id);
+        }
+        startExtendReservation(row);
+      }
+    }
+  };
+
+  const pricingOfferValue = extendingId
+    ? `exp:${extendingId}`
+    : offerReservationId
+      ? `res:${offerReservationId}`
+      : endedOfferActive && endedPackageOffer
+        ? `ended:${endedPackageOffer.slug}`
+        : "default";
+
+  const handlePricingOfferChange = (value) => {
+    if (value === "default") {
+      setOfferReservationId("");
+      setOfferSlug("");
+      setUseEndedOffer(false);
+      setEndedOfferReason("");
+      setExtendingId("");
+      setExtendReason("");
+      setExtendUntil("");
+      return;
+    }
+    if (value.startsWith("res:")) {
+      setUseEndedOffer(false);
+      setEndedOfferReason("");
+      setExtendingId("");
+      applyReservation(value.slice(4));
+      return;
+    }
+    if (value.startsWith("exp:")) {
+      const row = expiredReservations.find(item => item.id === value.slice(4));
+      if (row) startExtendReservation(row);
+      return;
+    }
+    if (value.startsWith("ended:")) {
+      setOfferReservationId("");
+      setOfferSlug("");
+      setExtendingId("");
+      setUseEndedOffer(true);
+    }
+  };
+
   const packageStepOne = (
-    <div className="mt-6 space-y-5">
-      {packageStarts.map(row => (
-        <div key={row.id} className="flex flex-col gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-sm text-emerald-900"><strong>Client requested:</strong> {row.title}{row.choice ? ` · ${packageChoiceText(row.choice)}` : ""}</p>
-          {startRequestId === row.id
-            ? <span className="text-sm font-semibold text-emerald-800">Using this request</span>
-            : <button type="button" onClick={() => applyStartRequest(row)} className="shrink-0 rounded-xl bg-emerald-700 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-800">Use request</button>}
-        </div>
-      ))}
-      {usableReservations.map(row => (
-        <div key={row.id} className="flex flex-col gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-sm text-emerald-900"><strong>Reserved offer:</strong> {row.title} — {inr(row.reservedPrice)} · {row.status === "start_requested" ? "start requested, countdown paused" : `pay by ${indiaDate(row.deadline || row.expiresAt)}`}</p>
-          {offerReservationId === row.id
-            ? <button type="button" onClick={() => applyReservation("")} className="shrink-0 rounded-xl border border-emerald-300 bg-white px-3 py-2 text-sm font-semibold text-emerald-800">Remove</button>
-            : <button type="button" onClick={() => applyReservation(row.id)} disabled={offersLoading} className="shrink-0 rounded-xl bg-emerald-700 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-800 disabled:opacity-50">Use reservation</button>}
-        </div>
-      ))}
-      {expiredReservations.map(row => (
-        <div key={row.id} className="space-y-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3">
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-sm text-amber-900"><strong>Reservation expired:</strong> {row.title} — {inr(row.reservedPrice)} · ended {indiaDate(row.deadline || row.expiresAt)}</p>
-            {extendingId !== row.id ? (
-              <button type="button" onClick={() => { setExtendingId(row.id); setExtendReason(""); const next = new Date(Date.now() + 48 * 3600000); next.setMinutes(next.getMinutes() - next.getTimezoneOffset()); setExtendUntil(next.toISOString().slice(0, 16)); }} className="shrink-0 rounded-xl border border-amber-400 bg-white px-3 py-2 text-sm font-semibold text-amber-900 hover:bg-amber-100">Extend &amp; use</button>
+    <div className="mt-5 space-y-4">
+      {hasClientActivity ? (
+        <div>
+          <label htmlFor="create-client-activity" className={projectFormLabelClassName}>
+            Load from client activity <span className="font-normal normal-case tracking-normal text-slate-400">(optional)</span>
+          </label>
+          <select
+            id="create-client-activity"
+            aria-label="Load from client activity"
+            className={projectFormInputClassName}
+            value={clientActivityValue}
+            disabled={offersLoading}
+            onChange={(event) => handleClientActivityChange(event.target.value)}
+          >
+            <option value="">None — select page and package manually</option>
+            {packageStarts.length > 0 ? (
+              <optgroup label="Package Start Requests">
+                {packageStarts.map((row) => (
+                  <option key={row.id} value={`start:${row.id}`}>
+                    {row.title}{row.choice ? ` · ${packageChoiceText(row.choice)}` : ""}
+                  </option>
+                ))}
+              </optgroup>
             ) : null}
-          </div>
-          {extendingId === row.id ? (
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <label className="block text-sm font-semibold text-amber-900">New payment deadline
-                <input type="datetime-local" value={extendUntil} onChange={event => setExtendUntil(event.target.value)} className={`${projectFormInputClassName} mt-1`} />
-              </label>
-              <label className="block text-sm font-semibold text-amber-900">Reason (kept on the reservation)
-                <input value={extendReason} maxLength={300} onChange={event => setExtendReason(event.target.value)} placeholder="e.g. client paid on time, added late" className={`${projectFormInputClassName} mt-1`} />
-              </label>
-              <p className="text-sm text-amber-900 sm:col-span-2">The reserved price holds only if the first payment is recorded by this deadline — record it in the next step.</p>
-              <div className="flex gap-2 sm:col-span-2">
-                <button type="button" disabled={extendBusy} onClick={() => extendAndUse(row)} className="rounded-xl bg-amber-600 px-3 py-2 text-sm font-semibold text-white hover:bg-amber-700 disabled:opacity-50">{extendBusy ? "Extending…" : "Extend and use"}</button>
-                <button type="button" disabled={extendBusy} onClick={() => setExtendingId("")} className="rounded-xl border border-amber-300 bg-white px-3 py-2 text-sm font-semibold text-amber-900">Cancel</button>
-              </div>
-            </div>
-          ) : null}
+            {usableReservations.length > 0 ? (
+              <optgroup label="Active Reserved Offers">
+                {usableReservations.map((row) => (
+                  <option key={row.id} value={`res:${row.id}`}>
+                    {row.title} — {inr(row.reservedPrice)} ({row.status === "start_requested" ? "start requested" : `valid till ${indiaDate(row.deadline || row.expiresAt)}`})
+                  </option>
+                ))}
+              </optgroup>
+            ) : null}
+            {expiredReservations.length > 0 ? (
+              <optgroup label="Expired Reservations (Extend to Use)">
+                {expiredReservations.map((row) => (
+                  <option key={row.id} value={`exp:${row.id}`}>
+                    {row.title} — {inr(row.reservedPrice)} (ended {indiaDate(row.deadline || row.expiresAt)})
+                  </option>
+                ))}
+              </optgroup>
+            ) : null}
+          </select>
         </div>
-      ))}
+      ) : null}
       {reservationError ? <p role="alert" className="text-sm text-red-600">{reservationError}. Reservations could not be loaded.</p> : null}
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
           <label htmlFor="create-package-page" className={projectFormLabelClassName}>Page</label>
-          <select id="create-package-page" aria-label="Page" className={projectFormInputClassName} value={pageSlug} disabled={offersLoading || Boolean(offersError) || Boolean(selectedReservation)}
+          <select id="create-package-page" aria-label="Page" className={projectFormInputClassName} value={pageSlug} disabled={offersLoading || Boolean(offersError)}
             onChange={event => { setPageSlug(event.target.value); if (selectedPackage && !packagesOnPage(event.target.value).some(item => item.id === selectedPackage.id)) applyPackage(""); }}>
             <option value="">{offersLoading ? "Loading pages…" : "Select a page"}</option>
             {pageOptions.map(page => <option key={page.slug} value={page.slug}>{page.title}</option>)}
@@ -4725,7 +5019,7 @@ const CreateProjectForClientForm = ({ clientName, customerId, onCancel, onCreate
         </div>
         <div>
           <label htmlFor="create-package-package" className={projectFormLabelClassName}>Package</label>
-          <select id="create-package-package" aria-label="Package" className={projectFormInputClassName} value={packageId} disabled={!pageSlug || offersLoading || Boolean(selectedReservation)} onChange={event => applyPackage(event.target.value)}>
+          <select id="create-package-package" aria-label="Package" className={projectFormInputClassName} value={packageId} disabled={!pageSlug || offersLoading} onChange={event => applyPackage(event.target.value)}>
             <option value="">{pageSlug ? "Select a package" : "Choose a page first"}</option>
             {packagesOnPage(pageSlug).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
           </select>
@@ -4735,36 +5029,111 @@ const CreateProjectForClientForm = ({ clientName, customerId, onCancel, onCreate
       {offersError ? <p role="alert" className="text-sm text-red-600">{offersError}. Refresh, or use Create Custom Project instead.</p> : null}
 
       {selectedPackage ? (
-        <div className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-4">
-          <div className="min-w-0 space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <p className="text-base font-bold text-slate-900">{selectedPackage.name}</p>
-              <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${isMonthly ? "bg-violet-100 text-violet-800" : "bg-blue-100 text-blue-800"}`}>{isMonthly ? "Plan · Monthly" : "Project · One-time"}</span>
+        <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <div className="min-w-0">
+              <p className="text-sm font-bold text-slate-900">
+                {selectedPackage.name}
+                <span className="ml-2 text-xs font-medium text-slate-500">
+                  {isMonthly ? "Plan · Monthly" : "Project · One-time"} · {selectedCategoryEntry?.label || selectedPackage.category}
+                </span>
+              </p>
+              <p className="mt-1 text-sm text-slate-700">
+                {isMonthly
+                  ? (monthlyQuote ? <strong className="text-slate-900">{inr(monthlyQuote.monthly.cyclePrice)} per cycle</strong> : <span>Working out price…</span>)
+                  : <strong className="text-slate-900">{inr(quotedPrice)}</strong>}
+                {!isMonthly && selectedRegular > quotedPrice ? <span className="ml-1.5 text-xs text-slate-400 line-through">{inr(selectedRegular)}</span> : null}
+                {selectedOffer ? <span className="text-xs text-slate-600"> · {selectedOffer.title}{endedOfferActive ? " (past offer override)" : ""}</span> : null}
+              </p>
             </div>
-            <p className="text-sm text-slate-600">
-              {selectedCategoryEntry?.label || selectedPackage.category} ·{" "}
-              {isMonthly
-                ? (monthlyQuote ? <strong className="text-slate-900">{inr(monthlyQuote.monthly.cyclePrice)} per cycle</strong> : <span>working out the price…</span>)
-                : <strong className="text-slate-900">{inr(quotedPrice)}</strong>}
-              {!isMonthly && selectedRegular > quotedPrice ? <span className="ml-1 line-through">{inr(selectedRegular)}</span> : null}
-              {selectedOffer ? ` · ${selectedOffer.title}${endedOfferActive ? " (ended offer, applied)" : ""}` : ""}
-            </p>
+            <button type="button" onClick={() => setShowPackageDetails(true)} className="text-xs font-semibold text-slate-700 underline hover:text-slate-900">
+              View package details
+            </button>
           </div>
-          <button type="button" aria-label="Package details" onClick={() => setShowPackageDetails(true)} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-slate-300 bg-white text-slate-700 hover:bg-slate-100">
-            <Info size={18} />
-          </button>
+
+          <div className="border-t border-slate-200 pt-3">
+            <label htmlFor="create-pricing-offer" className={projectFormLabelClassName}>Pricing / Offer</label>
+            <select
+              id="create-pricing-offer"
+              aria-label="Pricing or offer"
+              className={projectFormInputClassName}
+              value={pricingOfferValue}
+              onChange={(event) => handlePricingOfferChange(event.target.value)}
+            >
+              <option value="default">
+                {selectedPackage.quote?.offer
+                  ? `Live Offer: ${selectedPackage.quote.offer.title} — ${isMonthly ? "monthly rate" : inr(selectedPackage.quote.finalPrice)}`
+                  : `Regular Price — ${isMonthly ? "standard monthly rate" : inr(selectedPackage.quote?.regularPrice ?? selectedPackage.regularPrice)}`}
+              </option>
+              {matchingUsableReservations.length > 0 ? (
+                <optgroup label="Client's Active Reserved Offers">
+                  {matchingUsableReservations.map((row) => (
+                    <option key={row.id} value={`res:${row.id}`}>
+                      Reserved: {row.title} — {inr(row.reservedPrice)} ({row.status === "start_requested" ? "countdown paused" : `valid till ${indiaDate(row.deadline || row.expiresAt)}`})
+                    </option>
+                  ))}
+                </optgroup>
+              ) : null}
+              {matchingExpiredReservations.length > 0 ? (
+                <optgroup label="Expired Reservations (Extend to Use)">
+                  {matchingExpiredReservations.map((row) => (
+                    <option key={row.id} value={`exp:${row.id}`}>
+                      Expired Reservation: {row.title} — {inr(row.reservedPrice)} (ended {indiaDate(row.deadline || row.expiresAt)})
+                    </option>
+                  ))}
+                </optgroup>
+              ) : null}
+              {endedPackageOffer ? (
+                <optgroup label="Past Offer (Admin Override)">
+                  <option value={`ended:${endedPackageOffer.slug}`}>
+                    Past Offer: {endedPackageOffer.title} (ended {indiaDate(endedPackageOffer.endsAt)})
+                  </option>
+                </optgroup>
+              ) : null}
+            </select>
+          </div>
+
+          {endedOfferActive && endedPackageOffer ? (
+            <div className="space-y-1.5 border-t border-slate-200 pt-3">
+              <label htmlFor="create-ended-offer-reason" className={projectFormLabelClassName}>
+                Override reason <span className="font-normal normal-case tracking-normal text-slate-400">(required for audit log)</span>
+              </label>
+              <input
+                id="create-ended-offer-reason"
+                aria-label="Why the ended offer is applied"
+                value={endedOfferReason}
+                maxLength={300}
+                onChange={event => setEndedOfferReason(event.target.value)}
+                placeholder="e.g. client paid during the offer"
+                className={projectFormInputClassName}
+              />
+            </div>
+          ) : null}
         </div>
       ) : null}
 
-      {endedPackageOffer ? (
-        <div className="space-y-2 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-          <label className="flex items-start gap-2 font-semibold">
-            <input type="checkbox" checked={useEndedOffer} onChange={event => setUseEndedOffer(event.target.checked)} className="mt-0.5 h-4 w-4" />
-            Apply the ended offer “{endedPackageOffer.title}” (ended {indiaDate(endedPackageOffer.endsAt)})
-          </label>
-          {useEndedOffer ? (
-            <input aria-label="Why the ended offer is applied" value={endedOfferReason} maxLength={300} onChange={event => setEndedOfferReason(event.target.value)} placeholder="Why — e.g. client paid during the offer" className={projectFormInputClassName} />
-          ) : <p>Without it the package's regular price applies.</p>}
+      {extendingReservation ? (
+        <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <p className="text-sm font-semibold text-slate-900">
+              Extend expired reservation: {extendingReservation.title} ({inr(extendingReservation.reservedPrice)})
+            </p>
+            <button type="button" disabled={extendBusy} onClick={() => setExtendingId("")} className="text-xs font-semibold text-slate-500 hover:text-slate-900">
+              Cancel
+            </button>
+          </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <label className="block text-xs font-semibold text-slate-700">New payment deadline
+              <input type="datetime-local" value={extendUntil} onChange={event => setExtendUntil(event.target.value)} className={`${projectFormInputClassName} mt-1`} />
+            </label>
+            <label className="block text-xs font-semibold text-slate-700">Reason (audit note)
+              <input value={extendReason} maxLength={300} onChange={event => setExtendReason(event.target.value)} placeholder="e.g. client paid on time, added late" className={`${projectFormInputClassName} mt-1`} />
+            </label>
+          </div>
+          <p className="text-xs text-slate-600">Reserved price holds only if first payment is recorded by this deadline.</p>
+          <button type="button" disabled={extendBusy} onClick={() => extendAndUse(extendingReservation)} className="rounded-lg bg-slate-900 px-3.5 py-2 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-50">
+            {extendBusy ? "Extending…" : "Extend & Apply Reservation"}
+          </button>
         </div>
       ) : null}
 
@@ -5342,6 +5711,9 @@ const CreateProjectForClientForm = ({ clientName, customerId, onCancel, onCreate
 };
 
 const WorkspaceDetailSubpage = ({
+  customerId,
+  customer,
+  projectOrders = [],
   item,
   // False until this record's own full read has arrived: what shows is the list row, so nothing
   // that acts on the record opens. Payment facts also need the workspace read (workspaceLoading).
@@ -5366,11 +5738,10 @@ const WorkspaceDetailSubpage = ({
   selectedCheckpointId,
   onSelectCheckpoint,
   onSoftRefresh,
+  onPaymentChanged,
+  onOpenPaymentRecord,
   allInvoices = [],
   allTransactions = [],
-  // Client-submitted data for THIS record. No admin read endpoint exists yet, so
-  // nothing is passed in today and the panel renders its empty state. Kept as props
-  // (not local fetch state) so wiring later means passing data in, not rewriting UI.
   submissions = [],
   submissionsLoading = false,
   submissionsError = "",
@@ -5378,11 +5749,22 @@ const WorkspaceDetailSubpage = ({
   onRetryDelivery,
   uploadStatusBusyId = "",
   onUploadsChanged,
+  uploadLinks = null,
+  uploadLinksLoading = false,
+  uploadLinksLoadingMore = false,
+  uploadLinksHasMore = false,
+  uploadLinksError = "",
+  uploadLinkMode = "single",
+  setUploadLinkMode,
+  generatedUploadLink = "",
+  uploadLinkGenerating = false,
+  uploadLinkRevokingId = "",
+  onGenerateUploadLink,
+  onCopyUploadLink,
+  onRevokeUploadLink,
+  onLoadMoreUploadLinks,
+  onRefreshUploadLinks,
 }) => {
-  // Client Submissions is its own subpage one level below this one: opening it replaces
-  // the project/plan detail, and its Back button returns here. Local view state, like
-  // the selected node — leaving this record forgets it.
-  const [submissionsOpen, setSubmissionsOpen] = useState(false);
   const [downloadingUploadId, setDownloadingUploadId] = useState("");
   const submissionsPendingCount = (submissions || []).filter(
     (entry) => entry?.status === "pending",
@@ -5417,9 +5799,7 @@ const WorkspaceDetailSubpage = ({
   // then merge/dedup with the same buildLedgerItems() helper the Payment & Invoices tab uses.
   // transaction.orderId is a plain ObjectId; invoice.orderId is populated ({_id,...}) — handle both.
   const sameOrder = (ref) => String(ref?._id || ref) === String(item?._id);
-  const orderInvoices = (allInvoices || []).filter((inv) => sameOrder(inv.orderId));
   const orderTransactions = (allTransactions || []).filter((txn) => sameOrder(txn.orderId));
-  const orderLedgerItems = buildLedgerItems(orderTransactions, orderInvoices);
   const allNodes = item?.projectNodes || [];
   const activeRun = (item?.projectRuns || []).find((run) => run.status === "active") || null;
   const runNodes = activeRun ? allNodes.filter((node) => node.runId === activeRun.runId) : allNodes;
@@ -5784,333 +6164,377 @@ const WorkspaceDetailSubpage = ({
       })()
     : null;
 
-  // Submissions subpage takes over the whole detail area, the same way this detail
-  // subpage takes over the client workspace tab. Rendered for both projects and plans —
-  // one component, both tabs.
-  const submissionsPanel = (
-    <ClientSubmissionsPanel
-      submissions={submissions}
-      loading={submissionsLoading}
-      error={submissionsError}
-      onBack={isProjectDetail ? onCloseView : () => setSubmissionsOpen(false)}
-      recordLabel={detailLabel}
-      onDownload={handleUploadDownload}
-      downloadingId={downloadingUploadId}
-      onSetStatus={onSetUploadStatus}
-      statusBusyId={uploadStatusBusyId}
-      onRetryDelivery={onRetryDelivery}
-      newCount={isProjectDetail ? Number(item?.newUploadsCount || 0) : null}
-    />
+  const isUploadLinkEligible = Boolean(
+    item?.isWebsiteProject === true
+    || (item?.isServicePlan === true && (item?.servicePlanSnapshot?.capability === "upload_data" || item?.servicePlanSnapshot?.serviceBehavior === "portal_access_control"))
   );
 
-  // Submissions subpage takes over the whole detail area, the same way this detail
-  // subpage takes over the client workspace tab.
-  if (!isProjectDetail && submissionsOpen) return submissionsPanel;
-
-  const paymentsCard = (
-            <div className="rounded-[1.5rem] border border-slate-200 bg-white p-5">
-              <div className="flex items-center justify-between gap-3">
-                <div>
-                  <h3 className="text-lg font-bold text-slate-900">Payments</h3>
-                  <p className="mt-1 text-sm text-slate-500">This {detailLabel.toLowerCase()}'s own payment and invoice history.</p>
-                </div>
-              </div>
-
-              {orderLedgerItems.length === 0 ? (
-                <div className="mt-4 rounded-2xl border border-slate-200 bg-slate-50 p-5 text-center text-sm text-slate-500">
-                  No payment or invoice records for this {detailLabel.toLowerCase()} yet.
-                </div>
-              ) : (
-                <div className="mt-4 divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200">
-                  {orderLedgerItems.map((led) => {
-                    const isTxn = led.kind === "transaction";
-                    return (
-                      <div key={led.id} className="px-4 py-3">
-                        <div className="flex flex-wrap items-center justify-between gap-3">
-                          <div className="min-w-0">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-bold uppercase text-slate-500">
-                                {isTxn ? "Payment" : "Invoice"}
-                              </span>
-                              <span className="font-semibold text-slate-900">{led.title}</span>
-                              <span className={`rounded-full px-3 py-1 text-xs font-semibold capitalize ${getBadgeClassName(getLedgerStatusLabel(led.status))}`}>
-                                {getLedgerStatusLabel(led.status)}
-                              </span>
-                            </div>
-                            <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500">
-                              <span>{led.method}</span>
-                              <span>{formatDateTime(led.date)}</span>
-                            </div>
-                            {isTxn && led.raw?.rejectionReason ? (
-                              <div className="mt-2 rounded-xl border border-rose-100 bg-rose-50 px-3 py-1.5 text-xs text-rose-700">
-                                Reason: {led.raw.rejectionReason}
-                              </div>
-                            ) : null}
-                          </div>
-                          <div className="text-right">
-                            <p className="text-xs text-slate-500">Amount</p>
-                            <p className="text-base font-bold text-slate-900">{led.kind === "invoice" && isFreeInvoice(led.raw) ? "FREE" : formatCurrency(led.amount)}</p>
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-
-  );
-
-  if (!isProjectDetail) {
-    return (
-      <div>
-      <div className="mb-5 flex flex-wrap items-center gap-4 xl:flex-nowrap">
-        <button
-          type="button"
-          onClick={onBack}
-          className="inline-flex shrink-0 items-center gap-2 rounded-2xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-100"
-        >
-          <ArrowLeft size={16} />
-          {backLabel}
-        </button>
-
-        <div className="min-w-0 flex-1">
-          <h2 className="truncate text-2xl font-bold text-slate-900">
-            {!ready && !item?.orderState ? "..." : getWorkspaceItemName(item) || `${detailLabel} Details`}
-          </h2>
-        </div>
-
-        <div className="flex shrink-0 flex-wrap items-center gap-x-5 gap-y-2 border-l border-slate-200 pl-4 text-xs text-slate-500 xl:flex-nowrap">
-          <span className="whitespace-nowrap">
-            <span className="mr-1 font-semibold uppercase tracking-wide text-slate-400">Starting Date</span>
-            <span className="font-semibold text-slate-700">{item?.createdAt ? formatDateTime(item.createdAt) : "..."}</span>
-          </span>
-        </div>
-
-        {/* Entry point to the Client Submissions subpage. Sits next to Delete so it
-            reads as an action on this record, not as another block of its content. */}
-        <button
-          type="button"
-          onClick={() => setSubmissionsOpen(true)}
-          className="inline-flex h-10 shrink-0 items-center gap-2 rounded-2xl border border-slate-200 bg-slate-50 px-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-100"
-          title="View and download the data this client uploaded"
-        >
-          <Inbox size={16} />
-          Uploaded Data
-          {submissionsPendingCount > 0 ? (
-            <span className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-700">
-              {submissionsPendingCount}
+  const inlineUploadLinksSection = isUploadLinkEligible ? (
+    <div className="border-b border-slate-200 pb-5">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <div>
+          <h3 className="text-base font-bold text-slate-900">Upload Link</h3>
+          <p className="mt-0.5 text-xs text-slate-500">
+            Generate a secure upload-only link for this {detailLabel.toLowerCase()}. Generating again replaces any active link.
+            {" "}
+            <span className="font-medium text-slate-700">
+              {customer?.allowLoginFreeUploadLinks ? "Login-free allowed." : "Requires client credential verification."}
             </span>
-          ) : null}
-        </button>
-
-        {/* Cancel settles the money first; delete is only cleanup afterwards. */}
-        {onCancel && item?.orderVisibility !== "cancelled" ? (
-          <button
-            type="button"
-            onClick={() => onCancel(item)}
-            disabled={!ready || cancellingOrderId === item?._id}
-            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-amber-200 bg-amber-50 text-amber-700 transition hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-70"
-            aria-label={`Cancel ${detailLabel.toLowerCase()}`}
-            title={`Cancel ${detailLabel.toLowerCase()}`}
-          >
-            {cancellingOrderId === item?._id ? (
-              <span className="h-4 w-4 animate-spin rounded-full border-2 border-amber-600 border-t-transparent" />
-            ) : (
-              <Ban size={16} />
-            )}
-          </button>
-        ) : null}
-
+          </p>
+        </div>
         <button
           type="button"
-          onClick={() => onDelete(item)}
-          disabled={!ready || deletingOrderId === item?._id}
-          className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-rose-200 bg-rose-50 text-rose-700 transition hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-70"
-          aria-label={`Delete ${detailLabel.toLowerCase()}`}
-          title={`Delete ${detailLabel.toLowerCase()}`}
+          onClick={onRefreshUploadLinks}
+          disabled={uploadLinksLoading || uploadLinksLoadingMore}
+          className="text-xs font-semibold text-slate-600 hover:text-slate-900 disabled:opacity-50"
         >
-          {deletingOrderId === item?._id ? (
-            <span className="h-4 w-4 animate-spin rounded-full border-2 border-rose-600 border-t-transparent" />
-          ) : (
-            <Trash2 size={16} />
-          )}
+          Refresh links
         </button>
       </div>
 
-      <PortfolioSourceSettings key={item._id} item={item} onSaved={onSoftRefresh} />
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <select
+          aria-label="Upload link usage"
+          value={uploadLinkMode}
+          onChange={(event) => setUploadLinkMode?.(event.target.value)}
+          className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800"
+        >
+          <option value="single">Single use</option>
+          <option value="multiple">Multiple use</option>
+        </select>
+        <button
+          type="button"
+          disabled={!item?._id || uploadLinkGenerating}
+          onClick={() => onGenerateUploadLink?.(item._id)}
+          className="rounded-lg bg-slate-900 px-3.5 py-2 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:opacity-50"
+        >
+          {uploadLinkGenerating ? "Generating…" : "Generate / Regenerate"}
+        </button>
+      </div>
 
-      {loading ? (
-        <div className="rounded-[1.5rem] border border-slate-200 bg-slate-50 p-6 text-center text-sm text-slate-500">
-          Loading project details...
+      {generatedUploadLink ? (
+        <div className="mt-3 rounded-lg border border-emerald-200 bg-emerald-50/70 p-3">
+          <p className="text-xs font-semibold text-emerald-900">New link — copy now (shown only once)</p>
+          <div className="mt-1.5 flex gap-2">
+            <input readOnly value={generatedUploadLink} className="min-w-0 flex-1 rounded-lg border border-emerald-200 bg-white px-2.5 py-1.5 text-xs text-slate-700" />
+            <button type="button" onClick={onCopyUploadLink} className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700">
+              <Copy size={13} />
+              Copy
+            </button>
+          </div>
         </div>
-      ) : error ? (
-        <div className="rounded-[1.5rem] border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">
-          {error}
+      ) : null}
+
+      {uploadLinksLoading ? (
+        <p className="mt-3 text-xs text-slate-500">Loading links…</p>
+      ) : uploadLinksError && !(uploadLinks || []).length ? (
+        <p className="mt-3 text-xs text-rose-600">{uploadLinksError}</p>
+      ) : (uploadLinks || []).length > 0 ? (
+        <div className="mt-3 divide-y divide-slate-100 rounded-lg border border-slate-200 bg-slate-50/40">
+          {uploadLinks.map((link) => (
+            <div key={link._id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs">
+              <span className="text-slate-700">
+                <strong className="font-semibold text-slate-900">{link.mode === "single" ? "Single use" : "Multiple use"}</strong>
+                {" · "}
+                {link.status}
+                {" · "}
+                Used {link.useCount || 0} time(s)
+              </span>
+              {link.status === "active" ? (
+                <button
+                  type="button"
+                  onClick={() => onRevokeUploadLink?.(link._id)}
+                  disabled={uploadLinkRevokingId === link._id}
+                  className="inline-flex items-center gap-1 rounded-md border border-rose-200 bg-white px-2.5 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-50"
+                >
+                  <Ban size={12} />
+                  {uploadLinkRevokingId === link._id ? "Revoking…" : "Revoke"}
+                </button>
+              ) : null}
+            </div>
+          ))}
+          {uploadLinksHasMore ? (
+            <button type="button" onClick={onLoadMoreUploadLinks} disabled={uploadLinksLoadingMore} className="w-full py-2 text-xs font-semibold text-slate-600 hover:text-slate-900 disabled:opacity-50">
+              {uploadLinksLoadingMore ? "Loading…" : "Load more links"}
+            </button>
+          ) : null}
         </div>
-      ) : (
-        <div className="space-y-5">
-          <PlanOverviewPanel item={item} onChanged={onSoftRefresh} />
-          {paymentsCard}
+      ) : null}
+    </div>
+  ) : null;
+
+  const uploadsSection = (
+    <div className="rounded-xl border border-slate-200 bg-white p-5">
+      {inlineUploadLinksSection}
+      <ClientSubmissionsPanel
+        embedded
+        submissions={submissions}
+        loading={submissionsLoading}
+        error={submissionsError}
+        recordLabel={detailLabel}
+        onDownload={handleUploadDownload}
+        downloadingId={downloadingUploadId}
+        onSetStatus={onSetUploadStatus}
+        statusBusyId={uploadStatusBusyId}
+        onRetryDelivery={onRetryDelivery}
+        newCount={isProjectDetail ? Number(item?.newUploadsCount || 0) : null}
+      />
+    </div>
+  );
+
+  const paymentsSectionRef = useRef(null);
+  const scrollToPayments = () => {
+    paymentsSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+  useEffect(() => {
+    if (view !== "payments") return;
+    const timer = window.setTimeout(() => {
+      paymentsSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 60);
+    return () => window.clearTimeout(timer);
+  }, [view, item?._id]);
+
+  const actionablePaymentsSection = (
+    <div ref={paymentsSectionRef} id="payments-section" className="scroll-mt-4 space-y-4">
+      <PaymentOrderHistorySubpage
+        embedded
+        customerId={customerId}
+        orderId={item?._id}
+        onPaymentChanged={onPaymentChanged}
+        onOpenRecordDetail={onOpenPaymentRecord}
+      />
+      {isProjectDetail && customerId && item?._id ? (
+        <ReservedOffersPanel
+          customerId={customerId}
+          projects={projectOrders}
+          projectId={item._id}
+          onChanged={onPaymentChanged}
+        />
+      ) : null}
+    </div>
+  );
+
+  const pendingPaymentsCount = workspaceLoading ? 0 : orderTransactions.filter((txn) => txn.status === "pending").length;
+  const subTabClass = (active) => [
+    "relative -mb-px border-b-2 px-3 py-2.5 text-sm font-semibold transition whitespace-nowrap",
+    active ? "border-slate-900 text-slate-900" : "border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-800",
+  ].join(" ");
+
+  const activePlanSubTab = view === "uploads" ? "uploads" : "overview";
+  const setPlanSubTab = (nextTab) => onOpenView?.(nextTab === "overview" ? null : nextTab);
+  const planUnpaidInvoicesCount = workspaceLoading || isProjectDetail
+    ? 0
+    : (allInvoices || []).filter((inv) => sameOrder(inv.orderId) && inv.invoiceType !== "project" && ["unpaid", "overdue"].includes(inv.status)).length;
+
+  if (!isProjectDetail) {
+    return (
+      <div className="space-y-5">
+        <div className="rounded-xl border border-slate-200 bg-white">
+          <div className="flex flex-wrap items-center gap-3 px-5 pt-4 pb-3">
+            <button
+              type="button"
+              onClick={onBack}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+            >
+              <ArrowLeft size={15} />
+              Back
+            </button>
+            <div className="min-w-0 flex-1">
+              <h2 className="truncate text-xl font-bold text-slate-900">
+                {!ready && !item?.orderState ? "..." : getWorkspaceItemName(item) || `${detailLabel} Details`}
+              </h2>
+              <p className="mt-0.5 text-xs text-slate-500">
+                Plan · {itemStatus}
+                {item?.createdAt ? ` · Started ${formatDateTime(item.createdAt)}` : ""}
+              </p>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              {onCancel && item?.orderVisibility !== "cancelled" ? (
+                <button
+                  type="button"
+                  onClick={() => onCancel(item)}
+                  disabled={!ready || cancellingOrderId === item?._id}
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-amber-700 transition hover:bg-amber-50 disabled:opacity-50"
+                  aria-label="Cancel plan"
+                  title="Cancel plan"
+                >
+                  {cancellingOrderId === item?._id ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-amber-600 border-t-transparent" /> : <Ban size={15} />}
+                </button>
+              ) : null}
+              <button
+                type="button"
+                onClick={() => onDelete(item)}
+                disabled={!ready || deletingOrderId === item?._id}
+                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-rose-700 transition hover:bg-rose-50 disabled:opacity-50"
+                aria-label="Delete plan"
+                title="Delete plan"
+              >
+                {deletingOrderId === item?._id ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-rose-600 border-t-transparent" /> : <Trash2 size={15} />}
+              </button>
+            </div>
+          </div>
+
+          <div className="flex gap-1 overflow-x-auto border-t border-slate-200 px-5" role="tablist" aria-label="Plan sections">
+            <button type="button" role="tab" aria-selected={activePlanSubTab === "overview"} onClick={() => setPlanSubTab("overview")} className={subTabClass(activePlanSubTab === "overview")}>
+              Overview
+            </button>
+            <button type="button" role="tab" aria-selected={activePlanSubTab === "uploads"} onClick={() => setPlanSubTab("uploads")} className={subTabClass(activePlanSubTab === "uploads")}>
+              Uploads &amp; Links{submissionsPendingCount > 0 ? <span className="ml-1.5 text-xs font-semibold text-amber-700">({submissionsPendingCount})</span> : null}
+            </button>
+          </div>
         </div>
-      )}
+
+        {activePlanSubTab === "overview" ? (
+          <div className="space-y-5">
+            {pendingPaymentsCount > 0 || planUnpaidInvoicesCount > 0 ? (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-3 text-sm text-amber-900">
+                <span>
+                  {pendingPaymentsCount > 0
+                    ? `${pendingPaymentsCount} payment awaiting approval for this plan.`
+                    : `${planUnpaidInvoicesCount} unpaid invoice ready to record for this plan.`}
+                </span>
+                <button type="button" onClick={scrollToPayments} className="font-semibold text-amber-950 underline hover:no-underline">
+                  {pendingPaymentsCount > 0 ? "Jump to Payments ↓" : "Record payment ↓"}
+                </button>
+              </div>
+            ) : null}
+            <PortfolioSourceSettings key={item._id} item={item} onSaved={onSoftRefresh} />
+            {loading ? (
+              <div className="rounded-xl border border-slate-200 bg-white p-6 text-center text-sm text-slate-500">Loading plan details...</div>
+            ) : error ? (
+              <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">{error}</div>
+            ) : (
+              <PlanOverviewPanel item={item} onChanged={onSoftRefresh} />
+            )}
+            {actionablePaymentsSection}
+          </div>
+        ) : null}
+
+        {activePlanSubTab === "uploads" ? uploadsSection : null}
       </div>
     );
   }
 
-  const projectActionClassName = "inline-flex h-10 shrink-0 items-center gap-2 rounded-2xl border border-slate-200 bg-slate-50 px-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50";
-  const moreItemClassName = "flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-40";
+  const moreItemClassName = "flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-40";
   const knownRow = ready || Boolean(item?.orderState);
   const progress = Math.max(0, Math.min(100, Number(item?.projectProgress) || 0));
   const newUploadsCount = ready ? Number(item?.newUploadsCount || 0) : 0;
-  const pendingPaymentsCount = workspaceLoading ? 0 : orderTransactions.filter((txn) => txn.status === "pending").length;
-  const websiteStatus = previewState?.failed ? "" : !previewState?.loaded ? ": ..." : previewState.visible ? ": Visible" : ": Hidden";
+  const websiteStatus = previewState?.failed ? "" : !previewState?.loaded ? "" : previewState.visible ? " · Visible" : " · Hidden";
   const closeMoreThen = (action) => { setMoreOpen(false); action(); };
-
-  const viewHeader = (title) => (
-    <div className="mb-5 flex flex-wrap items-center gap-4">
-      <button type="button" onClick={onCloseView} className={projectActionClassName}>
-        <ArrowLeft size={16} />
-        Back to Project
-      </button>
-      <h2 className="min-w-0 flex-1 truncate text-2xl font-bold text-slate-900">{title}</h2>
-    </div>
-  );
+  const activeSubTab = view === "uploads" ? "uploads" : view === "website" ? "website" : "overview";
 
   return (
-    <div>
-      {/* Stays mounted while it is hidden: a running upload must survive this project's own views. */}
-      <div hidden={view !== "website"}>
-        {viewHeader("Website Preview")}
+    <div className="space-y-5">
+      {/* Persistent flat document header + 2 clean underline tabs (Overview, Uploads & Links) */}
+      <div className="rounded-xl border border-slate-200 bg-white">
+        <div className="flex flex-wrap items-center gap-3 px-5 pt-4 pb-3">
+          <button
+            type="button"
+            onClick={onBack}
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+          >
+            <ArrowLeft size={15} />
+            Back
+          </button>
+          <div className="min-w-[12rem] flex-1">
+            <h2 className="truncate text-xl font-bold text-slate-900">
+              {knownRow ? getWorkspaceItemName(item) || "Project Details" : "..."}
+            </h2>
+            <p className="mt-0.5 text-xs text-slate-500">
+              {knownRow ? `${itemStatus} · ${getProjectPhaseLabel(item)} · ${progress}% complete` : "Loading…"}
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => onOpenView(activeSubTab === "website" ? null : "website")}
+            className={[
+              "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition",
+              activeSubTab === "website"
+                ? "border-slate-900 bg-slate-900 text-white"
+                : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50",
+            ].join(" ")}
+          >
+            <Globe size={14} />
+            {activeSubTab === "website" ? "Close Preview" : `Website Preview${websiteStatus}`}
+          </button>
+
+          <div className="relative" ref={moreRef}>
+            <button
+              type="button"
+              onClick={() => setMoreOpen((current) => !current)}
+              disabled={!ready}
+              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
+              aria-label="More actions"
+              aria-expanded={moreOpen}
+              title="More actions"
+            >
+              <MoreHorizontal size={17} />
+            </button>
+            {moreOpen ? (
+              <div role="menu" className="absolute right-0 z-30 mt-2 w-52 rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg">
+                <button type="button" role="menuitem" onClick={() => closeMoreThen(() => setPopup("info"))} className={`${moreItemClassName} text-slate-700 hover:bg-slate-100`}>
+                  <Info size={15} />
+                  Project Info
+                </button>
+                <button type="button" role="menuitem" onClick={() => closeMoreThen(() => setPopup("portfolio"))} className={`${moreItemClassName} text-slate-700 hover:bg-slate-100`}>
+                  <Globe size={15} />
+                  Portfolio Website
+                </button>
+                <div className="my-1 border-t border-slate-100" />
+                <button
+                  type="button"
+                  role="menuitem"
+                  disabled={runNodes.length === 0 || isNodeActionSubmitting}
+                  onClick={() => closeMoreThen(() => setResetPreviewOpen(true))}
+                  title="Archive current nodes and restart active progress at 0%"
+                  className={`${moreItemClassName} text-rose-700 hover:bg-rose-50`}
+                >
+                  <RotateCcw size={15} />
+                  Reset History
+                </button>
+                {onCancel && item?.orderVisibility !== "cancelled" ? (
+                  <button type="button" role="menuitem" disabled={cancellingOrderId === item?._id} onClick={() => closeMoreThen(() => onCancel(item))} className={`${moreItemClassName} text-amber-700 hover:bg-amber-50`}>
+                    <Ban size={15} />
+                    Cancel Project
+                  </button>
+                ) : null}
+                <button type="button" role="menuitem" disabled={deletingOrderId === item?._id} onClick={() => closeMoreThen(() => onDelete(item))} className={`${moreItemClassName} text-rose-700 hover:bg-rose-50`}>
+                  <Trash2 size={15} />
+                  Delete Project
+                </button>
+              </div>
+            ) : null}
+          </div>
+        </div>
+
+        <div className="flex gap-1 overflow-x-auto border-t border-slate-200 px-5" role="tablist" aria-label="Project sections">
+          <button type="button" role="tab" aria-selected={activeSubTab === "overview"} onClick={() => onOpenView(null)} className={subTabClass(activeSubTab === "overview")}>
+            Overview
+          </button>
+          <button type="button" role="tab" aria-selected={activeSubTab === "uploads"} onClick={() => onOpenView("uploads")} className={subTabClass(activeSubTab === "uploads")}>
+            Uploads &amp; Links{newUploadsCount > 0 ? <span className="ml-1.5 text-xs font-semibold text-amber-700">({newUploadsCount} new)</span> : null}
+          </button>
+        </div>
+      </div>
+
+      {/* Stays mounted while hidden: a running website upload must survive sub-tab switches. */}
+      <div hidden={activeSubTab !== "website"}>
         <WebsitePreviewPanel key={`preview-${item._id}`} projectId={item._id} admin onState={setPreviewState} />
       </div>
 
-      {view === "uploads" ? submissionsPanel : null}
+      {activeSubTab === "uploads" ? uploadsSection : null}
 
-      {view === "payments" ? (
-        <div>
-          {viewHeader("Payments")}
-          {workspaceLoading ? <DataSpinner /> : paymentsCard}
-        </div>
-      ) : null}
-
-      {!view ? (
-        <div>
-          <div className="mb-5 rounded-[1.5rem] border border-slate-200 bg-white p-5">
-            <div className="flex flex-wrap items-center gap-3">
-              <button type="button" onClick={onBack} className="inline-flex shrink-0 items-center gap-2 rounded-2xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-100">
-                <ArrowLeft size={16} />
-                {backLabel}
+      {activeSubTab === "overview" ? (
+        <div className="space-y-5">
+          {isProjectDetail && ready && !workspaceLoading && item?.orderVisibility === "pending-approval" && hasPendingTransaction ? (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-3 text-sm text-amber-900">
+              <span>Customer submitted a payment for this project — awaiting review.</span>
+              <button type="button" onClick={scrollToPayments} className="font-semibold text-amber-950 underline hover:no-underline">
+                Review in Payments ↓
               </button>
-              <h2 className="min-w-[12rem] flex-1 truncate text-2xl font-bold text-slate-900">
-                {knownRow ? getWorkspaceItemName(item) || "Project Details" : "..."}
-              </h2>
-              <span className={`inline-flex shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${getBadgeClassName(itemStatus)}`}>
-                {knownRow ? itemStatus : "..."}
-              </span>
             </div>
-
-            <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-3">
-              <div className="min-w-[14rem] flex-1">
-                <div className="flex items-center justify-between gap-3 text-sm">
-                  <span className="font-semibold text-slate-900">{knownRow ? `${progress}% complete` : "..."}</span>
-                  <span className="text-slate-500">{knownRow ? getProjectPhaseLabel(item) : "..."}</span>
-                </div>
-                <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-slate-100">
-                  <div className="h-full rounded-full bg-emerald-500" style={{ width: `${progress}%` }} />
-                </div>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                <button type="button" onClick={() => onOpenView("website")} className={projectActionClassName}>
-                  <Globe size={16} />
-                  Website{websiteStatus}
-                </button>
-                <button type="button" onClick={() => onOpenView("uploads")} className={projectActionClassName} title="View and download the data this client uploaded">
-                  <Inbox size={16} />
-                  Uploaded Data
-                  {newUploadsCount > 0 ? (
-                    <span className="rounded-full bg-amber-500 px-2 py-0.5 text-xs font-bold text-white" aria-label={`${newUploadsCount} not downloaded yet`}>
-                      {newUploadsCount}
-                    </span>
-                  ) : null}
-                </button>
-                <button type="button" onClick={() => onOpenView("payments")} className={projectActionClassName}>
-                  <CreditCard size={16} />
-                  Payments
-                  {pendingPaymentsCount > 0 ? (
-                    <span className="rounded-full bg-amber-500 px-2 py-0.5 text-xs font-bold text-white" aria-label={`${pendingPaymentsCount} waiting for approval`}>
-                      {pendingPaymentsCount}
-                    </span>
-                  ) : null}
-                </button>
-
-                <div className="relative" ref={moreRef}>
-                  <button
-                    type="button"
-                    onClick={() => setMoreOpen((current) => !current)}
-                    disabled={!ready}
-                    className={projectActionClassName}
-                    aria-label="More actions"
-                    aria-expanded={moreOpen}
-                    title="More actions"
-                  >
-                    <MoreHorizontal size={18} />
-                  </button>
-                  {moreOpen ? (
-                    <div role="menu" className="absolute right-0 z-30 mt-2 w-56 rounded-2xl border border-slate-200 bg-white p-2 shadow-xl">
-                      <button type="button" role="menuitem" onClick={() => closeMoreThen(() => setPopup("info"))} className={`${moreItemClassName} text-slate-700 hover:bg-slate-100`}>
-                        <Info size={16} />
-                        Project Info
-                      </button>
-                      <button type="button" role="menuitem" onClick={() => closeMoreThen(() => setPopup("portfolio"))} className={`${moreItemClassName} text-slate-700 hover:bg-slate-100`}>
-                        <Globe size={16} />
-                        Portfolio Website
-                      </button>
-                      <div className="my-1 border-t border-slate-100" />
-                      <button
-                        type="button"
-                        role="menuitem"
-                        disabled={runNodes.length === 0 || isNodeActionSubmitting}
-                        onClick={() => closeMoreThen(() => setResetPreviewOpen(true))}
-                        title="Archive current nodes and restart active progress at 0%"
-                        className={`${moreItemClassName} text-rose-700 hover:bg-rose-50`}
-                      >
-                        <RotateCcw size={16} />
-                        Reset History
-                      </button>
-                      {onCancel && item?.orderVisibility !== "cancelled" ? (
-                        <button type="button" role="menuitem" disabled={cancellingOrderId === item?._id} onClick={() => closeMoreThen(() => onCancel(item))} className={`${moreItemClassName} text-amber-700 hover:bg-amber-50`}>
-                          <Ban size={16} />
-                          Cancel Project
-                        </button>
-                      ) : null}
-                      <button type="button" role="menuitem" disabled={deletingOrderId === item?._id} onClick={() => closeMoreThen(() => onDelete(item))} className={`${moreItemClassName} text-rose-700 hover:bg-rose-50`}>
-                        <Trash2 size={16} />
-                        Delete Project
-                      </button>
-                    </div>
-                  ) : null}
-                </div>
-              </div>
-            </div>
-          </div>
-
-      {isProjectDetail && ready && !workspaceLoading && item?.orderVisibility === "pending-approval" && hasPendingTransaction ? (
-        <div className="mb-5 rounded-[1.5rem] border border-sky-200 bg-sky-50 p-5">
-          <div className="flex items-start gap-3">
-            <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-sky-100 text-sky-700">
-              i
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="text-base font-bold text-sky-900">Payment submitted, awaiting approval</p>
-              <p className="mt-1 text-sm text-sky-700">
-                The customer already submitted a payment for this project. Go to the Payments tab to approve or reject it — this project does not need "Approve without Payment".
-              </p>
-            </div>
-          </div>
-        </div>
-      ) : null}
+          ) : null}
 
       {isProjectDetail && ready && !workspaceLoading && isPendingApproval ? (
         <div className="mb-5 rounded-[1.5rem] border border-amber-200 bg-amber-50 p-5">
@@ -6439,6 +6863,7 @@ const WorkspaceDetailSubpage = ({
                 />
               </div>
           )}
+          {actionablePaymentsSection}
         </div>
       ) : null}
 

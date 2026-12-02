@@ -103,7 +103,13 @@ const WalletDetails = () => {
       return { sign: '+', color: 'text-[var(--badge-success-fg)]', title: paidFor ? `Refund for ${paidFor}` : 'Refund received', icon: <ArrowDownLeft size={17} />, iconBg: 'badge badge-success' };
     }
     if (transaction.type === 'deposit') {
-      return { sign: '+', color: 'text-[var(--badge-success-fg)]', title: 'Money added to wallet', icon: <CreditCard size={17} />, iconBg: 'badge badge-success' };
+      return {
+        sign: '+',
+        color: 'text-[var(--badge-success-fg)]',
+        title: transaction.paymentMethod === 'bonus' ? 'Bonus added to wallet' : 'Money added to wallet',
+        icon: <CreditCard size={17} />,
+        iconBg: 'badge badge-success',
+      };
     }
 
     // A numbered installment is worth saying — the customer is paying one project in
