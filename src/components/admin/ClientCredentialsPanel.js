@@ -147,11 +147,11 @@ export const ClientCredentialsPanel = ({
     }
     return {
       id: "portal-login",
-      platform: "Client Portal (Website)",
+      platform: "Mera Software Website",
       username: accessData.email,
       password: accessData.plainPassword,
-      url: typeof window !== "undefined" ? window.location.origin : "",
-      note: "Website client portal login",
+      url: "https://merasoftware.com/login",
+      note: "Sign in on merasoftware.com",
     };
   }, [accessData, accessLoading, accessError, hasPlainPortal]);
 
@@ -606,7 +606,7 @@ export const ClientCredentialsPanel = ({
               <div className="flex flex-wrap items-center gap-2">
                 <span className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-2.5 py-0.5 text-xs font-semibold text-white">
                   <Lock size={11} />
-                  Client Portal (Website)
+                  Mera Software Website
                 </span>
                 <span className="rounded-md border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700">
                   Website Login
