@@ -904,6 +904,18 @@ const SummaryApi = {
         url: `${backendDomain}/api/admin/clients`,
         method: "get"
     },
+    adminCredentialPlatforms: {
+        url: `${backendDomain}/api/admin/credential-platforms`,
+        method: "get"
+    },
+    adminClientVaultCredentials: {
+        url: `${backendDomain}/api/admin/clients`,
+        method: "get"
+    },
+    adminClientWorkHistory: {
+        url: `${backendDomain}/api/admin/clients`,
+        method: "get"
+    },
     myDocuments: {
         url: `${backendDomain}/api/my-documents`,
         method: "get"

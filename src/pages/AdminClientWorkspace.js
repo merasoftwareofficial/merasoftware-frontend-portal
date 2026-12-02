@@ -9,15 +9,10 @@ import { useBlocker, useLocation, useNavigate, useParams, useSearchParams } from
 import { toast } from "sonner";
 import {
   ArrowLeft,
-  BadgeCheck,
-  Clock3,
   FileText,
-  Grid2x2,
-  Layers3,
   Loader2,
   ShieldCheck,
   Wallet,
-  AlertCircle,
   Eye,
   EyeOff,
   Pencil,
@@ -30,7 +25,6 @@ import {
   Undo2,
   X,
   Copy,
-  KeyRound,
   ShieldAlert,
   Upload,
   Download,
@@ -58,6 +52,7 @@ import AdminProjectCheckpointDetail from "../components/admin/AdminProjectCheckp
 import PortfolioSourceSettings from "../components/admin/PortfolioSourceSettings";
 import WebsitePreviewPanel from "../components/WebsitePreviewPanel";
 import ClientSubmissionsPanel from "../components/admin/ClientSubmissionsPanel";
+import { ClientCredentialsPanel, ClientWorkHistoryPanel } from "../components/admin/ClientCredentialsPanel";
 import { PlanOverviewPanel, StartPlanForClient } from "../components/admin/AdminPlanPanels";
 import ReservedOffersPanel from "../components/admin/ReservedOffersPanel";
 import {
@@ -141,16 +136,6 @@ const isRejectedOrder = (order) => {
   // ── fallback ──
   return order?.orderVisibility === "payment-rejected" || order?.orderVisibility === "cancelled";
 };
-
-const isPendingOrder = (order) => {
-  const code = stateCode(order);
-  if (code) return code === "pending_approval" || code === "processing";
-  // ── fallback ──
-  return order?.orderVisibility === "pending-approval";
-};
-
-const isActiveOrder = (order) =>
-  !isPendingOrder(order) && !isRejectedOrder(order) && !isCompletedOrder(order);
 
 // Pending-approval ranks WITH active (both 0) so a brand-new project — which starts life as
 // pending-approval — sorts by its own newest-first date instead of always dropping below active
@@ -1434,80 +1419,6 @@ const AdminClientWorkspace = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTab]);
 
-  const cards = useMemo(() => {
-    const activeOrders = projectOrders.filter(isActiveOrder);
-    const pendingOrders = projectOrders.filter(isPendingOrder);
-    const completedOrders = projectOrders.filter(isCompletedOrder);
-    const rejectedOrders = projectOrders.filter(isRejectedOrder);
-    const activePlans = planOrders.filter((plan) => getPlanDisplayStatus(plan) === "Active");
-    const walletBalance = Number(allData.summary?.walletBalance ?? client?.walletBalance ?? 0);
-
-    return [
-      {
-        id: "total",
-        label: "Total Services / Products",
-        value: allData.orders.length,
-        helper: "All assigned customer orders",
-        icon: Layers3,
-      },
-      {
-        id: "active",
-        label: "Active",
-        value: activeOrders.length,
-        helper: "In-progress items",
-        icon: BadgeCheck,
-      },
-      {
-        id: "pending",
-        label: "Pending",
-        value: pendingOrders.length,
-        helper: "Awaiting approval",
-        icon: Clock3,
-      },
-      {
-        id: "completed",
-        label: "Completed",
-        value: completedOrders.length,
-        helper: "Fully delivered items",
-        icon: Grid2x2,
-      },
-      {
-        id: "rejected",
-        label: "Rejected / Cancelled",
-        value: rejectedOrders.length,
-        helper: "Stopped or cancelled items",
-        icon: ShieldCheck,
-      },
-      {
-        id: "balance",
-        label: "Wallet Balance",
-        value: `₹${walletBalance.toLocaleString("en-IN")}`,
-        helper: "Customer wallet amount",
-        icon: Wallet,
-      },
-      {
-        id: "plans",
-        label: "Active Plans",
-        value: activePlans.length,
-        helper: "Currently usable update plans",
-        icon: FileText,
-      },
-      {
-        id: "issues",
-        label: "Pending Updates",
-        value: allData.summary?.pendingUpdates ?? 0,
-        helper: "Update requests waiting",
-        icon: AlertCircle,
-      },
-    ];
-  }, [
-    allData.orders,
-    allData.summary,
-    client,
-    projectOrders,
-    planOrders,
-  ]);
-
   // Switching tabs closes whatever subpage is open, because setWorkspaceParams writes the
   // complete param set and this call omits project/plan/group — so a subpage cannot survive
   // into a tab that does not render it. Replace, not push: switching tabs should not stack a
@@ -1598,82 +1509,113 @@ const AdminClientWorkspace = () => {
           {dataLoading ? <DataSpinner floating /> : null}
           <div className="p-5 sm:p-6" ref={tabContentRef} onKeyDown={handleTabContentKeyDown}>
         {activeTab === "overview" && (
-          <section className="space-y-5">
+          <section className="space-y-4">
             <div className="mb-1">
               <h2 className="text-xl font-bold text-slate-900">Client Profile</h2>
-              <p className="mt-0.5 text-sm text-slate-500">Contact details, account summary, login access, and security controls.</p>
+              <p className="mt-0.5 text-sm text-slate-500">Contact details, credentials, work history, and security controls.</p>
             </div>
 
-            {customer ? (
+            {/* 1. Top Compact Card: Contact + Account Controls */}
+            {(customer || (accessData && !accessLoading && !accessError)) ? (
               <div className="rounded-2xl border border-slate-200 bg-white p-5">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <h3 className="text-sm font-bold uppercase tracking-wide text-slate-500">Contact</h3>
-                  {customer.leadId ? (
-                    <button type="button" onClick={openEditDetails} disabled={editLeadLoading} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-100 disabled:opacity-60">
-                      {editLeadLoading ? <Loader2 size={14} className="animate-spin" /> : <Pencil size={14} />}
-                      Edit Details
-                    </button>
-                  ) : null}
-                </div>
-                <div className="mt-3 grid grid-cols-1 gap-3 text-sm text-slate-800 sm:grid-cols-2">
-                  {customer.businessName ? (
-                    <div className="flex items-center gap-3">
-                      <Building2 size={16} className="shrink-0 text-slate-400" />
-                      <span className="truncate">{customer.businessName}</span>
-                    </div>
-                  ) : null}
-                  <div className="space-y-2">
-                    <div className="flex items-center gap-3">
-                      <Phone size={16} className="shrink-0 text-slate-400" />
-                      <span className="truncate">{customer.phone || "N/A"}</span>
-                    </div>
-                    {whatsappChatHref(customer.phone) ? (
-                    <a href={whatsappChatHref(customer.phone)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-emerald-200">
-                      <MessageSquarePlus size={14} />
-                      Open WhatsApp chat
-                    </a>
+                <div className="flex flex-wrap items-center justify-between gap-2.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="text-xs font-bold uppercase tracking-wide text-slate-500">Contact</h3>
+                    {accessData && !accessLoading && !accessError ? (
+                      <span
+                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                          accessData.isActive !== false
+                            ? "bg-emerald-50 text-emerald-700"
+                            : "bg-rose-50 text-rose-700"
+                        }`}
+                      >
+                        {accessData.isActive !== false ? <ShieldCheck size={12} /> : <ShieldAlert size={12} />}
+                        {accessData.isActive !== false ? "Login Active" : "Login Disabled"}
+                      </span>
                     ) : null}
                   </div>
-                  {customer.altPhone ? (
-                    <div className="space-y-2">
-                      <div className="flex items-center gap-3">
-                        <Phone size={16} className="shrink-0 text-slate-400" />
-                        <span className="truncate">{customer.altPhone}</span>
-                        <span className="text-xs text-slate-500">Alternate</span>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    {customer?.leadId ? (
+                      <button type="button" onClick={openEditDetails} disabled={editLeadLoading} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 disabled:opacity-60">
+                        {editLeadLoading ? <Loader2 size={13} className="animate-spin" /> : <Pencil size={13} />}
+                        Edit Details
+                      </button>
+                    ) : null}
+                    {accessData && !accessLoading && !accessError ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={handleToggleAccountStatus}
+                          disabled={statusUpdating}
+                          className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-semibold transition disabled:opacity-60 ${
+                            accessData.isActive !== false
+                              ? "border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100"
+                              : "bg-emerald-600 text-white hover:bg-emerald-700"
+                          }`}
+                        >
+                          {statusUpdating ? "Updating…" : accessData.isActive !== false ? "Disable Login" : "Enable Login"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setShowTrashConfirm(true)}
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-2.5 py-1.5 text-xs font-semibold text-white transition hover:bg-rose-700"
+                        >
+                          <Trash2 size={12} />
+                          Move to Trash
+                        </button>
+                      </>
+                    ) : null}
+                  </div>
+                </div>
+
+                {customer ? (
+                  <div className="mt-3 flex flex-wrap items-start gap-x-8 gap-y-3 text-sm text-slate-800">
+                    {customer.businessName ? (
+                      <div className="flex items-center gap-2">
+                        <Building2 size={15} className="shrink-0 text-slate-400" />
+                        <span className="font-semibold">{customer.businessName}</span>
                       </div>
-                      {whatsappChatHref(customer.altPhone) ? (
-                      <a href={whatsappChatHref(customer.altPhone)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-emerald-200">
-                      <MessageSquarePlus size={14} />
-                      Open WhatsApp chat
-                    </a>
+                    ) : null}
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <div className="flex items-center gap-2">
+                        <Phone size={15} className="shrink-0 text-slate-400" />
+                        <span>{customer.phone || "N/A"}</span>
+                      </div>
+                      {whatsappChatHref(customer.phone) ? (
+                        <a href={whatsappChatHref(customer.phone)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-emerald-200">
+                          <MessageSquarePlus size={13} />
+                          Open WhatsApp chat
+                        </a>
                       ) : null}
                     </div>
-                  ) : null}
-                </div>
+                    {customer.altPhone ? (
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        <div className="flex items-center gap-2">
+                          <Phone size={15} className="shrink-0 text-slate-400" />
+                          <span>{customer.altPhone}</span>
+                          <span className="text-xs text-slate-500">Alt</span>
+                        </div>
+                        {whatsappChatHref(customer.altPhone) ? (
+                          <a href={whatsappChatHref(customer.altPhone)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-emerald-200">
+                            <MessageSquarePlus size={13} />
+                            Open WhatsApp chat
+                          </a>
+                        ) : null}
+                      </div>
+                    ) : null}
+                  </div>
+                ) : null}
               </div>
             ) : null}
             {editingLead ? (
               <EditLeadModal lead={editingLead} onClose={() => setEditingLead(null)} onSaved={handleClientDetailsSaved} />
             ) : null}
 
-            <div className="rounded-2xl border border-slate-200 bg-white p-5">
-              <h3 className="text-sm font-bold uppercase tracking-wide text-slate-500">Account Summary</h3>
-              <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-3 text-sm sm:grid-cols-4">
-                {cards.map((card, cardIndex) => (
-                  <div key={card.id} tabIndex={cardIndex === 0 ? 0 : undefined} className="border-l-2 border-slate-200 pl-3 outline-none focus-visible:ring-2 focus-visible:ring-emerald-400">
-                    <dt className="text-xs font-medium text-slate-500">{card.label}</dt>
-                    <dd className="mt-0.5 text-lg font-bold text-slate-900">{dataLoading ? "..." : card.value}</dd>
-                  </div>
-                ))}
-              </dl>
-              <div className="mt-4 flex flex-wrap gap-x-5 gap-y-1 border-t border-slate-100 pt-3 text-xs text-slate-500">
-                <span>{dataLoading ? "..." : allData.orders.length} orders</span>
-                <span>{dataLoading ? "..." : allData.invoices.length} invoices</span>
-                <span>{dataLoading ? "..." : allData.summary?.updateCount ?? 0} update requests</span>
-              </div>
-            </div>
-
-            <AccountAccessPanel
+            {/* 2. Credentials Manager (Primary: Website Portal Login + Social/External Credentials) */}
+            <ClientCredentialsPanel
+              customerId={customerId}
+              customer={customer}
               accessData={accessData}
               accessLoading={accessLoading}
               accessError={accessError}
@@ -1684,10 +1626,10 @@ const AdminClientWorkspace = () => {
               setNewPasswordInput={setNewPasswordInput}
               resetting={resetting}
               onResetPassword={handleResetPassword}
-              statusUpdating={statusUpdating}
-              onToggleStatus={handleToggleAccountStatus}
-              onRequestTrash={() => setShowTrashConfirm(true)}
             />
+
+            {/* 3. Work History (Secondary: Compact 1-Line Diary) */}
+            <ClientWorkHistoryPanel customerId={customerId} />
           </section>
         )}
 
@@ -2918,178 +2860,6 @@ const ClientDocumentsPanel = ({ documents, loading, error, uploading, onUpload, 
             })}
           </ul>
         )}
-      </div>
-    </div>
-  );
-};
-
-const AccountAccessPanel = ({
-  accessData,
-  accessLoading,
-  accessError,
-  showPassword,
-  setShowPassword,
-  onCopyPassword,
-  newPasswordInput,
-  setNewPasswordInput,
-  resetting,
-  onResetPassword,
-  statusUpdating,
-  onToggleStatus,
-  onRequestTrash,
-}) => {
-  if (accessLoading) {
-    return (
-      <div className="mt-5 rounded-2xl border border-slate-200 bg-white px-4 py-6 text-sm text-slate-500">
-        Loading account details…
-      </div>
-    );
-  }
-
-  if (accessError) {
-    return (
-      <div className="mt-5 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
-        {accessError}
-      </div>
-    );
-  }
-
-  if (!accessData) return null;
-
-  const isActive = accessData.isActive !== false;
-  const hasPlain = !!accessData.plainPassword;
-
-  return (
-    <div className="mt-5 space-y-5">
-      {/* Login credentials */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-5">
-        <div className="flex items-center gap-2 text-slate-900">
-          <KeyRound size={18} />
-          <h3 className="text-base font-bold">Login Credentials</h3>
-        </div>
-
-        <div className="mt-4 grid gap-4 sm:grid-cols-2">
-          <div>
-            <p className="text-xs font-medium uppercase tracking-wide text-slate-400">Login Email</p>
-            <p className="mt-1 break-all text-sm font-semibold text-slate-800">{accessData.email}</p>
-          </div>
-          <div>
-            <p className="text-xs font-medium uppercase tracking-wide text-slate-400">Password</p>
-            {hasPlain ? (
-              <div className="mt-1 flex items-center gap-2">
-                <span className="rounded-lg bg-slate-100 px-3 py-1 font-mono text-sm text-slate-800">
-                  {showPassword ? accessData.plainPassword : "••••••••"}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((v) => !v)}
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-500 transition hover:bg-slate-50 hover:text-slate-700"
-                  title={showPassword ? "Hide" : "Show"}
-                >
-                  {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
-                </button>
-                <button
-                  type="button"
-                  onClick={onCopyPassword}
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-500 transition hover:bg-slate-50 hover:text-slate-700"
-                  title="Copy"
-                >
-                  <Copy size={15} />
-                </button>
-              </div>
-            ) : (
-              <p className="mt-1 text-sm text-slate-500">
-                Not available yet — will appear after this user's next login, or set a new one below.
-              </p>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* Reset password */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-5">
-        <div className="flex items-center gap-2 text-slate-900">
-          <RotateCcw size={18} />
-          <h3 className="text-base font-bold">Reset Password</h3>
-        </div>
-        <p className="mt-1 text-sm text-slate-500">
-          Set a new password for this client. They can log in with it immediately.
-        </p>
-        <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-          <input
-            type="text"
-            value={newPasswordInput}
-            onChange={(e) => setNewPasswordInput(e.target.value)}
-            placeholder="New password (min 4 characters)"
-            className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-800 outline-none focus:border-slate-400 sm:max-w-xs"
-          />
-          <button
-            type="button"
-            onClick={onResetPassword}
-            disabled={resetting}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:opacity-60"
-          >
-            <Save size={15} />
-            {resetting ? "Saving…" : "Set Password"}
-          </button>
-        </div>
-      </div>
-
-      {/* Login access (ban / enable) */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-5">
-        <div className="flex items-center gap-2 text-slate-900">
-          {isActive ? <ShieldCheck size={18} /> : <ShieldAlert size={18} />}
-          <h3 className="text-base font-bold">Login Access</h3>
-        </div>
-        <div className="mt-3 flex items-center justify-between gap-4">
-          <div>
-            <p className="text-sm font-semibold text-slate-800">
-              {isActive ? "Account is active" : "Account is disabled"}
-            </p>
-            <p className="mt-0.5 text-sm text-slate-500">
-              {isActive
-                ? "This client can log in normally."
-                : "This client cannot log in until re-enabled."}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onToggleStatus}
-            disabled={statusUpdating}
-            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition disabled:opacity-60 ${
-              isActive
-                ? "bg-rose-600 text-white hover:bg-rose-700"
-                : "bg-emerald-600 text-white hover:bg-emerald-700"
-            }`}
-          >
-            {statusUpdating ? "Updating…" : isActive ? "Disable Login" : "Enable Login"}
-          </button>
-        </div>
-      </div>
-
-      {/* Delete client — soft-delete into Trash (restorable for 30 days) */}
-      <div className="rounded-2xl border border-rose-200 bg-rose-50/50 p-5">
-        <div className="flex items-center gap-2 text-rose-700">
-          <Trash2 size={18} />
-          <h3 className="text-base font-bold">Delete Client</h3>
-        </div>
-        <div className="mt-3 flex items-center justify-between gap-4">
-          <div>
-            <p className="text-sm font-semibold text-slate-800">Move this client to Trash</p>
-            <p className="mt-0.5 text-sm text-slate-500">
-              The client is hidden and login is blocked. You can restore it from Trash within 30 days before it is
-              permanently deleted.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onRequestTrash}
-            className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-rose-700"
-          >
-            <Trash2 size={15} />
-            Move to Trash
-          </button>
-        </div>
       </div>
     </div>
   );
