@@ -5597,10 +5597,9 @@ const WorkspaceDetailSubpage = ({
   // not waved through here with "Approve without Payment" / a duplicate "Record Payment" write.
   const hasPendingTransaction = orderTransactions.some((txn) => txn.status === "pending");
   const isPendingApproval = item?.orderVisibility === "pending-approval" && !hasPendingTransaction;
-  const [approvalMode, setApprovalMode] = useState(null); // null | "record" | "reject"
+  const [approvalMode, setApprovalMode] = useState(null); // null | "record"
   const [approvalEntry, setApprovalEntry] = useState(() => createPaymentEntry());
   const [approvalNotes, setApprovalNotes] = useState("");
-  const [approvalRejectReason, setApprovalRejectReason] = useState("");
   const [approvalSubmitting, setApprovalSubmitting] = useState(false);
 
   const submitApproval = async (mode) => {
@@ -5622,7 +5621,6 @@ const WorkspaceDetailSubpage = ({
           transactionReference: mode === "approve_with_payment" ? payment.reference : undefined,
           paymentDetails: mode === "approve_with_payment" ? payment.paymentDetails : undefined,
           notes: mode === "approve_with_payment" ? approvalNotes : undefined,
-          rejectionReason: mode === "reject" ? approvalRejectReason : undefined,
         }),
       });
       const result = await response.json();
@@ -5631,7 +5629,6 @@ const WorkspaceDetailSubpage = ({
       setApprovalMode(null);
       setApprovalEntry(createPaymentEntry());
       setApprovalNotes("");
-      setApprovalRejectReason("");
       onSoftRefresh?.();
     } catch (approvalError) {
       toast.error(approvalError.message || "Approval action failed");
@@ -5660,7 +5657,6 @@ const WorkspaceDetailSubpage = ({
     setApprovalMode(null);
     setApprovalEntry(createPaymentEntry());
     setApprovalNotes("");
-    setApprovalRejectReason("");
   }, [item?._id]);
 
   // The preview panel stays mounted across this project's own views, so only leaving the project
@@ -6313,9 +6309,9 @@ const WorkspaceDetailSubpage = ({
               !
             </div>
             <div className="min-w-0 flex-1">
-              <p className="text-base font-bold text-amber-900">This project is waiting for your approval</p>
+              <p className="text-base font-bold text-amber-900">Payment pending from client</p>
               <p className="mt-1 text-sm text-amber-700">
-                This project has no payment recorded yet. Record a payment to approve it, or reject the request — a project can never be approved without a payment on record.
+                No payment has been recorded for this project yet. Record a payment received from the client to approve it, or wait for the client to submit payment for your approval.
               </p>
 
               <div className="mt-4 flex flex-wrap gap-3">
@@ -6331,19 +6327,6 @@ const WorkspaceDetailSubpage = ({
                   ].join(" ")}
                 >
                   Record Payment
-                </button>
-                <button
-                  type="button"
-                  disabled={approvalSubmitting}
-                  onClick={() => setApprovalMode(approvalMode === "reject" ? null : "reject")}
-                  className={[
-                    "inline-flex items-center gap-2 rounded-2xl border px-4 py-2.5 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-70",
-                    approvalMode === "reject"
-                      ? "border-rose-400 bg-rose-500 text-white hover:bg-rose-600"
-                      : "border-rose-200 bg-white text-rose-700 hover:bg-rose-50",
-                  ].join(" ")}
-                >
-                  Reject
                 </button>
               </div>
 
@@ -6375,27 +6358,6 @@ const WorkspaceDetailSubpage = ({
                     className="mt-4 inline-flex items-center gap-2 rounded-2xl border border-emerald-400 bg-emerald-500 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-600 disabled:cursor-not-allowed disabled:opacity-70"
                   >
                     {approvalSubmitting ? "Saving..." : "Record Payment & Approve"}
-                  </button>
-                </div>
-              ) : null}
-
-              {approvalMode === "reject" ? (
-                <div className="mt-4 rounded-2xl border border-rose-200 bg-white p-4">
-                  <RejectionReasonPicker
-                    label="Rejection Reason"
-                    value={approvalRejectReason}
-                    onChange={setApprovalRejectReason}
-                    disabled={approvalSubmitting}
-                    rows={2}
-                    placeholder="Reason shown to the customer"
-                  />
-                  <button
-                    type="button"
-                    disabled={approvalSubmitting || !approvalRejectReason.trim()}
-                    onClick={() => submitApproval("reject")}
-                    className="mt-4 inline-flex items-center gap-2 rounded-2xl border border-rose-400 bg-rose-500 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-rose-600 disabled:cursor-not-allowed disabled:opacity-70"
-                  >
-                    {approvalSubmitting ? "Rejecting..." : "Confirm Reject"}
                   </button>
                 </div>
               ) : null}

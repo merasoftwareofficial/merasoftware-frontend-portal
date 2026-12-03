@@ -503,10 +503,10 @@ const ProjectDetails = ({ isAdminView = false }) => {
   // bought against it).
   const canAddService = Boolean(
     order &&
+      order.orderVisibility !== 'pending-approval' &&
       (order.orderState?.code
         ? !['pending_approval', 'processing', 'rejected', 'cancelled'].includes(order.orderState.code)
-        : order.orderVisibility !== 'pending-approval' &&
-          order.orderVisibility !== 'payment-rejected' &&
+        : order.orderVisibility !== 'payment-rejected' &&
           order.orderVisibility !== 'cancelled')
   );
 

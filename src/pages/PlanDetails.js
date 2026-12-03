@@ -68,7 +68,12 @@ const getPlanVisualStatus = (plan) => {
 
     // No upload before the payment is confirmed (plan.md decision 10); the backend refuses it too
     // (helpers/uploadOrderPolicy.js). Same labels as the status engine (orderStatusEngine.js).
-    if (plan.orderVisibility === 'pending-approval') return { ...base, badge: 'Approval Pending', tone: 'awaiting', canRequest: false };
+    if (plan.orderVisibility === 'pending-approval') {
+      const badge = (plan.orderState?.code === 'payment_due' || plan.hasPendingPayment === false)
+        ? 'Payment Pending'
+        : 'Approval Pending';
+      return { ...base, badge, tone: 'awaiting', canRequest: false };
+    }
     if (plan.orderVisibility === 'payment-rejected') return { ...base, badge: 'Payment Rejected', tone: 'rejected', canRequest: false };
     if (status === 'pending_activation') return { ...base, badge: 'Waiting for project completion', tone: 'paused', canRequest: false };
     if (status === 'inactive' || status === 'cancelled') return { ...base, badge: 'Inactive', tone: 'closed', canRequest: false };
