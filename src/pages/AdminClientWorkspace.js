@@ -4210,11 +4210,6 @@ const CreateProjectForClientForm = ({ clientName, customerId, onCancel, onCreate
   const [endedOfferReason, setEndedOfferReason] = useState("");
   const [serverPackageQuote, setServerPackageQuote] = useState(null);
   const [showPackageDetails, setShowPackageDetails] = useState(false);
-  // An expired reservation is extended here (the same backend extend as ReservedOffersPanel), then used.
-  const [extendingId, setExtendingId] = useState("");
-  const [extendReason, setExtendReason] = useState("");
-  const [extendUntil, setExtendUntil] = useState("");
-  const [extendBusy, setExtendBusy] = useState(false);
   // Start date (back-dating, both modes): empty = now. Sent as billingDate (backend adminCreateProjectOrder.js).
   const [startDate, setStartDate] = useState("");
   // Payment due date (both modes): auto-filled from Start date + package/offer dueDays; admin can override.
@@ -4313,15 +4308,20 @@ const CreateProjectForClientForm = ({ clientName, customerId, onCancel, onCreate
     setCategory(nextCategory);
     setFeatureQuantities({});
   };
+  const reservationMatchesPackage = (row, pkg) => {
+    if (!row || !pkg) return false;
+    const snap = row.offerSnapshot;
+    if (snap?.packageId) return snap.packageId === pkg.id;
+    if (Array.isArray(snap?.packageIds) && snap.packageIds.length > 0) return snap.packageIds.includes(pkg.id);
+    return Boolean(pkg.offerSlug && pkg.offerSlug === row.offerSlug
+      && (!snap?.applicableCategories?.length || snap.applicableCategories.includes(pkg.category)));
+  };
   const applyPackage = (id) => {
     const item = packages.find(entry => entry.id === id);
     selectWithCategory(item?.category, () => {
       setPackageId(item?.id || "");
       setOfferSlug("");
       setOfferReservationId("");
-      setExtendingId("");
-      setExtendReason("");
-      setExtendUntil("");
       setUseEndedOffer(false);
       setEndedOfferReason("");
       setSellingPrice("");
@@ -4330,11 +4330,9 @@ const CreateProjectForClientForm = ({ clientName, customerId, onCancel, onCreate
       setAdjustmentLabel("");
     });
   };
-  // `fresh`: the row as just extended (extendAndUse), before the reservation list reloads.
-  const applyReservation = (id, fresh = null) => {
-    const row = fresh || offerReservations.find(item => item.id === id);
-    // A reservation goes with its own package (merasoftware/src/docs/package.md §5 item 7), so the project records it.
-    const ownPackage = packages.find(item => item.id === row?.offerSnapshot?.packageId);
+  const applyReservation = (id) => {
+    const row = offerReservations.find(item => item.id === id);
+    const ownPackage = packages.find(item => reservationMatchesPackage(row, item));
     const applicable = row?.offerSnapshot?.applicableCategories || [];
     const nextCategory = ownPackage?.category || (applicable.includes(category) ? category : applicable[0] || "");
     selectWithCategory(row ? nextCategory : "", () => {
@@ -4722,32 +4720,6 @@ const CreateProjectForClientForm = ({ clientName, customerId, onCancel, onCreate
   const inr = (value) => `₹${Number(value || 0).toLocaleString("en-IN")}`;
   const indiaDate = (value) => new Date(value).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
   const usableReservations = offerReservations.filter(row => !row.projectId && !row.reuseNeedsReview && (row.status === "reserved" || row.status === "start_requested"));
-  // An expired reservation can be extended (backend offerReservations.js extendReservation refuses a price-locked
-  // or already-revised one), then used — the same Extend as the Reserved offers panel.
-  const expiredReservations = offerReservations.filter(row => !row.projectId && !row.reuseNeedsReview && row.status === "expired" && (!row.resolution || row.resolution === "unchanged"));
-  const extendAndUse = async (row) => {
-    const until = extendUntil ? new Date(extendUntil) : null;
-    if (!until || !Number.isFinite(until.getTime()) || until.getTime() <= Date.now()) { toast.error("Pick a new deadline in the future."); return; }
-    if (!extendReason.trim()) { toast.error("Write why the reservation is extended."); return; }
-    setExtendBusy(true);
-    try {
-      const response = await fetch(`${SummaryApi.offerReservations.url}/${row.id}/extend`, {
-        method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ until: until.toISOString(), reason: extendReason.trim() }),
-      });
-      const result = await response.json();
-      if (!response.ok || !result.success) throw new Error(result.message || "The reservation could not be extended");
-      const fresh = { ...row, status: "reserved", deadline: until.toISOString(), extendedUntil: until.toISOString() };
-      setOfferReservations(current => current.map(item => (item.id === row.id ? fresh : item)));
-      setExtendingId(""); setExtendReason(""); setExtendUntil("");
-      applyReservation(row.id, fresh);
-      toast.success("Reservation extended and applied to this project.");
-    } catch (error) {
-      toast.error(error.message || "The reservation could not be extended");
-    } finally {
-      setExtendBusy(false);
-    }
-  };
   const oneTimePreview = !isMonthly && !isFree && quotedPrice > 0
     ? (usingAdvanceSplit
         ? buildAdvanceInstallmentPreview(quotedPrice, installmentCount, resolvedAdvanceAmount)
@@ -4760,74 +4732,29 @@ const CreateProjectForClientForm = ({ clientName, customerId, onCancel, onCreate
     : (endedOfferActive ? endedQuote?.terms : selectedPackage?.quote.terms) || [];
   const shownPrice = isMonthly ? monthlyQuote?.finalPrice : quotedPrice;
 
-  const hasClientActivity = packageStarts.length > 0 || usableReservations.length > 0 || expiredReservations.length > 0;
+  const hasClientActivity = packageStarts.length > 0;
   const matchingUsableReservations = selectedPackage
-    ? usableReservations.filter(row => row.offerSnapshot?.packageId === selectedPackage.id)
+    ? usableReservations.filter(row => reservationMatchesPackage(row, selectedPackage))
     : [];
-  const matchingExpiredReservations = selectedPackage
-    ? expiredReservations.filter(row => row.offerSnapshot?.packageId === selectedPackage.id)
-    : [];
-  const extendingReservation = expiredReservations.find(row => row.id === extendingId) || null;
-  const startExtendReservation = (row) => {
-    setOfferReservationId("");
-    setUseEndedOffer(false);
-    setEndedOfferReason("");
-    setExtendingId(row.id);
-    setExtendReason("");
-    const next = new Date(Date.now() + 48 * 3600000);
-    next.setMinutes(next.getMinutes() - next.getTimezoneOffset());
-    setExtendUntil(next.toISOString().slice(0, 16));
-  };
 
-  const clientActivityValue = startRequestId
-    ? `start:${startRequestId}`
-    : offerReservationId
-      ? `res:${offerReservationId}`
-      : extendingId
-        ? `exp:${extendingId}`
-        : "";
+  const clientActivityValue = startRequestId ? `start:${startRequestId}` : "";
 
   const handleClientActivityChange = (value) => {
     if (!value) {
       setStartRequestId("");
-      setOfferReservationId("");
-      setExtendingId("");
       return;
     }
     if (value.startsWith("start:")) {
       const row = packageStarts.find(item => item.id === value.slice(6));
-      if (row) {
-        setExtendingId("");
-        applyStartRequest(row);
-      }
-      return;
-    }
-    if (value.startsWith("res:")) {
-      setStartRequestId("");
-      setExtendingId("");
-      applyReservation(value.slice(4));
-      return;
-    }
-    if (value.startsWith("exp:")) {
-      const row = expiredReservations.find(item => item.id === value.slice(4));
-      if (row) {
-        setStartRequestId("");
-        const ownPackage = packages.find(item => item.id === row.offerSnapshot?.packageId);
-        if (ownPackage) {
-          applyPackage(ownPackage.id);
-        }
-        startExtendReservation(row);
-      }
+      if (row) applyStartRequest(row);
     }
   };
 
-  const pricingOfferValue = extendingId
-    ? `exp:${extendingId}`
-    : offerReservationId
-      ? `res:${offerReservationId}`
-      : endedOfferActive && endedPackageOffer
-        ? `ended:${endedPackageOffer.slug}`
-        : "default";
+  const pricingOfferValue = offerReservationId
+    ? `res:${offerReservationId}`
+    : endedOfferActive && endedPackageOffer
+      ? `ended:${endedPackageOffer.slug}`
+      : "default";
 
   const handlePricingOfferChange = (value) => {
     if (value === "default") {
@@ -4835,27 +4762,17 @@ const CreateProjectForClientForm = ({ clientName, customerId, onCancel, onCreate
       setOfferSlug("");
       setUseEndedOffer(false);
       setEndedOfferReason("");
-      setExtendingId("");
-      setExtendReason("");
-      setExtendUntil("");
       return;
     }
     if (value.startsWith("res:")) {
       setUseEndedOffer(false);
       setEndedOfferReason("");
-      setExtendingId("");
       applyReservation(value.slice(4));
-      return;
-    }
-    if (value.startsWith("exp:")) {
-      const row = expiredReservations.find(item => item.id === value.slice(4));
-      if (row) startExtendReservation(row);
       return;
     }
     if (value.startsWith("ended:")) {
       setOfferReservationId("");
       setOfferSlug("");
-      setExtendingId("");
       setUseEndedOffer(true);
     }
   };
@@ -4876,33 +4793,13 @@ const CreateProjectForClientForm = ({ clientName, customerId, onCancel, onCreate
             onChange={(event) => handleClientActivityChange(event.target.value)}
           >
             <option value="">None — select page and package manually</option>
-            {packageStarts.length > 0 ? (
-              <optgroup label="Package Start Requests">
-                {packageStarts.map((row) => (
-                  <option key={row.id} value={`start:${row.id}`}>
-                    {row.title}{row.choice ? ` · ${packageChoiceText(row.choice)}` : ""}
-                  </option>
-                ))}
-              </optgroup>
-            ) : null}
-            {usableReservations.length > 0 ? (
-              <optgroup label="Active Reserved Offers">
-                {usableReservations.map((row) => (
-                  <option key={row.id} value={`res:${row.id}`}>
-                    {row.title} — {inr(row.reservedPrice)} ({row.status === "start_requested" ? "start requested" : `valid till ${indiaDate(row.deadline || row.expiresAt)}`})
-                  </option>
-                ))}
-              </optgroup>
-            ) : null}
-            {expiredReservations.length > 0 ? (
-              <optgroup label="Expired Reservations (Extend to Use)">
-                {expiredReservations.map((row) => (
-                  <option key={row.id} value={`exp:${row.id}`}>
-                    {row.title} — {inr(row.reservedPrice)} (ended {indiaDate(row.deadline || row.expiresAt)})
-                  </option>
-                ))}
-              </optgroup>
-            ) : null}
+            <optgroup label="Package Start Requests">
+              {packageStarts.map((row) => (
+                <option key={row.id} value={`start:${row.id}`}>
+                  {row.title}{row.choice ? ` · ${packageChoiceText(row.choice)}` : ""}
+                </option>
+              ))}
+            </optgroup>
           </select>
         </div>
       ) : null}
@@ -4974,15 +4871,6 @@ const CreateProjectForClientForm = ({ clientName, customerId, onCancel, onCreate
                   ))}
                 </optgroup>
               ) : null}
-              {matchingExpiredReservations.length > 0 ? (
-                <optgroup label="Expired Reservations (Extend to Use)">
-                  {matchingExpiredReservations.map((row) => (
-                    <option key={row.id} value={`exp:${row.id}`}>
-                      Expired Reservation: {row.title} — {inr(row.reservedPrice)} (ended {indiaDate(row.deadline || row.expiresAt)})
-                    </option>
-                  ))}
-                </optgroup>
-              ) : null}
               {endedPackageOffer ? (
                 <optgroup label="Past Offer (Admin Override)">
                   <option value={`ended:${endedPackageOffer.slug}`}>
@@ -5009,31 +4897,6 @@ const CreateProjectForClientForm = ({ clientName, customerId, onCancel, onCreate
               />
             </div>
           ) : null}
-        </div>
-      ) : null}
-
-      {extendingReservation ? (
-        <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <p className="text-sm font-semibold text-slate-900">
-              Extend expired reservation: {extendingReservation.title} ({inr(extendingReservation.reservedPrice)})
-            </p>
-            <button type="button" disabled={extendBusy} onClick={() => setExtendingId("")} className="text-xs font-semibold text-slate-500 hover:text-slate-900">
-              Cancel
-            </button>
-          </div>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <label className="block text-xs font-semibold text-slate-700">New payment deadline
-              <input type="datetime-local" value={extendUntil} onChange={event => setExtendUntil(event.target.value)} className={`${projectFormInputClassName} mt-1`} />
-            </label>
-            <label className="block text-xs font-semibold text-slate-700">Reason (audit note)
-              <input value={extendReason} maxLength={300} onChange={event => setExtendReason(event.target.value)} placeholder="e.g. client paid on time, added late" className={`${projectFormInputClassName} mt-1`} />
-            </label>
-          </div>
-          <p className="text-xs text-slate-600">Reserved price holds only if first payment is recorded by this deadline.</p>
-          <button type="button" disabled={extendBusy} onClick={() => extendAndUse(extendingReservation)} className="rounded-lg bg-slate-900 px-3.5 py-2 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-50">
-            {extendBusy ? "Extending…" : "Extend & Apply Reservation"}
-          </button>
         </div>
       ) : null}
 
