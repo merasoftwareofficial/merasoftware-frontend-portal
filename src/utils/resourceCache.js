@@ -9,7 +9,7 @@ const MAX_ENTRIES = 50;
 // Which live-feed domains can change each answer. Send message's block reads leads, clients and the
 // WhatsApp queue, so any change in those re-checks every lead screen. A client's "Updated" reads tickets.
 export const LEAD_CACHE = { domains: ['leads', 'users', 'communication'] };
-export const CLIENT_CACHE = { domains: ['clients', 'users', 'leads', 'tickets'] };
+export const CLIENT_CACHE = { domains: ['clients', 'users', 'leads', 'tickets', 'orders'] };
 
 // Only endpoints with audited, owner-scoped reads opt in. Policy identity stays stable
 // across renders; URL and query parameters remain part of the cache key.
