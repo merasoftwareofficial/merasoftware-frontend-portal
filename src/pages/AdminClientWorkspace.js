@@ -1910,7 +1910,7 @@ const AdminClientWorkspace = () => {
                       <span className={["inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold", getBadgeClassName(status)].join(" ")}>
                         {status}
                       </span>
-                      <span className="text-xs text-slate-500">{formatDateTime(order.updatedAt || order.createdAt)}</span>
+                      <span className="text-xs text-slate-500">{formatDateTime(order.servicePlanStartDate || order.createdAt)}</span>
                       {shortcut ? (
                         <button
                           type="button"
