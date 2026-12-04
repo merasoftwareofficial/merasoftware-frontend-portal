@@ -10,6 +10,25 @@ export const buildInstallmentPreview = (totalAmount, installmentCount) => {
   });
 };
 
+export const buildAdvanceInstallmentPreview = (totalAmount, installmentCount, advanceAmount) => {
+  const totalPaise = Math.round(Number(totalAmount) * 100);
+  const advancePaise = Math.round(Number(advanceAmount) * 100);
+  const count = Number(installmentCount) === 3 ? 3 : 2;
+  if (!(totalPaise > 0) || !(advancePaise > 0) || advancePaise >= totalPaise) return [];
+  const amounts = [advancePaise];
+  const remaining = totalPaise - advancePaise;
+  for (let index = 1, allocated = 0; index < count; index += 1) {
+    const paise = index === count - 1 ? remaining - allocated : Math.round(remaining / (count - 1));
+    allocated += paise;
+    amounts.push(paise);
+  }
+  return amounts.map((paise, index) => ({
+    installmentNumber: index + 1,
+    percentage: Math.round(paise / totalPaise * 10000) / 100,
+    amount: paise / 100,
+  }));
+};
+
 // Keep aligned with backend/helpers/projectInstallments.js buildCycleInstallments: a monthly package
 // project pays one same-amount installment per billing cycle, due on its date (merasoftware/src/docs/package.md).
 const addMonths = (date, months) => { const result = new Date(date); result.setMonth(result.getMonth() + Number(months || 0)); return result; };

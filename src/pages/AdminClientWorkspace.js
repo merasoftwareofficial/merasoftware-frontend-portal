@@ -2,7 +2,7 @@ import { getResourceScope } from '../utils/resourceClient';
 import RejectionReasonPicker from '../components/RejectionReasonPicker';
 import { useResource } from '../hooks/useResource';
 import { useListScroll } from '../hooks/useListScroll';
-import { buildCycleInstallmentPreview, buildInstallmentPreview, installmentName } from '../helpers/projectInstallments';
+import { buildCycleInstallmentPreview, buildInstallmentPreview, buildAdvanceInstallmentPreview, installmentName } from '../helpers/projectInstallments';
 import { CYCLE_MONTHS, CYCLE_WORDS, defaultMonthlyChoice, packageChoiceText } from '../helpers/packageChoice';
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useBlocker, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
@@ -3423,6 +3423,8 @@ const PaymentOrderHistorySubpage = ({ customerId, orderId, onBack, embedded = fa
     }
   };
 
+  const [actionPaymentDate, setActionPaymentDate] = useState("");
+
   const openAction = (type, record) => {
     setActionTarget({ type, record });
     setPaymentEntry(createPaymentEntry(
@@ -3431,6 +3433,7 @@ const PaymentOrderHistorySubpage = ({ customerId, orderId, onBack, embedded = fa
     ));
     setPaymentNote("");
     setRejectionReason("");
+    setActionPaymentDate("");
   };
 
   const closeAction = () => {
@@ -3454,6 +3457,17 @@ const PaymentOrderHistorySubpage = ({ customerId, orderId, onBack, embedded = fa
       return;
     }
     const payment = toPaymentRequest(paymentEntry);
+    const paymentDateIso = recordsPayment && actionPaymentDate
+      ? (() => {
+          const parsed = new Date(actionPaymentDate);
+          if (!Number.isFinite(parsed.getTime()) || parsed.getTime() > Date.now() + 60000) {
+            toast.error("Payment date cannot be in the future.");
+            return null;
+          }
+          return parsed.toISOString();
+        })()
+      : undefined;
+    if (recordsPayment && actionPaymentDate && paymentDateIso === null) return;
 
     try {
       setActionSubmitting(true);
@@ -3483,6 +3497,21 @@ const PaymentOrderHistorySubpage = ({ customerId, orderId, onBack, embedded = fa
             transactionReference: payment.reference,
             paymentDetails: payment.paymentDetails,
             internalNote: paymentNote.trim(),
+            ...(paymentDateIso ? { paymentDate: paymentDateIso } : {}),
+          }),
+        });
+      } else if (type === "projectInstallment") {
+        response = await fetch(`${SummaryApi.recordProjectInstallment.url}/${order._id}/record-installment`, {
+          method: SummaryApi.recordProjectInstallment.method,
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            paymentMethod: payment.paymentMethod,
+            transactionReference: payment.reference,
+            paymentDetails: payment.paymentDetails,
+            notes: paymentNote.trim(),
+            installmentNumber: record?.installmentNumber,
+            ...(paymentDateIso ? { paymentDate: paymentDateIso } : {}),
           }),
         });
       } else {
@@ -3498,6 +3527,7 @@ const PaymentOrderHistorySubpage = ({ customerId, orderId, onBack, embedded = fa
                   transactionReference: payment.reference,
                   paymentDetails: payment.paymentDetails,
                   notes: paymentNote.trim(),
+                  ...(paymentDateIso ? { paymentDate: paymentDateIso } : {}),
                 }
               : { mode: "reject", rejectionReason: rejectionReason.trim() }
           ),
@@ -3524,6 +3554,16 @@ const PaymentOrderHistorySubpage = ({ customerId, orderId, onBack, embedded = fa
   const remainingAmount = Math.max(0, totalAmount - paidAmount);
   const installmentProgress = order?.isPartialPayment && Array.isArray(order?.installments)
     ? `Installment ${order?.currentInstallment || 1} of ${order.installments.length}`
+    : null;
+  const nextUnpaidInstallment = order?.isWebsiteProject
+    && !order?.isServicePlan
+    && order?.orderVisibility === "approved"
+    && order?.isPartialPayment
+    && !order?.paymentComplete
+    && Array.isArray(order?.installments)
+    && !transactions.some((txn) => txn.status === "pending")
+    ? order.installments.find((inst) => !inst.paid && Number(inst.installmentNumber) === Number(order.currentInstallment || 1))
+      || order.installments.find((inst) => !inst.paid)
     : null;
 
   const renderPaymentRecordsList = () => (
@@ -3721,6 +3761,19 @@ const PaymentOrderHistorySubpage = ({ customerId, orderId, onBack, embedded = fa
                 {installmentProgress ? ` · ${installmentProgress}` : ""}
               </p>
             </div>
+            {nextUnpaidInstallment ? (
+              <button
+                type="button"
+                onClick={() => openAction("projectInstallment", {
+                  installmentNumber: nextUnpaidInstallment.installmentNumber,
+                  amount: nextUnpaidInstallment.amount,
+                  label: `Installment ${nextUnpaidInstallment.installmentNumber} of ${order.installments.length}`,
+                })}
+                className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-700"
+              >
+                Record Installment #{nextUnpaidInstallment.installmentNumber} ({formatCurrency(nextUnpaidInstallment.amount)})
+              </button>
+            ) : null}
             {finalInvoice ? (
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="mr-1 text-xs font-medium text-slate-500">Summary PDF:</span>
@@ -3792,7 +3845,20 @@ const PaymentOrderHistorySubpage = ({ customerId, orderId, onBack, embedded = fa
             </div>
 
             <div className="p-5 sm:p-6">
-              {finalInvoice ? (
+              {nextUnpaidInstallment ? (
+              <button
+                type="button"
+                onClick={() => openAction("projectInstallment", {
+                  installmentNumber: nextUnpaidInstallment.installmentNumber,
+                  amount: nextUnpaidInstallment.amount,
+                  label: `Installment ${nextUnpaidInstallment.installmentNumber} of ${order.installments.length}`,
+                })}
+                className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-700"
+              >
+                Record Installment #{nextUnpaidInstallment.installmentNumber} ({formatCurrency(nextUnpaidInstallment.amount)})
+              </button>
+            ) : null}
+            {finalInvoice ? (
                 <>
                   <h2 className="text-sm font-bold uppercase tracking-wide text-slate-500">Summary</h2>
                   <div className="mt-4 rounded-2xl border border-emerald-200 bg-emerald-50/40 p-4">
@@ -3834,11 +3900,15 @@ const PaymentOrderHistorySubpage = ({ customerId, orderId, onBack, embedded = fa
                     ? "Review submitted payment"
                     : actionTarget.type === "planInvoice"
                     ? "Record plan invoice payment"
+                    : actionTarget.type === "projectInstallment"
+                    ? `Record ${actionTarget.record.label || `Installment #${actionTarget.record.installmentNumber}`}`
                     : "Review initial project payment"}
                 </h2>
                 <p className="mt-2 text-sm text-slate-500">
                   {actionTarget.type === "transaction"
                     ? `${formatCurrency(actionTarget.record.amount)} submitted via ${getPaymentMethodText(actionTarget.record.paymentMethod)}. Verify the reference before accepting.`
+                    : actionTarget.type === "projectInstallment"
+                    ? `${formatCurrency(actionTarget.record.amount)} · ${actionTarget.record.label || `Installment #${actionTarget.record.installmentNumber}`}`
                     : `${formatCurrency(actionTarget.record.amount)} · ${getInvoiceLabel(actionTarget.record)}`}
                 </p>
 
@@ -3850,6 +3920,17 @@ const PaymentOrderHistorySubpage = ({ customerId, orderId, onBack, embedded = fa
                       disabled={actionSubmitting}
                       fieldClassName=""
                     />
+                    <label className="sm:col-span-2">
+                      <span className="text-sm font-semibold text-slate-700">Payment date <span className="font-normal text-slate-400">(optional — leave empty for now)</span></span>
+                      <input
+                        type="datetime-local"
+                        value={actionPaymentDate}
+                        max={(() => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); })()}
+                        onChange={(event) => setActionPaymentDate(event.target.value)}
+                        disabled={actionSubmitting}
+                        className="mt-2 w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-emerald-400"
+                      />
+                    </label>
                     <label className="sm:col-span-2">
                       <span className="text-sm font-semibold text-slate-700">Internal note</span>
                       <textarea value={paymentNote} onChange={(event) => setPaymentNote(event.target.value)} disabled={actionSubmitting} rows={3} placeholder="Optional internal verification note" className="mt-2 w-full resize-none rounded-xl border border-slate-200 px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-emerald-400" />
@@ -4094,6 +4175,8 @@ const CreateProjectForClientForm = ({ clientName, customerId, onCancel, onCreate
   const [paymentAction, setPaymentAction] = useState("record");
   const [paymentEntry, setPaymentEntry] = useState(() => createPaymentEntry());
   const [paymentNotes, setPaymentNotes] = useState("");
+  const [advanceAmount, setAdvanceAmount] = useState("");
+  const [paymentDate, setPaymentDate] = useState("");
 
   // Optional website offer this project is sold under (published + not expired only).
   const [offerSlug, setOfferSlug] = useState("");
@@ -4432,8 +4515,34 @@ const CreateProjectForClientForm = ({ clientName, customerId, onCancel, onCreate
   // no installments, and its invoice is created already settled and reads FREE.
   const isFree = hasSellingPrice && Number(sellingPrice) === 0;
 
+  // Package/Offer minimum advance rule (SSOT with backend offerPaymentPolicy.js).
+  const minimumAdvanceRule = !isMonthly && !isFree && selectedOffer?.paymentPolicy?.mode === "advance"
+    ? selectedOffer.paymentPolicy.minimumAdvance || null
+    : null;
+  const minimumAdvance = (() => {
+    if (!minimumAdvanceRule || !(Number(sellingPrice) > 0)) return null;
+    const totalPaise = Math.round(Number(sellingPrice) * 100);
+    const paise = minimumAdvanceRule.type === "percentage"
+      ? Math.ceil(totalPaise * Number(minimumAdvanceRule.value) / 100)
+      : Math.round(Number(minimumAdvanceRule.value) * 100);
+    return paise > 0 && paise <= totalPaise ? paise / 100 : null;
+  })();
+  useEffect(() => {
+    if (minimumAdvance != null) setAdvanceAmount(String(minimumAdvance));
+    else setAdvanceAmount("");
+  }, [minimumAdvance, packageId, offerSlug]);
+  const resolvedAdvanceAmount = minimumAdvance != null
+    ? (advanceAmount !== "" && Number.isFinite(Number(advanceAmount)) ? Math.round(Number(advanceAmount) * 100) / 100 : minimumAdvance)
+    : null;
+  const usingAdvanceSplit = Boolean(
+    minimumAdvance != null
+    && resolvedAdvanceAmount != null
+    && (paymentType === "partial" || resolvedAdvanceAmount < Number(sellingPrice))
+  );
+
   const cyclePreview = isMonthly && monthlyQuote ? buildCycleInstallmentPreview(monthlyQuote.monthly.cyclePrice, monthlyQuote.monthly.totalCycles, monthlyQuote.monthly.cycleMonths) : [];
   const firstInstallmentAmount = isMonthly ? monthlyQuote?.dueNow || 0
+    : usingAdvanceSplit ? resolvedAdvanceAmount
     : paymentType === "partial" && sellingPrice
     ? buildInstallmentPreview(Number(sellingPrice), installmentCount)[0]?.amount || 0
     : Number(sellingPrice) || 0;
@@ -4511,6 +4620,12 @@ const CreateProjectForClientForm = ({ clientName, customerId, onCancel, onCreate
     if (isPricedSelection && adjustmentAmount !== 0 && !adjustmentLabel.trim()) {
       toast.error("Enter a label for the price adjustment (shown on the invoice)."); return false;
     }
+    if (minimumAdvance != null && usingAdvanceSplit) {
+      if (!Number.isFinite(resolvedAdvanceAmount) || resolvedAdvanceAmount < minimumAdvance || resolvedAdvanceAmount > Number(sellingPrice)) {
+        toast.error(`Advance payment must be between ₹${minimumAdvance} and ₹${Number(sellingPrice)}.`);
+        return false;
+      }
+    }
     return true;
   };
 
@@ -4529,6 +4644,13 @@ const CreateProjectForClientForm = ({ clientName, customerId, onCancel, onCreate
       toast.error(entryError);
       return;
     }
+    if (recordsPayment && paymentDate) {
+      const parsedPayDate = new Date(paymentDate);
+      if (!Number.isFinite(parsedPayDate.getTime()) || parsedPayDate.getTime() > Date.now() + 60000) {
+        toast.error("The payment date cannot be in the future.");
+        return;
+      }
+    }
     const payment = toPaymentRequest(paymentEntry);
 
     const formData = {
@@ -4540,7 +4662,8 @@ const CreateProjectForClientForm = ({ clientName, customerId, onCancel, onCreate
       featureIds: selectedFeatureIds,
       featureQuantities,
       paymentType: isFree ? "full" : paymentType,
-      installmentCount: !isFree && paymentType === "partial" ? installmentCount : null,
+      installmentCount: !isFree && (paymentType === "partial" || usingAdvanceSplit) ? installmentCount : null,
+      advanceAmount: minimumAdvance != null ? resolvedAdvanceAmount : undefined,
       monthlyChoice: isMonthly && monthlyChoice ? { billingCycle: monthlyChoice.billingCycle, tenureMonths: monthlyChoice.tenureMonths } : undefined,
       packageId: selectedPackage?.id || null,
       // With the ended offer applied, the package is priced (and keyed) by the backend quote, not the catalogue's.
@@ -4560,6 +4683,7 @@ const CreateProjectForClientForm = ({ clientName, customerId, onCancel, onCreate
             transactionReference: payment.reference,
             paymentDetails: payment.paymentDetails,
             notes: paymentNotes.trim(),
+            ...(paymentDate ? { paymentDate: new Date(paymentDate).toISOString() } : {}),
           }
         : null,
     };
@@ -4624,7 +4748,13 @@ const CreateProjectForClientForm = ({ clientName, customerId, onCancel, onCreate
       setExtendBusy(false);
     }
   };
-  const oneTimePreview = !isMonthly && !isFree && paymentType === "partial" && quotedPrice > 0 ? buildInstallmentPreview(quotedPrice, installmentCount) : [];
+  const oneTimePreview = !isMonthly && !isFree && quotedPrice > 0
+    ? (usingAdvanceSplit
+        ? buildAdvanceInstallmentPreview(quotedPrice, installmentCount, resolvedAdvanceAmount)
+        : paymentType === "partial"
+          ? buildInstallmentPreview(quotedPrice, installmentCount)
+          : [])
+    : [];
   const paymentOptionLabel = { full: "Full", installments_2: "2 parts", installments_3: "3 parts" };
   const packageTerms = selectedReservation ? selectedReservation.offerSnapshot?.resolvedTerms || selectedReservation.terms || []
     : (endedOfferActive ? endedQuote?.terms : selectedPackage?.quote.terms) || [];
@@ -4919,6 +5049,34 @@ const CreateProjectForClientForm = ({ clientName, customerId, onCancel, onCreate
             ))}
           </div>
           <p className="text-sm text-slate-600">{oneTimePreview.length ? `${oneTimePreview.map(row => inr(row.amount)).join(" + ")} — part 1 now, the rest as the work progresses.` : `${inr(quotedPrice)} in one payment.`}</p>
+          {minimumAdvance != null ? (
+            <div className="mt-2 rounded-2xl border border-emerald-200 bg-emerald-50/60 p-3.5 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label htmlFor="create-advance-amount" className="text-xs font-semibold uppercase tracking-wide text-emerald-900">
+                  Advance payment (Min {inr(minimumAdvance)})
+                </label>
+                <span className="text-xs text-emerald-700">
+                  Max {inr(quotedPrice)}
+                </span>
+              </div>
+              <input
+                id="create-advance-amount"
+                type="number"
+                min={minimumAdvance}
+                max={quotedPrice}
+                step="0.01"
+                value={advanceAmount}
+                onChange={(event) => setAdvanceAmount(event.target.value)}
+                className={projectFormInputClassName}
+                placeholder={`Min ${minimumAdvance}`}
+              />
+              <p className="text-xs text-emerald-800">
+                {usingAdvanceSplit
+                  ? `Paying ${inr(resolvedAdvanceAmount)} now; remaining ${inr(Math.max(0, Math.round((quotedPrice - resolvedAdvanceAmount) * 100) / 100))} splits into installments.`
+                  : "Paying full amount upfront."}
+              </p>
+            </div>
+          ) : null}
         </div>
       ) : null}
 
@@ -4944,8 +5102,29 @@ const CreateProjectForClientForm = ({ clientName, customerId, onCancel, onCreate
         </div>
       ) : null}
 
-      {selectedOffer?.paymentPolicy && selectedOffer.paymentPolicy.mode !== "current" ? (
-        <p role="status" className="text-sm text-slate-600">Offer payment terms: {selectedOffer.paymentPolicy.mode.replaceAll("_", " ")} · due in {selectedOffer.paymentPolicy.dueDays} day(s).</p>
+      {(selectedPackage || (selectedOffer?.paymentPolicy && selectedOffer.paymentPolicy.mode !== "current")) ? (
+        <div role="status" className="rounded-2xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-600 space-y-1">
+          {selectedOffer?.paymentPolicy && selectedOffer.paymentPolicy.mode !== "current" ? (
+            <p>
+              <strong className="text-slate-800">Offer payment rule:</strong>{" "}
+              {selectedOffer.paymentPolicy.mode.replaceAll("_", " ")}
+              {minimumAdvance != null ? ` (Min advance ${inr(minimumAdvance)})` : ""}
+              {selectedOffer.paymentPolicy.mode === "limited_uploads" ? ` (${selectedOffer.paymentPolicy.uploadAllowance} uploads before payment)` : ""}
+              {` · due in ${selectedOffer.paymentPolicy.dueDays} day(s)`}
+            </p>
+          ) : null}
+          {selectedPackage ? (
+            <p>
+              <strong className="text-slate-800">Package grace rule:</strong>{" "}
+              {Number(selectedPackage.paymentDueDays || 0) > 0
+                ? `${selectedPackage.paymentDueDays} unpaid grace day(s)`
+                : "No unpaid grace days"}
+              {!isMonthly && Number(selectedPackage.paymentDueDays || 0) > 0
+                ? ` · after grace: ${selectedPackage.graceEndAction === "auto_cancel" ? "Auto-cancel if unpaid" : "Keep open"}`
+                : ""}
+            </p>
+          ) : null}
+        </div>
       ) : null}
 
       {selectedPackage ? (
@@ -5385,6 +5564,8 @@ const CreateProjectForClientForm = ({ clientName, customerId, onCancel, onCreate
           <p className="mt-1 text-xs text-slate-500">
             {isMonthly
               ? `Cycle 1 of ${cyclePreview.length} — each next cycle is due on its date.`
+              : usingAdvanceSplit
+              ? `Advance payment (Min ${inr(minimumAdvance)}) — installment 1 of ${oneTimePreview.length || installmentCount}; remaining stays unpaid.`
               : paymentType === "partial"
               ? `Installment 1 of ${installmentCount} — remaining installments stay unpaid and can be recorded later.`
               : "Full project amount (one-time payment)."}
@@ -5428,6 +5609,20 @@ const CreateProjectForClientForm = ({ clientName, customerId, onCancel, onCreate
               inputClassName={projectFormInputClassName}
             />
             <div className="md:col-span-2">
+              <label htmlFor="create-payment-date" className={projectFormLabelClassName}>
+                Payment Date <span className="font-normal normal-case tracking-normal text-slate-400">(optional — leave empty for now)</span>
+              </label>
+              <input
+                id="create-payment-date"
+                type="datetime-local"
+                className={projectFormInputClassName}
+                value={paymentDate}
+                max={(() => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); })()}
+                onChange={(event) => setPaymentDate(event.target.value)}
+                disabled={isSubmitting}
+              />
+            </div>
+            <div className="md:col-span-2">
               <label className={projectFormLabelClassName}>
                 Note <span className="font-normal normal-case tracking-normal text-slate-400">(internal only, not shown to client)</span>
               </label>
@@ -5442,7 +5637,9 @@ const CreateProjectForClientForm = ({ clientName, customerId, onCancel, onCreate
           </div>
         ) : (
           <p className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-            The project will be prepared with an unpaid bill. It becomes approved when payment is recorded.
+            {["limited_uploads", "pay_later"].includes(selectedOffer?.paymentPolicy?.mode)
+              ? `The project starts approved under the package's ${selectedOffer.paymentPolicy.mode.replaceAll("_", " ")} terms with an unpaid bill.`
+              : "The project will be prepared with an unpaid bill. It becomes approved when payment is recorded."}
           </p>
         )}
       </div>
@@ -5600,6 +5797,7 @@ const WorkspaceDetailSubpage = ({
   const [approvalMode, setApprovalMode] = useState(null); // null | "record"
   const [approvalEntry, setApprovalEntry] = useState(() => createPaymentEntry());
   const [approvalNotes, setApprovalNotes] = useState("");
+  const [approvalPaymentDate, setApprovalPaymentDate] = useState("");
   const [approvalSubmitting, setApprovalSubmitting] = useState(false);
 
   const submitApproval = async (mode) => {
@@ -5607,6 +5805,13 @@ const WorkspaceDetailSubpage = ({
     if (entryError) {
       toast.error(entryError);
       return;
+    }
+    if (mode === "approve_with_payment" && approvalPaymentDate) {
+      const parsed = new Date(approvalPaymentDate);
+      if (!Number.isFinite(parsed.getTime()) || parsed.getTime() > Date.now() + 60000) {
+        toast.error("The payment date cannot be in the future.");
+        return;
+      }
     }
     const payment = toPaymentRequest(approvalEntry);
     setApprovalSubmitting(true);
@@ -5621,6 +5826,7 @@ const WorkspaceDetailSubpage = ({
           transactionReference: mode === "approve_with_payment" ? payment.reference : undefined,
           paymentDetails: mode === "approve_with_payment" ? payment.paymentDetails : undefined,
           notes: mode === "approve_with_payment" ? approvalNotes : undefined,
+          paymentDate: mode === "approve_with_payment" && approvalPaymentDate ? new Date(approvalPaymentDate).toISOString() : undefined,
         }),
       });
       const result = await response.json();
@@ -5629,6 +5835,7 @@ const WorkspaceDetailSubpage = ({
       setApprovalMode(null);
       setApprovalEntry(createPaymentEntry());
       setApprovalNotes("");
+      setApprovalPaymentDate("");
       onSoftRefresh?.();
     } catch (approvalError) {
       toast.error(approvalError.message || "Approval action failed");
@@ -6341,15 +6548,27 @@ const WorkspaceDetailSubpage = ({
                       inputClassName={projectFormInputClassName}
                     />
                   </div>
-                  <div className="mt-4">
-                    <label className={projectFormLabelClassName}>Note (optional)</label>
-                    <input
-                      type="text"
-                      className={projectFormInputClassName}
-                      value={approvalNotes}
-                      onChange={(event) => setApprovalNotes(event.target.value)}
-                      placeholder="Internal note for this payment"
-                    />
+                  <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
+                    <div>
+                      <label className={projectFormLabelClassName}>Payment date (optional)</label>
+                      <input
+                        type="datetime-local"
+                        className={projectFormInputClassName}
+                        value={approvalPaymentDate}
+                        max={(() => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); })()}
+                        onChange={(event) => setApprovalPaymentDate(event.target.value)}
+                      />
+                    </div>
+                    <div>
+                      <label className={projectFormLabelClassName}>Note (optional)</label>
+                      <input
+                        type="text"
+                        className={projectFormInputClassName}
+                        value={approvalNotes}
+                        onChange={(event) => setApprovalNotes(event.target.value)}
+                        placeholder="Internal note for this payment"
+                      />
+                    </div>
                   </div>
                   <button
                     type="button"
