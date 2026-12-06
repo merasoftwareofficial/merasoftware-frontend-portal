@@ -478,6 +478,7 @@ export default function ClientSetupWorkspacePanel({
   onResetPassword,
   onEditPortalDetails,
   editPortalLoading,
+  onActivityChanged,
 }) {
   const [items, setItems] = useState([]);
   const [master, setMaster] = useState(() => buildDefaultMaster(customer));
@@ -603,8 +604,6 @@ export default function ClientSetupWorkspacePanel({
     return list;
   }, [portalSystemRow, items]);
 
-  const masterFilledCount = Object.values(master).filter((v) => String(v || "").trim()).length;
-  const masterTotalCount = Object.keys(MASTER_FIELD_META).length;
   const fullAddress = useMemo(
     () => [master.addressLine, master.city, master.state, master.pincode].filter(Boolean).join(", "),
     [master]
@@ -714,6 +713,7 @@ export default function ClientSetupWorkspacePanel({
         toast.success(`${finalName} updated`);
       }
       setFormModal(null);
+      onActivityChanged?.();
     } catch (err) {
       toast.error(err.message || "Failed to save");
     } finally {
@@ -729,6 +729,7 @@ export default function ClientSetupWorkspacePanel({
       );
       setItems((prev) => prev.filter((it) => it.id !== item.id));
       toast.success(`${item.name} deleted`);
+      onActivityChanged?.();
     } catch (err) {
       toast.error(err.message || "Failed to delete");
     }
@@ -788,6 +789,7 @@ export default function ClientSetupWorkspacePanel({
       );
       toast.success(`Credentials sent via ${sendChannel.toUpperCase()}`);
       setSendModal(null);
+      onActivityChanged?.();
     } catch (err) {
       toast.error(err.message || "Failed to send credentials");
     } finally {
@@ -829,7 +831,7 @@ export default function ClientSetupWorkspacePanel({
             className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-[13px] font-semibold text-slate-800 transition hover:bg-slate-50"
           >
             <Building2 size={14} />
-            Business Profile ({masterFilledCount}/{masterTotalCount})
+            Business Profile
           </button>
           <button
             type="button"

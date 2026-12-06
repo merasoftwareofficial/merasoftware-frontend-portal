@@ -927,15 +927,20 @@ export const ClientCredentialsPanel = ({
 /**
  * Compact 1-Line Client Work History Diary wired to MongoDB.
  */
-export const ClientWorkHistoryPanel = ({ customerId }) => {
-  const todayIso = new Date().toISOString().slice(0, 10);
+const WORK_HISTORY_CATEGORY_STYLES = {
+  Project: "border-indigo-300 bg-indigo-50 text-indigo-800",
+  Plan: "border-violet-300 bg-violet-50 text-violet-800",
+  Setup: "border-emerald-300 bg-emerald-50 text-emerald-800",
+  Upload: "border-amber-300 bg-amber-50 text-amber-800",
+  Document: "border-sky-300 bg-sky-50 text-sky-800",
+  Payment: "border-teal-300 bg-teal-50 text-teal-800",
+  Note: "border-slate-300 bg-slate-100 text-slate-700",
+};
+
+export const ClientWorkHistoryPanel = ({ customerId, refreshKey = 0, onNavigate }) => {
   const [entries, setEntries] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [dateInput, setDateInput] = useState(todayIso);
-  const [summaryInput, setSummaryInput] = useState("");
-  const [editingId, setEditingId] = useState(null);
-  const [editSummary, setEditSummary] = useState("");
+  const [showAll, setShowAll] = useState(false);
 
   const loadHistory = useCallback(async () => {
     if (!customerId) return;
@@ -954,184 +959,93 @@ export const ClientWorkHistoryPanel = ({ customerId }) => {
 
   useEffect(() => {
     loadHistory();
-  }, [loadHistory]);
+  }, [loadHistory, refreshKey]);
 
-  const handleAdd = async (e) => {
-    e.preventDefault();
-    const clean = summaryInput.trim();
-    if (!clean) {
-      toast.error("Write a 1-line summary first");
-      return;
-    }
-    try {
-      setSaving(true);
-      const res = await apiJson(
-        `${SummaryApi.adminClientWorkHistory.url}/${customerId}/work-history`,
-        {
-          method: "POST",
-          body: JSON.stringify({ date: dateInput || todayIso, summary: clean }),
-        }
-      );
-      setEntries((prev) => [res.data, ...prev]);
-      setSummaryInput("");
-      toast.success("Work history added");
-    } catch (err) {
-      toast.error(err.message || "Failed to add work history");
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const handleSaveEdit = async (id) => {
-    const clean = editSummary.trim();
-    if (!clean) return;
-    try {
-      const res = await apiJson(
-        `${SummaryApi.adminClientWorkHistory.url}/${customerId}/work-history/${id}`,
-        {
-          method: "PUT",
-          body: JSON.stringify({ summary: clean }),
-        }
-      );
-      setEntries((prev) => prev.map((e) => (e.id === id ? res.data : e)));
-      setEditingId(null);
-      setEditSummary("");
-      toast.success("Entry updated");
-    } catch (err) {
-      toast.error(err.message || "Failed to update entry");
-    }
-  };
-
-  const handleDelete = async (id) => {
-    try {
-      await apiJson(
-        `${SummaryApi.adminClientWorkHistory.url}/${customerId}/work-history/${id}`,
-        { method: "DELETE" }
-      );
-      setEntries((prev) => prev.filter((x) => x.id !== id));
-      toast.success("Entry deleted");
-    } catch (err) {
-      toast.error(err.message || "Failed to delete entry");
-    }
-  };
+  const visibleEntries = useMemo(
+    () => (showAll ? entries : entries.slice(0, 8)),
+    [entries, showAll]
+  );
 
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-5">
+    <div className="rounded-2xl border border-slate-300 bg-white p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-slate-100 text-slate-700">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-300 bg-slate-100 text-slate-700">
             <History size={16} />
           </div>
           <div>
             <div className="flex items-center gap-2">
               <h3 className="text-base font-bold text-slate-900">Work History</h3>
-              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">
+              <span className="rounded-full border border-slate-300 bg-slate-100 px-2.5 py-0.5 text-[13px] font-semibold text-slate-700">
                 {entries.length}
               </span>
             </div>
-            <p className="text-xs text-slate-500">
-              Simple 1-line record of what the client sent and what we delivered.
+            <p className="text-[13px] text-slate-600">
+              Automatic timeline of projects, uploads, setups, documents, and payments.
             </p>
           </div>
         </div>
       </div>
 
-      {/* Inline Add Bar */}
-      <form onSubmit={handleAdd} className="mt-3 flex flex-col gap-2 sm:flex-row">
-        <input
-          type="date"
-          value={dateInput}
-          onChange={(e) => setDateInput(e.target.value)}
-          className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 outline-none focus:border-slate-400 sm:w-40"
-        />
-        <input
-          type="text"
-          value={summaryInput}
-          onChange={(e) => setSummaryInput(e.target.value)}
-          placeholder="e.g. Client sent raw data -> Processed and delivered final files"
-          className="flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 outline-none focus:border-slate-400"
-        />
-        <button
-          type="submit"
-          disabled={saving}
-          className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white transition hover:bg-slate-800 disabled:opacity-60"
-        >
-          {saving ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />}
-          {saving ? "Adding…" : "Add"}
-        </button>
-      </form>
-
-      {/* 1-Line Timeline List */}
-      <div className="mt-3 divide-y divide-slate-100 rounded-xl border border-slate-200">
+      {/* 1-Line Automatic Timeline */}
+      <div className="mt-4 divide-y divide-slate-200 rounded-xl border border-slate-300">
         {loading ? (
-          <p className="px-4 py-4 text-center text-xs text-slate-500">Loading work history…</p>
+          <p className="px-4 py-4 text-center text-[13px] text-slate-500">Loading work history…</p>
         ) : entries.length === 0 ? (
-          <p className="px-4 py-4 text-center text-xs text-slate-500">No work history entries yet.</p>
+          <p className="px-4 py-4 text-center text-[13px] text-slate-500">No activity recorded yet.</p>
         ) : (
-          entries.map((entry) => (
-            <div
-              key={entry.id}
-              className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 text-sm"
-            >
-              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2.5">
-                <span className="shrink-0 rounded-lg bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700">
-                  {formatHistoryDate(entry.date)}
-                </span>
-                {editingId === entry.id ? (
-                  <div className="flex flex-1 items-center gap-1.5">
-                    <input
-                      type="text"
-                      value={editSummary}
-                      onChange={(e) => setEditSummary(e.target.value)}
-                      className="flex-1 rounded-lg border border-slate-300 px-2.5 py-1 text-xs text-slate-800 outline-none focus:border-slate-500"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => handleSaveEdit(entry.id)}
-                      className="inline-flex h-7 items-center rounded-lg bg-slate-900 px-2.5 text-xs font-semibold text-white"
-                    >
-                      Save
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setEditingId(null)}
-                      className="inline-flex h-7 items-center rounded-lg px-2 text-xs text-slate-500 hover:bg-slate-100"
-                    >
-                      Cancel
-                    </button>
-                  </div>
-                ) : (
-                  <span className="truncate text-slate-700">{entry.summary}</span>
-                )}
-              </div>
-
-              {editingId !== entry.id ? (
-                <div className="flex shrink-0 items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEditingId(entry.id);
-                      setEditSummary(entry.summary);
-                    }}
-                    className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-                    title="Edit"
-                  >
-                    <Pencil size={12} />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleDelete(entry.id)}
-                    className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-rose-500 hover:bg-rose-50"
-                    title="Delete"
-                  >
-                    <Trash2 size={12} />
-                  </button>
+          visibleEntries.map((entry) => {
+            const clickable = Boolean(entry.targetTab && onNavigate);
+            const catClass =
+              WORK_HISTORY_CATEGORY_STYLES[entry.category] || WORK_HISTORY_CATEGORY_STYLES.Note;
+            return (
+              <div
+                key={entry.id}
+                role={clickable ? "button" : undefined}
+                tabIndex={clickable ? 0 : undefined}
+                onClick={() => clickable && onNavigate(entry)}
+                onKeyDown={(e) => {
+                  if (!clickable) return;
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    onNavigate(entry);
+                  }
+                }}
+                className={`flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-sm ${
+                  clickable ? "cursor-pointer transition hover:bg-slate-50" : ""
+                }`}
+              >
+                <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2.5">
+                  <span className="shrink-0 rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-0.5 text-[13px] font-semibold text-slate-700">
+                    {formatHistoryDate(entry.date) || "—"}
+                  </span>
+                  {entry.category ? (
+                    <span className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[13px] font-semibold ${catClass}`}>
+                      {entry.category}
+                    </span>
+                  ) : null}
+                  <span className="truncate text-sm text-slate-800">{entry.summary}</span>
                 </div>
-              ) : null}
-            </div>
-          ))
+                {clickable ? (
+                  <ExternalLink size={14} className="shrink-0 text-slate-400" />
+                ) : null}
+              </div>
+            );
+          })
         )}
       </div>
+
+      {entries.length > 8 ? (
+        <div className="mt-3 flex justify-center">
+          <button
+            type="button"
+            onClick={() => setShowAll((prev) => !prev)}
+            className="rounded-xl border border-slate-300 bg-white px-4 py-1.5 text-[13px] font-semibold text-slate-800 transition hover:bg-slate-50"
+          >
+            {showAll ? "Show less" : `Show all (${entries.length})`}
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 };

@@ -434,6 +434,7 @@ const AdminClientWorkspace = () => {
   const [accessData, setAccessData] = useState(null);
   const [newPasswordInput, setNewPasswordInput] = useState("");
   const [resetting, setResetting] = useState(false);
+  const [workHistoryRefreshKey, setWorkHistoryRefreshKey] = useState(0);
   const [statusUpdating, setStatusUpdating] = useState(false);
   const [showTrashConfirm, setShowTrashConfirm] = useState(false);
   const [trashing, setTrashing] = useState(false);
@@ -1558,10 +1559,22 @@ const AdminClientWorkspace = () => {
               onResetPassword={handleResetPassword}
               onEditPortalDetails={customer?.leadId ? openEditDetails : null}
               editPortalLoading={editLeadLoading}
+              onActivityChanged={() => setWorkHistoryRefreshKey((k) => k + 1)}
             />
 
-            {/* 3. Work History (Secondary: Compact 1-Line Diary) */}
-            <ClientWorkHistoryPanel customerId={customerId} />
+            {/* 3. Work History (Dynamic SSOT 1-Line Activity Timeline) */}
+            <ClientWorkHistoryPanel
+              customerId={customerId}
+              refreshKey={workHistoryRefreshKey}
+              onNavigate={(entry) => {
+                if (!entry?.targetTab) return;
+                if (entry.targetTab === "projects" && entry.targetId) {
+                  setWorkspaceParams(entry.isPlan ? { tab: "projects", plan: entry.targetId } : { tab: "projects", project: entry.targetId });
+                  return;
+                }
+                setWorkspaceParams({ tab: entry.targetTab });
+              }}
+            />
           </section>
         )}
 
