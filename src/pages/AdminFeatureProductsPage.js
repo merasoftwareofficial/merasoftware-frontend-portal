@@ -1,4 +1,5 @@
 import { useResource } from '../hooks/useResource';
+import { invalidatePortalResources } from '../hooks/usePortalUpdates';
 import React, { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { ListChecks, Plus, X } from "lucide-react";
@@ -346,6 +347,7 @@ const AdminFeatureProductsPage = () => {
 
   const handleFeatureSaved = () => {
     closeForm();
+    invalidatePortalResources(['catalog']);
     fetchFeatures();
   };
 
