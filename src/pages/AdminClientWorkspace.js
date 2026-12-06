@@ -16,9 +16,6 @@ import {
   Eye,
   EyeOff,
   Pencil,
-  Phone,
-  Building2,
-  MessageSquarePlus,
   RotateCcw,
   Save,
   Trash2,
@@ -43,7 +40,7 @@ import { downloadAuthenticatedFile } from "../helpers/downloadFile";
 import StorageService from "../utils/storageService";
 import AdminInfoPill from "../components/admin/AdminInfoPill";
 import EditLeadModal from "../components/admin/EditLeadModal";
-import { whatsappChatHref } from "../helpers/whatsappChat";
+import WhatsAppPhoneBadge from "../components/admin/WhatsAppPhoneBadge";
 import AdminWorkspaceList from "../components/admin/AdminWorkspaceList";
 import AdminWorkspaceShell, { AdminWorkspaceHeader } from "../components/admin/AdminWorkspaceShell";
 import { leadStatusLabel } from "../helpers/leadStatuses";
@@ -52,7 +49,8 @@ import AdminProjectCheckpointDetail from "../components/admin/AdminProjectCheckp
 import PortfolioSourceSettings from "../components/admin/PortfolioSourceSettings";
 import WebsitePreviewPanel from "../components/WebsitePreviewPanel";
 import ClientSubmissionsPanel from "../components/admin/ClientSubmissionsPanel";
-import { ClientCredentialsPanel, ClientWorkHistoryPanel } from "../components/admin/ClientCredentialsPanel";
+import ClientSetupWorkspacePanel from "../components/admin/ClientSetupWorkspacePanel";
+import { ClientWorkHistoryPanel } from "../components/admin/ClientCredentialsPanel";
 import { PlanOverviewPanel, StartPlanForClient } from "../components/admin/AdminPlanPanels";
 import ReservedOffersPanel from "../components/admin/ReservedOffersPanel";
 import {
@@ -434,9 +432,6 @@ const AdminClientWorkspace = () => {
 
   // Account & Access section state
   const [accessData, setAccessData] = useState(null);
-
-
-  const [showPassword, setShowPassword] = useState(false);
   const [newPasswordInput, setNewPasswordInput] = useState("");
   const [resetting, setResetting] = useState(false);
   const [statusUpdating, setStatusUpdating] = useState(false);
@@ -1222,17 +1217,6 @@ const AdminClientWorkspace = () => {
     }
   };
 
-  const handleCopyPassword = async () => {
-    const pwd = accessData?.plainPassword;
-    if (!pwd) return;
-    try {
-      await navigator.clipboard.writeText(pwd);
-      toast.success("Password copied");
-    } catch {
-      toast.error("Could not copy");
-    }
-  };
-
   const handleResetPassword = async () => {
     if (!customerId) return;
     if (!newPasswordInput || newPasswordInput.length < 4) {
@@ -1510,122 +1494,70 @@ const AdminClientWorkspace = () => {
           <div className="p-5 sm:p-6" ref={tabContentRef} onKeyDown={handleTabContentKeyDown}>
         {activeTab === "overview" && (
           <section className="space-y-4">
-            <div className="mb-1">
-              <h2 className="text-xl font-bold text-slate-900">Client Profile</h2>
-              <p className="mt-0.5 text-sm text-slate-500">Contact details, credentials, work history, and security controls.</p>
-            </div>
-
-            {/* 1. Top Compact Card: Contact + Account Controls */}
-            {(customer || (accessData && !accessLoading && !accessError)) ? (
-              <div className="rounded-2xl border border-slate-200 bg-white p-5">
-                <div className="flex flex-wrap items-center justify-between gap-2.5">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="text-xs font-bold uppercase tracking-wide text-slate-500">Contact</h3>
-                    {accessData && !accessLoading && !accessError ? (
-                      <span
-                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                          accessData.isActive !== false
-                            ? "bg-emerald-50 text-emerald-700"
-                            : "bg-rose-50 text-rose-700"
-                        }`}
-                      >
-                        {accessData.isActive !== false ? <ShieldCheck size={12} /> : <ShieldAlert size={12} />}
-                        {accessData.isActive !== false ? "Login Active" : "Login Disabled"}
-                      </span>
-                    ) : null}
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-2">
-                    {customer?.leadId ? (
-                      <button type="button" onClick={openEditDetails} disabled={editLeadLoading} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 disabled:opacity-60">
-                        {editLeadLoading ? <Loader2 size={13} className="animate-spin" /> : <Pencil size={13} />}
-                        Edit Details
-                      </button>
-                    ) : null}
-                    {accessData && !accessLoading && !accessError ? (
-                      <>
-                        <button
-                          type="button"
-                          onClick={handleToggleAccountStatus}
-                          disabled={statusUpdating}
-                          className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-semibold transition disabled:opacity-60 ${
-                            accessData.isActive !== false
-                              ? "border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100"
-                              : "bg-emerald-600 text-white hover:bg-emerald-700"
-                          }`}
-                        >
-                          {statusUpdating ? "Updating…" : accessData.isActive !== false ? "Disable Login" : "Enable Login"}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setShowTrashConfirm(true)}
-                          className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-2.5 py-1.5 text-xs font-semibold text-white transition hover:bg-rose-700"
-                        >
-                          <Trash2 size={12} />
-                          Move to Trash
-                        </button>
-                      </>
-                    ) : null}
-                  </div>
-                </div>
-
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-3">
+                <h2 className="text-xl font-bold text-slate-900">Client Profile</h2>
                 {customer ? (
-                  <div className="mt-3 flex flex-wrap items-start gap-x-8 gap-y-3 text-sm text-slate-800">
-                    {customer.businessName ? (
-                      <div className="flex items-center gap-2">
-                        <Building2 size={15} className="shrink-0 text-slate-400" />
-                        <span className="font-semibold">{customer.businessName}</span>
-                      </div>
-                    ) : null}
-                    <div className="flex flex-wrap items-center gap-2.5">
-                      <div className="flex items-center gap-2">
-                        <Phone size={15} className="shrink-0 text-slate-400" />
-                        <span>{customer.phone || "N/A"}</span>
-                      </div>
-                      {whatsappChatHref(customer.phone) ? (
-                        <a href={whatsappChatHref(customer.phone)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-emerald-200">
-                          <MessageSquarePlus size={13} />
-                          Open WhatsApp chat
-                        </a>
-                      ) : null}
-                    </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <WhatsAppPhoneBadge phone={customer.phone} fallback="N/A" />
                     {customer.altPhone ? (
-                      <div className="flex flex-wrap items-center gap-2.5">
-                        <div className="flex items-center gap-2">
-                          <Phone size={15} className="shrink-0 text-slate-400" />
-                          <span>{customer.altPhone}</span>
-                          <span className="text-xs text-slate-500">Alt</span>
-                        </div>
-                        {whatsappChatHref(customer.altPhone) ? (
-                          <a href={whatsappChatHref(customer.altPhone)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-emerald-200">
-                            <MessageSquarePlus size={13} />
-                            Open WhatsApp chat
-                          </a>
-                        ) : null}
-                      </div>
+                      <WhatsAppPhoneBadge phone={customer.altPhone} label="Alternate" />
                     ) : null}
                   </div>
                 ) : null}
               </div>
-            ) : null}
+
+              {accessData && !accessLoading && !accessError ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  <span
+                    className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[13px] font-semibold ${
+                      accessData.isActive !== false
+                        ? "border-emerald-300 bg-emerald-50 text-emerald-800"
+                        : "border-rose-300 bg-rose-50 text-rose-800"
+                    }`}
+                  >
+                    {accessData.isActive !== false ? <ShieldCheck size={13} /> : <ShieldAlert size={13} />}
+                    {accessData.isActive !== false ? "Login Active" : "Login Disabled"}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleToggleAccountStatus}
+                    disabled={statusUpdating}
+                    className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-[13px] font-semibold transition disabled:opacity-60 ${
+                      accessData.isActive !== false
+                        ? "border border-rose-300 bg-rose-50 text-rose-800 hover:bg-rose-100"
+                        : "bg-emerald-600 text-white hover:bg-emerald-700"
+                    }`}
+                  >
+                    {statusUpdating ? "Updating…" : accessData.isActive !== false ? "Disable Login" : "Enable Login"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowTrashConfirm(true)}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-3 py-1.5 text-[13px] font-semibold text-white transition hover:bg-rose-700"
+                  >
+                    <Trash2 size={13} />
+                    Move to Trash
+                  </button>
+                </div>
+              ) : null}
+            </div>
+
             {editingLead ? (
               <EditLeadModal lead={editingLead} onClose={() => setEditingLead(null)} onSaved={handleClientDetailsSaved} />
             ) : null}
 
-            {/* 2. Credentials Manager (Primary: Website Portal Login + Social/External Credentials) */}
-            <ClientCredentialsPanel
+            {/* 2. Credentials & Setup (Unified Credentials Manager + Setup Data) */}
+            <ClientSetupWorkspacePanel
               customerId={customerId}
               customer={customer}
               accessData={accessData}
-              accessLoading={accessLoading}
-              accessError={accessError}
-              showPassword={showPassword}
-              setShowPassword={setShowPassword}
-              onCopyPassword={handleCopyPassword}
               newPasswordInput={newPasswordInput}
               setNewPasswordInput={setNewPasswordInput}
               resetting={resetting}
               onResetPassword={handleResetPassword}
+              onEditPortalDetails={customer?.leadId ? openEditDetails : null}
+              editPortalLoading={editLeadLoading}
             />
 
             {/* 3. Work History (Secondary: Compact 1-Line Diary) */}
