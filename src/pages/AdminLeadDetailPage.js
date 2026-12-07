@@ -3,7 +3,7 @@ import { useLeadUpdates } from '../hooks/useLeadUpdates';
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
-import { ArrowLeft, Building2, Download, Loader2, Mail, MessageSquarePlus, Pencil, UserCheck, UserPlus, X } from "lucide-react";
+import { ArrowLeft, Building2, Download, Loader2, Mail, MessageSquarePlus, Pencil, Send, UserCheck, UserPlus, X } from "lucide-react";
 import SummaryApi from "../common";
 import AdminWorkspaceShell, { AdminWorkspaceHeader } from "../components/admin/AdminWorkspaceShell";
 import AdminInfoPill from "../components/admin/AdminInfoPill";
@@ -38,6 +38,309 @@ const AdminLeadDetailPage = () => {
   const [stoppingCountdown, setStoppingCountdown] = useState(false);
   const [finalCountdown, setFinalCountdown] = useState("");
   const [messageBusy, setMessageBusy] = useState(false);
+
+  // Inline Send Message UI state (SSOT Client Templates vs System/Countdown Messages)
+  const [msgSourceMode, setMsgSourceMode] = useState("template"); // "template" | "system"
+  const [savedClientTemplates, setSavedClientTemplates] = useState([]);
+  const [libBusy, setLibBusy] = useState(false);
+  const [selectedTplId, setSelectedTplId] = useState("");
+  const [selectedSysKey, setSelectedSysKey] = useState("lead.message");
+  const [msgChannel, setMsgChannel] = useState("whatsapp");
+  const [msgSubject, setMsgSubject] = useState("");
+  const [msgText, setMsgText] = useState("");
+  const [tplPromptMode, setTplPromptMode] = useState(""); // "" | "new" | "save_as" | "rename"
+  const [tplPromptName, setTplPromptName] = useState("");
+  const [tplPromptError, setTplPromptError] = useState("");
+  const [tplNotice, setTplNotice] = useState("");
+
+  const [systemMessageOptions, setSystemMessageOptions] = useState([]);
+  const msgSourceModeRef = useRef(msgSourceMode);
+  msgSourceModeRef.current = msgSourceMode;
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(`${SummaryApi.messageLibrary.url}?kind=template&audience=client`, { credentials: "include" });
+        const json = await res.json().catch(() => null);
+        if (!cancelled && res.ok && Array.isArray(json?.data)) {
+          setSavedClientTemplates(json.data);
+        }
+      } catch {
+        // Keep empty list if offline
+      }
+    })();
+    return () => { cancelled = true; };
+  }, []);
+
+  useEffect(() => {
+    if (!leadId) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(`${SummaryApi.updateLead.url}/${leadId}/message-options`, { credentials: "include" });
+        const json = await res.json().catch(() => null);
+        if (!cancelled && res.ok && Array.isArray(json?.data)) {
+          setSystemMessageOptions(json.data);
+          setSelectedSysKey(curr => {
+            const nextKey = json.data.some(o => o.id === curr) ? curr : (json.data[0]?.id || "");
+            if (msgSourceModeRef.current === "system" && nextKey) {
+              const picked = json.data.find(o => o.id === nextKey);
+              if (picked) {
+                setMsgChannel(picked.channel || "whatsapp");
+                setMsgSubject(picked.subject || "");
+                setMsgText(picked.text || "");
+              }
+            }
+            return nextKey;
+          });
+        }
+      } catch {
+        // Backend endpoint wired next
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [leadId, lead?.proposals?.length, lead?.updatedAt]);
+
+  const activeClientTpl = savedClientTemplates.find(t => t.id === selectedTplId) || null;
+  const activeSysOpt = systemMessageOptions.find(o => o.id === selectedSysKey) || null;
+  const tplIsDirty = activeClientTpl
+    ? activeClientTpl.channel !== msgChannel || activeClientTpl.subject !== msgSubject || activeClientTpl.text !== msgText
+    : Boolean(msgText.trim());
+  const sysIsDirty = activeSysOpt
+    ? activeSysOpt.channel !== msgChannel || activeSysOpt.subject !== msgSubject || activeSysOpt.text !== msgText
+    : false;
+
+  const handleSelectClientTemplate = (id) => {
+    setSelectedTplId(id);
+    setTplPromptMode("");
+    setTplPromptError("");
+    setTplNotice("");
+    const picked = savedClientTemplates.find(t => t.id === id);
+    if (picked) {
+      setMsgChannel(picked.channel);
+      setMsgSubject(picked.subject);
+      setMsgText(picked.text);
+    }
+  };
+
+  const handleSelectSystemMessage = (id) => {
+    setSelectedSysKey(id);
+    setTplPromptMode("");
+    setTplPromptError("");
+    setTplNotice("");
+    const picked = systemMessageOptions.find(o => o.id === id);
+    if (picked) {
+      setMsgChannel(picked.channel || "whatsapp");
+      setMsgSubject(picked.subject || "");
+      setMsgText(picked.text || "");
+    }
+  };
+
+  const handleSystemSave = async () => {
+    if (!activeSysOpt || libBusy) return;
+    try {
+      setLibBusy(true);
+      const res = await fetch(`${SummaryApi.updateLead.url}/${leadId}/message-options/${encodeURIComponent(activeSysOpt.id)}`, {
+        method: "PUT",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          channel: msgChannel,
+          subject: msgSubject,
+          text: msgText,
+          name: activeSysOpt.templateName || activeSysOpt.label,
+        }),
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.data) {
+        toast.error(json?.message || "Could not save system message");
+        return;
+      }
+      setSystemMessageOptions(curr => curr.map(o => (o.id === activeSysOpt.id ? { ...o, ...json.data } : o)));
+      setTplNotice("Saved ✓");
+    } catch {
+      toast.error("Could not save system message");
+    } finally {
+      setLibBusy(false);
+    }
+  };
+
+  const handleTemplateSave = async () => {
+    if (!activeClientTpl) {
+      setTplPromptMode("save_as");
+      setTplPromptName("");
+      setTplPromptError("");
+      return;
+    }
+    try {
+      setLibBusy(true);
+      const res = await fetch(`${SummaryApi.messageLibrary.url}/${activeClientTpl.id}`, {
+        method: "PUT",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ channel: msgChannel, subject: msgSubject, text: msgText }),
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.data) {
+        toast.error(json?.message || "Could not save template");
+        return;
+      }
+      setSavedClientTemplates(curr => curr.map(t => (t.id === activeClientTpl.id ? json.data : t)));
+      setTplNotice("Saved ✓");
+    } catch {
+      toast.error("Could not save template");
+    } finally {
+      setLibBusy(false);
+    }
+  };
+
+  const handleConfirmTplPrompt = async () => {
+    const clean = tplPromptName.trim();
+    if (!clean || libBusy) return;
+    const dup = savedClientTemplates.some(t =>
+      (tplPromptMode === "rename" && activeClientTpl ? t.id !== activeClientTpl.id : true)
+      && t.name.toLowerCase() === clean.toLowerCase(),
+    );
+    if (dup) {
+      setTplPromptError("A saved template with this name already exists.");
+      return;
+    }
+    try {
+      setLibBusy(true);
+      if (tplPromptMode === "rename" && msgSourceMode === "system" && activeSysOpt) {
+        const res = await fetch(`${SummaryApi.updateLead.url}/${leadId}/message-options/${encodeURIComponent(activeSysOpt.id)}`, {
+          method: "PUT",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: clean,
+            channel: msgChannel,
+            subject: msgSubject,
+            text: msgText,
+          }),
+        });
+        const json = await res.json().catch(() => null);
+        if (!res.ok || !json?.data) {
+          setTplPromptError(json?.message || "Could not rename system message");
+          return;
+        }
+        setSystemMessageOptions(curr => curr.map(o => (o.id === activeSysOpt.id ? { ...o, ...json.data } : o)));
+        setTplNotice("Renamed ✓");
+      } else if (tplPromptMode === "rename" && activeClientTpl) {
+        const res = await fetch(`${SummaryApi.messageLibrary.url}/${activeClientTpl.id}`, {
+          method: "PUT",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: clean }),
+        });
+        const json = await res.json().catch(() => null);
+        if (!res.ok || !json?.data) {
+          setTplPromptError(json?.message || "Could not rename template");
+          return;
+        }
+        setSavedClientTemplates(curr => curr.map(t => (t.id === activeClientTpl.id ? json.data : t)));
+        setTplNotice("Renamed ✓");
+      } else {
+        const isNew = tplPromptMode === "new";
+        const res = await fetch(SummaryApi.messageLibrary.url, {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            kind: "template",
+            audience: "client",
+            name: clean,
+            channel: msgChannel,
+            subject: isNew ? "" : msgSubject,
+            text: isNew ? "" : msgText,
+          }),
+        });
+        const json = await res.json().catch(() => null);
+        if (!res.ok || !json?.data) {
+          setTplPromptError(json?.message || "Could not save template");
+          return;
+        }
+        setSavedClientTemplates(curr => [...curr, json.data]);
+        setSelectedTplId(json.data.id);
+        if (isNew) {
+          setMsgSubject("");
+          setMsgText("");
+          setTplNotice("Created ✓");
+        } else {
+          setTplNotice("Saved ✓");
+        }
+      }
+      setTplPromptMode("");
+      setTplPromptName("");
+      setTplPromptError("");
+    } catch {
+      setTplPromptError("Could not save template");
+    } finally {
+      setLibBusy(false);
+    }
+  };
+
+  const handleDeleteClientTemplate = async () => {
+    if (!activeClientTpl || libBusy) return;
+    try {
+      setLibBusy(true);
+      const res = await fetch(`${SummaryApi.messageLibrary.url}/${activeClientTpl.id}/delete`, {
+        method: "POST",
+        credentials: "include",
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok) {
+        toast.error(json?.message || "Could not delete template");
+        return;
+      }
+      setSavedClientTemplates(curr => curr.filter(t => t.id !== activeClientTpl.id));
+      setSelectedTplId("");
+      setTplNotice("Deleted");
+    } catch {
+      toast.error("Could not delete template");
+    } finally {
+      setLibBusy(false);
+    }
+  };
+
+  const handleInlineSend = async () => {
+    if (!msgText.trim()) {
+      toast.error("Please write a message first");
+      return;
+    }
+    if (msgChannel !== "whatsapp" && !msgSubject.trim()) {
+      toast.error("Please enter an email subject");
+      return;
+    }
+    try {
+      setMessageBusy(true);
+      const response = await fetch(`${SummaryApi.updateLead.url}/${leadId}/message`, {
+        method: "post",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          direct: true,
+          channel: msgChannel,
+          subject: msgSubject,
+          text: msgText,
+          event: msgSourceMode === "system" ? selectedSysKey : "lead.message",
+        }),
+      });
+      const result = await response.json().catch(() => null);
+      if (!response.ok || !result?.success) {
+        toast.error(result?.message || "Could not send message");
+        return;
+      }
+      toast.success("Message sent");
+      await fetchLead();
+    } catch (error) {
+      console.error("Error sending message:", error);
+      toast.error("Could not send message");
+    } finally {
+      setMessageBusy(false);
+    }
+  };
 
   const [followUpNote, setFollowUpNote] = useState("");
   const [followUpBadge, setFollowUpBadge] = useState("");
@@ -147,22 +450,6 @@ const AdminLeadDetailPage = () => {
   }[finalMessage.status] || "";
   // Shown while it concerns the person now: Negative or Dead, or a cycle that can still be stopped.
   const showFinalMessage = ["Negative", "Dead"].includes(currentStatus) || Boolean(finalMessage?.stopLabel) || ["review", "queued", "waiting"].includes(finalMessage?.status);
-
-  // The popup opens from this response (helpers/emailReview.js), and the timeline shows the line once it closes.
-  const sendMessage = async () => {
-    try {
-      setMessageBusy(true);
-      const response = await fetch(`${SummaryApi.updateLead.url}/${leadId}/message`, { method: "post", credentials: "include" });
-      const result = await response.json();
-      if (!result.success) toast.error(result.message || "The message could not be prepared");
-      await fetchLead();
-    } catch (error) {
-      console.error("Error preparing the message:", error);
-      toast.error("The message could not be prepared");
-    } finally {
-      setMessageBusy(false);
-    }
-  };
 
   const sendFinalMessage = async () => {
     try {
@@ -494,72 +781,290 @@ const AdminLeadDetailPage = () => {
                   <p className="mt-2 whitespace-pre-wrap text-sm text-slate-700">{lead.notes}</p>
                 </div>
               ) : null}
+              {isConverted ? (
+                <div className="mt-4 border-t border-slate-100 pt-4">
+                  {lead.clientAvailable !== false ? (
+                    <button
+                      type="button"
+                      onClick={() => navigate(`/admin-panel/clients/${lead.convertedToUserId}`)}
+                      className="inline-flex w-full items-center justify-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm font-semibold text-emerald-700 transition hover:bg-emerald-100"
+                    >
+                      <UserCheck size={16} />
+                      View Client
+                    </button>
+                  ) : (
+                    <p className="text-xs text-slate-500">Linked client is unavailable.</p>
+                  )}
+                </div>
+              ) : null}
             </div>
 
             <div className="rounded-3xl border border-slate-200 bg-white p-5">
-              <h3 className="text-sm font-bold uppercase tracking-wide text-slate-500">{isConverted ? "Client" : "Current Stage"}</h3>
-              {isConverted ? (
-                <div className="mt-3 space-y-3">
-                  <p className="rounded-2xl bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
-                    Client account · projects, payments and follow-ups remain linked.
-                  </p>
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-sm font-bold uppercase tracking-wide text-slate-500">Send Message</h3>
+                {tplNotice ? <span className="text-xs font-semibold text-emerald-700">{tplNotice}</span> : null}
+              </div>
+
+              <div className="mt-3 space-y-3">
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-600">Message source</label>
+                  <select
+                    value={msgSourceMode}
+                    onChange={(e) => {
+                      const nextMode = e.target.value;
+                      setMsgSourceMode(nextMode);
+                      setTplPromptMode("");
+                      setTplPromptError("");
+                      setTplNotice("");
+                      if (nextMode === "system") {
+                        handleSelectSystemMessage(selectedSysKey || systemMessageOptions[0]?.id || "");
+                      } else if (selectedTplId) {
+                        handleSelectClientTemplate(selectedTplId);
+                      } else {
+                        setMsgChannel("whatsapp");
+                        setMsgSubject("");
+                        setMsgText("");
+                      }
+                    }}
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-slate-400 focus:outline-none"
+                  >
+                    <option value="template">Saved Templates (Client)</option>
+                    <option value="system">System Messages</option>
+                  </select>
+                </div>
+
+                {msgSourceMode === "template" ? (
+                  <>
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      <div>
+                        <label className="mb-1 block text-xs font-semibold text-slate-600">Saved template</label>
+                        <select
+                          value={selectedTplId}
+                          onChange={(e) => handleSelectClientTemplate(e.target.value)}
+                          className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-slate-400 focus:outline-none"
+                        >
+                          <option value="">Custom / Select saved…</option>
+                          {savedClientTemplates.map((t) => (
+                            <option key={t.id} value={t.id}>{t.name}</option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-xs font-semibold text-slate-600">Channel</label>
+                        <select
+                          value={msgChannel}
+                          onChange={(e) => { setMsgChannel(e.target.value); setTplNotice(""); }}
+                          className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-slate-400 focus:outline-none"
+                        >
+                          <option value="whatsapp">WhatsApp only</option>
+                          <option value="email">Email only</option>
+                          <option value="both">Both (WhatsApp + Email)</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        disabled={activeClientTpl ? !tplIsDirty : !msgText.trim()}
+                        onClick={handleTemplateSave}
+                        className="rounded-lg border border-slate-300 bg-slate-900 px-2.5 py-1 text-xs font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        Save
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => { setTplPromptMode("save_as"); setTplPromptName(activeClientTpl ? `${activeClientTpl.name} copy` : ""); setTplPromptError(""); }}
+                        className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                      >
+                        Save as new
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => { setTplPromptMode("new"); setTplPromptName(""); setTplPromptError(""); }}
+                        className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                      >
+                        + New
+                      </button>
+                      <button
+                        type="button"
+                        disabled={!activeClientTpl}
+                        onClick={() => { if (!activeClientTpl) return; setTplPromptMode("rename"); setTplPromptName(activeClientTpl.name); setTplPromptError(""); }}
+                        className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        Rename
+                      </button>
+                      {activeClientTpl ? (
+                        <button
+                          type="button"
+                          onClick={handleDeleteClientTemplate}
+                          className="rounded-lg border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-semibold text-red-700 hover:bg-red-100"
+                        >
+                          Delete
+                        </button>
+                      ) : null}
+                    </div>
+
+                    {tplPromptMode ? (
+                      <div className="rounded-xl border border-slate-200 bg-slate-50 p-2.5 space-y-2">
+                        <label className="block text-xs font-semibold text-slate-700">
+                          {tplPromptMode === "new" ? "New template name" : tplPromptMode === "save_as" ? "Save copy as" : "Rename to"}
+                        </label>
+                        <div className="flex items-center gap-1.5">
+                          <input
+                            type="text"
+                            maxLength={80}
+                            value={tplPromptName}
+                            onChange={(e) => { setTplPromptName(e.target.value); if (tplPromptError) setTplPromptError(""); }}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") { e.preventDefault(); handleConfirmTplPrompt(); }
+                              if (e.key === "Escape") { e.preventDefault(); setTplPromptMode(""); setTplPromptError(""); }
+                            }}
+                            placeholder="Enter template name..."
+                            className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:border-slate-400 focus:outline-none"
+                          />
+                          <button type="button" disabled={!tplPromptName.trim()} onClick={handleConfirmTplPrompt} className="rounded-lg bg-slate-900 px-2.5 py-1.5 text-xs font-semibold text-white disabled:opacity-40">Save</button>
+                          <button type="button" onClick={() => { setTplPromptMode(""); setTplPromptError(""); }} className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600">Cancel</button>
+                        </div>
+                        {tplPromptError ? <p className="text-xs font-medium text-red-600">{tplPromptError}</p> : null}
+                      </div>
+                    ) : null}
+                  </>
+                ) : (
                   <div className="space-y-2">
-                    <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Current status</p>
-                    <span className={["inline-flex rounded-full border px-4 py-1.5 text-sm font-semibold", leadStatusStyle(currentStatus)].join(" ")}>
-                      {leadStatusLabel(currentStatus)}
-                    </span>
-                    <p className="text-xs text-slate-500">Change the status on a follow-up. Matured stays.</p>
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      <div>
+                        <label className="mb-1 block text-xs font-semibold text-slate-600">System message</label>
+                        <select
+                          value={selectedSysKey}
+                          onChange={(e) => handleSelectSystemMessage(e.target.value)}
+                          className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-slate-400 focus:outline-none"
+                        >
+                          {systemMessageOptions.length === 0 ? (
+                            <option value="">No system messages available</option>
+                          ) : systemMessageOptions.map((opt) => (
+                            <option key={opt.id} value={opt.id}>
+                              {opt.templateName && opt.templateName !== "Standard" && opt.templateName !== opt.label
+                                ? `${opt.label} — ${opt.templateName}`
+                                : opt.label}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-xs font-semibold text-slate-600">Channel</label>
+                        <select
+                          value={msgChannel}
+                          onChange={(e) => { setMsgChannel(e.target.value); setTplNotice(""); }}
+                          className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-slate-400 focus:outline-none"
+                        >
+                          <option value="whatsapp">WhatsApp only</option>
+                          <option value="email">Email only</option>
+                          <option value="both">Both (WhatsApp + Email)</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        disabled={libBusy || !activeSysOpt || !sysIsDirty || !msgText.trim()}
+                        onClick={handleSystemSave}
+                        className="rounded-lg border border-slate-300 bg-slate-900 px-2.5 py-1 text-xs font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        Save
+                      </button>
+                      <button
+                        type="button"
+                        disabled={libBusy || !activeSysOpt || Boolean(activeSysOpt.system)}
+                        onClick={() => { if (!activeSysOpt || activeSysOpt.system) return; setTplPromptMode("rename"); setTplPromptName(activeSysOpt.templateName || activeSysOpt.label); setTplPromptError(""); }}
+                        className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        Rename
+                      </button>
+                    </div>
+
+                    {tplPromptMode === "rename" ? (
+                      <div className="rounded-xl border border-slate-200 bg-slate-50 p-2.5 space-y-2">
+                        <label className="block text-xs font-semibold text-slate-700">Rename to</label>
+                        <div className="flex items-center gap-1.5">
+                          <input
+                            type="text"
+                            maxLength={80}
+                            value={tplPromptName}
+                            onChange={(e) => { setTplPromptName(e.target.value); if (tplPromptError) setTplPromptError(""); }}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") { e.preventDefault(); handleConfirmTplPrompt(); }
+                              if (e.key === "Escape") { e.preventDefault(); setTplPromptMode(""); setTplPromptError(""); }
+                            }}
+                            placeholder="Enter template name..."
+                            className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:border-slate-400 focus:outline-none"
+                          />
+                          <button type="button" disabled={libBusy || !tplPromptName.trim()} onClick={handleConfirmTplPrompt} className="rounded-lg bg-slate-900 px-2.5 py-1.5 text-xs font-semibold text-white disabled:opacity-40">Save</button>
+                          <button type="button" onClick={() => { setTplPromptMode(""); setTplPromptError(""); }} className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600">Cancel</button>
+                        </div>
+                        {tplPromptError ? <p className="text-xs font-medium text-red-600">{tplPromptError}</p> : null}
+                      </div>
+                    ) : null}
+
+                    {activeSysOpt?.note ? (
+                      <p className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs text-amber-800">
+                        {activeSysOpt.note}
+                      </p>
+                    ) : null}
+                    {(lead?.proposalSentAt || lead?.offerSubscribedAt) ? (
+                      <div className="flex flex-wrap items-center gap-2">
+                        {lead?.proposalSentAt ? <ProposalSentBadge className="px-3 py-1 text-xs" /> : null}
+                        {lead?.offerSubscribedAt ? <OfferSubscribedBadge className="px-3 py-1 text-xs" /> : null}
+                      </div>
+                    ) : null}
+                    {finalMessageBlock}
                   </div>
-                  {lead.clientAvailable !== false ? <button
-                    type="button"
-                    onClick={() => navigate(`/admin-panel/clients/${lead.convertedToUserId}`)}
-                    className="inline-flex w-full items-center justify-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-700 transition hover:bg-emerald-100"
-                  >
-                    <UserCheck size={16} />
-                    View Client
-                  </button> : <p className="text-xs text-slate-500">Linked client is unavailable.</p>}
+                )}
+
+                {lead?.contactBlock ? (
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-2.5">
+                    <span className="inline-flex rounded-full border border-slate-300 bg-slate-200 px-3 py-1 text-xs font-semibold text-slate-700">{lead.contactBlock.label}</span>
+                    <p className="mt-1.5 text-xs text-slate-500">{lead.contactBlock.message}</p>
+                  </div>
+                ) : null}
+                {lead?.nameFromWhatsapp ? <p className="text-xs font-medium text-amber-700">Name not confirmed: messages go without a name until you save it in Edit Lead.</p> : null}
+
+                {msgChannel !== "whatsapp" ? (
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-slate-600">Email subject</label>
+                    <input
+                      type="text"
+                      maxLength={300}
+                      value={msgSubject}
+                      onChange={(e) => { setMsgSubject(e.target.value); setTplNotice(""); }}
+                      placeholder="Enter email subject..."
+                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-slate-400 focus:outline-none"
+                    />
+                  </div>
+                ) : null}
+
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-600">Message</label>
+                  <textarea
+                    rows={4}
+                    value={msgText}
+                    onChange={(e) => { setMsgText(e.target.value); setTplNotice(""); }}
+                    placeholder="Type a custom message or select a saved template above..."
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-slate-400 focus:outline-none"
+                  />
                 </div>
-              ) : (
-                <div className="mt-3 space-y-2">
-                  <span
-                    className={[
-                      "inline-flex rounded-full border px-4 py-1.5 text-sm font-semibold",
-                      leadStatusStyle(lead?.status),
-                    ].join(" ")}
-                  >
-                    {lead || !loading ? leadStatusLabel(lead?.status) : "..."}
-                  </span>
-                  <p className="text-xs text-slate-500">
-                    Change the stage on a follow-up. Adding a proposal never changes it.
-                  </p>
-                </div>
-              )}
-              {finalMessageBlock}
-              {lead?.proposalSentAt ? (
-                <div className="mt-3">
-                  <ProposalSentBadge className="px-4 py-1.5 text-sm" />
-                </div>
-              ) : null}
-              {lead?.offerSubscribedAt ? (
-                <div className="mt-3">
-                  <OfferSubscribedBadge className="px-4 py-1.5 text-sm" />
-                </div>
-              ) : null}
-              {lead?.contactBlock ? (
-                <div className="mt-3">
-                  <span className="inline-flex rounded-full border border-slate-300 bg-slate-200 px-4 py-1.5 text-sm font-semibold text-slate-700">{lead.contactBlock.label}</span>
-                  <p className="mt-2 text-xs text-slate-500">{lead.contactBlock.message}</p>
-                </div>
-              ) : null}
-              <button
-                type="button"
-                onClick={sendMessage}
-                disabled={messageBusy || !actionsOpen || Boolean(lead?.contactBlock)}
-                className="mt-3 rounded-2xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                Send message
-              </button>
-              {lead?.nameFromWhatsapp ? <p className="mt-2 text-xs font-medium text-amber-700">Name not confirmed: messages go without a name until you save it in Edit Lead.</p> : null}
+
+                <button
+                  type="button"
+                  onClick={handleInlineSend}
+                  disabled={messageBusy || !actionsOpen || Boolean(lead?.contactBlock) || !msgText.trim()}
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <Send size={15} />
+                  {messageBusy ? "Sending…" : "Send Message"}
+                </button>
+              </div>
             </div>
 
             {offerTargets.length ? (
