@@ -1507,6 +1507,7 @@ export default function ClientSetupWorkspacePanel({
         delete cleanSetup.domainPartnerChoice;
         delete cleanSetup.domainPartnerCustom;
         delete cleanSetup.domainEmail;
+      }
       if (setupDraft.domainOwnership === "client") {
         const chosenPartner =
           setupDraft.domainPartnerChoice === "Other"
