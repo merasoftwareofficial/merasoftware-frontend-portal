@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Building2,
   Copy,
@@ -69,7 +69,7 @@ const MASTER_SECTIONS = [
     id: "branding",
     title: "Content, Timing & Media",
     fields: [
-      { key: "businessHours", label: "Business Hours & Weekly Off", placeholder: "Mon-Sat: 9:30 AM - 7:30 PM, Sun Closed", wide: true },
+      { key: "businessHours", label: "Business Hours & Weekly Off", type: "businessHours", wide: true },
       { key: "shortBio", label: "Short Bio / Tagline", placeholder: "1-2 line bio used across social profiles", wide: true, multiline: true },
       { key: "fullDescription", label: "Full Business Description", placeholder: "Detailed about section from client", wide: true, multiline: true },
       { key: "logoUrl", label: "Logo Link", placeholder: "https://...", isLink: true },
@@ -164,6 +164,24 @@ const PLATFORM_DEFINITIONS = [
       { key: "bioOverride", label: "Custom X Bio (max 160 chars)", placeholder: "Leave blank to use Business Profile Short Bio", maxLength: 160, multiline: true },
     ],
   },
+  {
+    id: "website_hosting",
+    name: "Website (Domain & Hosting)",
+    matchTerms: ["website (domain", "domain & hosting", "domain and hosting"],
+    defaultLoginUrl: "",
+    sharedKeys: ["businessName", "businessEmail", "phone"],
+    setupFields: [],
+  },
+];
+
+const DOMAIN_PARTNERS = [
+  { name: "GoDaddy", loginUrl: "https://sso.godaddy.com", needsUsername: true },
+  { name: "Hostinger", loginUrl: "https://hpanel.hostinger.com", needsUsername: false },
+  { name: "Namecheap", loginUrl: "https://ap.www.namecheap.com", needsUsername: true },
+  { name: "BigRock", loginUrl: "https://manage.bigrock.in", needsUsername: true },
+  { name: "Cloudflare", loginUrl: "https://dash.cloudflare.com", needsUsername: false },
+  { name: "Google Domains / Squarespace", loginUrl: "https://account.squarespace.com", needsUsername: false },
+  { name: "Other", loginUrl: "", needsUsername: true },
 ];
 
 const MASTER_FIELD_META = MASTER_SECTIONS.reduce((acc, sec) => {
@@ -231,6 +249,66 @@ function hasAnyValue(obj = {}) {
   return Object.values(obj).some((val) => String(val || "").trim().length > 0);
 }
 
+function getSendableEntriesForItem(item) {
+  if (!item) return [];
+  if (item.isPortalSystem) {
+    if (!item.credentials?.password) return [];
+    return [
+      {
+        key: "portal_system",
+        platform: item.name,
+        username: item.credentials.username,
+        password: item.credentials.password,
+        url: item.credentials.loginUrl,
+      },
+    ];
+  }
+
+  if (item.platformKey === "website_hosting") {
+    const entries = [];
+    const setup = item.setup || {};
+    const creds = item.credentials || {};
+    const domainIsClient = setup.domainOwnership !== "agency";
+    const hostingIsClient = setup.hostingOwnership !== "agency";
+
+    if (domainIsClient && (creds.username || creds.password)) {
+      entries.push({
+        key: `${item._id}_domain`,
+        platform: `${setup.domainPartner || "Website"} (Domain)`,
+        username: creds.username,
+        password: creds.password,
+        url: creds.loginUrl || setup.domainUrl || "",
+        note: creds.note || "",
+      });
+    }
+    if (hostingIsClient && (setup.hostingUsername || setup.hostingPassword)) {
+      entries.push({
+        key: `${item._id}_hosting`,
+        platform: `${setup.hostingProvider || "Website"} (Hosting)`,
+        username: setup.hostingUsername,
+        password: setup.hostingPassword,
+        url: setup.hostingUrl || "",
+        note: setup.hostingNote || "",
+      });
+    }
+    return entries;
+  }
+
+  if (item.credentials?.username || item.credentials?.password) {
+    return [
+      {
+        key: String(item._id),
+        platform: item.name,
+        username: item.credentials.username,
+        password: item.credentials.password,
+        url: item.credentials.loginUrl,
+        note: item.credentials.note,
+      },
+    ];
+  }
+  return [];
+}
+
 function copyText(value, label = "Copied") {
   if (!value) return;
   if (navigator?.clipboard?.writeText) {
@@ -271,6 +349,281 @@ async function apiJson(url, options = {}) {
 
 const inputCls =
   "w-full rounded-xl border border-slate-400 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-[13px] placeholder:text-slate-400 focus:border-slate-700 focus:outline-none";
+
+const DAYS_OF_WEEK = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+
+const TIME_SLOTS = (() => {
+  const slots = [];
+  for (let h = 6; h < 24; h += 1) {
+    for (let m = 0; m < 60; m += 30) {
+      const period = h >= 12 ? "PM" : "AM";
+      const hour12 = h % 12 === 0 ? 12 : h % 12;
+      const label = `${String(hour12).padStart(2, "0")}:${String(m).padStart(2, "0")} ${period}`;
+      slots.push(label);
+    }
+  }
+  return slots;
+})();
+
+function formatScheduleString(schedule) {
+  const groups = [];
+  DAYS_OF_WEEK.forEach((day) => {
+    const entry = schedule[day] || { open: false, from: "10:00 AM", to: "07:00 PM", is24h: false };
+    const text = !entry.open ? "Closed" : entry.is24h ? "Open 24 Hours" : `${entry.from} - ${entry.to}`;
+    const last = groups[groups.length - 1];
+    if (last && last.text === text) {
+      last.end = day;
+    } else {
+      groups.push({ start: day, end: day, text });
+    }
+  });
+  return groups
+    .map((g) => (g.start === g.end ? `${g.start}: ${g.text}` : `${g.start}-${g.end}: ${g.text}`))
+    .join(" | ");
+}
+
+function buildScheduleForPreset(preset, from = "10:00 AM", to = "07:00 PM") {
+  const next = {};
+  DAYS_OF_WEEK.forEach((day) => {
+    const isOpen =
+      preset === "daily"
+        ? true
+        : preset === "mon_fri"
+          ? !["Sat", "Sun"].includes(day)
+          : day !== "Sun";
+    next[day] = { open: isOpen, from, to, is24h: false };
+  });
+  return next;
+}
+
+function parseScheduleString(raw) {
+  const str = String(raw || "").trim();
+  if (!str) return null;
+  const parsed = {};
+  const parts = str.split("|").map((s) => s.trim()).filter(Boolean);
+  parts.forEach((part) => {
+    const colonIdx = part.indexOf(":");
+    if (colonIdx === -1) return;
+    const dayRange = part.slice(0, colonIdx).trim();
+    const timeText = part.slice(colonIdx + 1).trim();
+    const [startDay, endDay] = dayRange.split("-").map((d) => d.trim());
+    const startIdx = DAYS_OF_WEEK.indexOf(startDay);
+    const endIdx = endDay ? DAYS_OF_WEEK.indexOf(endDay) : startIdx;
+    if (startIdx === -1 || endIdx === -1 || endIdx < startIdx) return;
+
+    let entry = { open: false, from: "10:00 AM", to: "07:00 PM", is24h: false };
+    if (/^closed$/i.test(timeText)) {
+      entry = { open: false, from: "10:00 AM", to: "07:00 PM", is24h: false };
+    } else if (/24\s*hours/i.test(timeText)) {
+      entry = { open: true, from: "10:00 AM", to: "07:00 PM", is24h: true };
+    } else {
+      const [from, to] = timeText.split("-").map((t) => t.trim());
+      if (from && to) {
+        entry = { open: true, from, to, is24h: false };
+      }
+    }
+    for (let i = startIdx; i <= endIdx; i += 1) {
+      parsed[DAYS_OF_WEEK[i]] = { ...entry };
+    }
+  });
+  if (Object.keys(parsed).length === 0) return null;
+  const full = {};
+  DAYS_OF_WEEK.forEach((d) => {
+    full[d] = parsed[d] || { open: false, from: "10:00 AM", to: "07:00 PM", is24h: false };
+  });
+  return full;
+}
+
+function detectSchedulePreset(schedule) {
+  const openDays = DAYS_OF_WEEK.filter((d) => schedule[d]?.open);
+  const firstOpen = openDays[0] ? schedule[openDays[0]] : null;
+  const allSameTime =
+    firstOpen &&
+    openDays.every((d) => !schedule[d].is24h && schedule[d].from === firstOpen.from && schedule[d].to === firstOpen.to);
+  if (!allSameTime) return "custom";
+  if (openDays.length === 7) return "daily";
+  if (openDays.length === 6 && !schedule.Sun?.open) return "mon_sat";
+  if (openDays.length === 5 && !schedule.Sat?.open && !schedule.Sun?.open) return "mon_fri";
+  return "custom";
+}
+
+function BusinessHoursPicker({ value, onChange }) {
+  const initialParsed = useMemo(() => parseScheduleString(value), [value]);
+  const [preset, setPreset] = useState(() => (initialParsed ? detectSchedulePreset(initialParsed) : "mon_sat"));
+  const [bulkFrom, setBulkFrom] = useState(() => {
+    const first = initialParsed ? DAYS_OF_WEEK.map((d) => initialParsed[d]).find((e) => e?.open && !e.is24h) : null;
+    return first?.from || "10:00 AM";
+  });
+  const [bulkTo, setBulkTo] = useState(() => {
+    const first = initialParsed ? DAYS_OF_WEEK.map((d) => initialParsed[d]).find((e) => e?.open && !e.is24h) : null;
+    return first?.to || "07:00 PM";
+  });
+  const [schedule, setSchedule] = useState(() => initialParsed || buildScheduleForPreset("mon_sat", "10:00 AM", "07:00 PM"));
+
+  const applyAndEmit = (nextSchedule) => {
+    setSchedule(nextSchedule);
+    onChange(formatScheduleString(nextSchedule));
+  };
+
+  const handlePresetClick = (nextPreset) => {
+    setPreset(nextPreset);
+    if (nextPreset === "custom") return;
+    applyAndEmit(buildScheduleForPreset(nextPreset, bulkFrom, bulkTo));
+  };
+
+  const handleBulkTimeChange = (nextFrom, nextTo) => {
+    setBulkFrom(nextFrom);
+    setBulkTo(nextTo);
+    const updated = {};
+    DAYS_OF_WEEK.forEach((day) => {
+      const cur = schedule[day] || { open: true, from: nextFrom, to: nextTo, is24h: false };
+      updated[day] = { ...cur, from: nextFrom, to: nextTo };
+    });
+    applyAndEmit(updated);
+  };
+
+  const updateDay = (day, patch) => {
+    setPreset("custom");
+    const next = {
+      ...schedule,
+      [day]: { ...(schedule[day] || { open: true, from: bulkFrom, to: bulkTo, is24h: false }), ...patch },
+    };
+    applyAndEmit(next);
+  };
+
+  return (
+    <div className="space-y-3 rounded-xl border border-slate-300 bg-white p-3.5">
+      {/* Quick Presets */}
+      <div className="flex flex-wrap items-center gap-2">
+        {[
+          { id: "mon_sat", label: "Mon - Sat (Sun Closed)" },
+          { id: "daily", label: "Daily (All 7 Days)" },
+          { id: "mon_fri", label: "Mon - Fri (Weekdays)" },
+          { id: "custom", label: "Custom" },
+        ].map((p) => (
+          <button
+            key={p.id}
+            type="button"
+            onClick={() => handlePresetClick(p.id)}
+            className={`rounded-xl border px-3 py-1.5 text-[13px] font-semibold transition ${
+              preset === p.id
+                ? "border-slate-900 bg-slate-900 text-white"
+                : "border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100"
+            }`}
+          >
+            {p.label}
+          </button>
+        ))}
+      </div>
+
+      {/* Quick Timing Bar */}
+      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 p-2.5">
+        <span className="text-[13px] font-semibold text-slate-700">Default Timing:</span>
+        <select
+          value={bulkFrom}
+          onChange={(e) => handleBulkTimeChange(e.target.value, bulkTo)}
+          className="rounded-lg border border-slate-400 bg-white px-2.5 py-1.5 text-[13px] font-medium text-slate-900 focus:border-slate-700 focus:outline-none"
+        >
+          {TIME_SLOTS.map((slot) => (
+            <option key={`bf_${slot}`} value={slot}>
+              {slot}
+            </option>
+          ))}
+        </select>
+        <span className="text-[13px] text-slate-600">to</span>
+        <select
+          value={bulkTo}
+          onChange={(e) => handleBulkTimeChange(bulkFrom, e.target.value)}
+          className="rounded-lg border border-slate-400 bg-white px-2.5 py-1.5 text-[13px] font-medium text-slate-900 focus:border-slate-700 focus:outline-none"
+        >
+          {TIME_SLOTS.map((slot) => (
+            <option key={`bt_${slot}`} value={slot}>
+              {slot}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      {/* Day-by-Day Rows */}
+      <div className="divide-y divide-slate-200 rounded-xl border border-slate-200">
+        {DAYS_OF_WEEK.map((day) => {
+          const item = schedule[day] || { open: false, from: bulkFrom, to: bulkTo, is24h: false };
+          return (
+            <div key={day} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+              <div className="flex items-center gap-2.5">
+                <span className="w-10 text-[13px] font-bold text-slate-800">{day}</span>
+                <button
+                  type="button"
+                  onClick={() => updateDay(day, { open: !item.open })}
+                  className={`rounded-lg border px-2.5 py-1 text-[13px] font-semibold transition ${
+                    item.open
+                      ? "border-emerald-300 bg-emerald-50 text-emerald-800"
+                      : "border-rose-300 bg-rose-50 text-rose-700"
+                  }`}
+                >
+                  {item.open ? "Open" : "Closed"}
+                </button>
+              </div>
+
+              {item.open ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 text-[13px] font-medium text-slate-700">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(item.is24h)}
+                      onChange={(e) => updateDay(day, { is24h: e.target.checked })}
+                      className="h-4 w-4 rounded border-slate-400 accent-slate-900"
+                    />
+                    <span>24 Hours</span>
+                  </label>
+                  {!item.is24h ? (
+                    <>
+                      <select
+                        value={item.from}
+                        onChange={(e) => updateDay(day, { from: e.target.value })}
+                        className="rounded-lg border border-slate-400 bg-white px-2 py-1 text-[13px] text-slate-900 focus:border-slate-700 focus:outline-none"
+                      >
+                        {TIME_SLOTS.map((slot) => (
+                          <option key={`${day}_f_${slot}`} value={slot}>
+                            {slot}
+                          </option>
+                        ))}
+                      </select>
+                      <span className="text-[13px] text-slate-500">to</span>
+                      <select
+                        value={item.to}
+                        onChange={(e) => updateDay(day, { to: e.target.value })}
+                        className="rounded-lg border border-slate-400 bg-white px-2 py-1 text-[13px] text-slate-900 focus:border-slate-700 focus:outline-none"
+                      >
+                        {TIME_SLOTS.map((slot) => (
+                          <option key={`${day}_t_${slot}`} value={slot}>
+                            {slot}
+                          </option>
+                        ))}
+                      </select>
+                    </>
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Live Preview / Editable Text */}
+      <div>
+        <span className="mb-1 block text-[13px] font-semibold text-slate-600">Saved Summary</span>
+        <input
+          type="text"
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder="Mon-Sat: 10:00 AM - 07:00 PM | Sun: Closed"
+          className={inputCls}
+        />
+      </div>
+    </div>
+  );
+}
 
 function DocumentFieldLine({ label, value, isLink = false, secret = false, shared = false }) {
   const [revealed, setRevealed] = useState(false);
@@ -338,9 +691,14 @@ const PlatformListRow = React.forwardRef(
   ({ item, onView, onEdit, onSend, onDelete, tabIndex = 0 }, ref) => {
     const creds = item.credentials || {};
     const setup = item.setup || {};
-    const hasLogin = Boolean(creds.username || creds.password);
+    const isWebsiteHosting = item.platformKey === "website_hosting";
+    const sendEntries = getSendableEntriesForItem(item);
+    const canSend = sendEntries.length > 0;
+    const hasLogin = isWebsiteHosting ? canSend : Boolean(creds.username || creds.password);
     const hasSetup = hasAnyValue(setup);
-    const subtitle = creds.username || setup.handle || setup.pageName || setup.channelName || creds.loginUrl || "No details added yet";
+    const subtitle = isWebsiteHosting
+      ? setup.domainUrl || setup.domainPartner || setup.hostingProvider || "No details added yet"
+      : creds.username || setup.handle || setup.pageName || setup.channelName || creds.loginUrl || "No details added yet";
 
     return (
       <div
@@ -436,14 +794,20 @@ const PlatformListRow = React.forwardRef(
           <button
             type="button"
             tabIndex={-1}
-            disabled={!hasLogin}
+            disabled={!canSend}
             onMouseDown={(e) => e.preventDefault()}
             onClick={(e) => {
               e.stopPropagation();
               onSend(item);
             }}
             className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-emerald-300 bg-emerald-50 text-emerald-700 transition hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-40"
-            title={hasLogin ? "Send credentials" : "Add login credentials first to send"}
+            title={
+              canSend
+                ? "Send credentials"
+                : isWebsiteHosting
+                  ? "Agency-managed domain & hosting cannot be sent"
+                  : "Add login credentials first to send"
+            }
           >
             <Send size={14} />
           </button>
@@ -504,11 +868,16 @@ export default function ClientSetupWorkspacePanel({
 
   // Send Modal state
   const [sendChannel, setSendChannel] = useState("whatsapp");
+  const [selectedSendKeys, setSelectedSendKeys] = useState([]);
   const [draftMessage, setDraftMessage] = useState("");
   const [sending, setSending] = useState(false);
+  const [showHostingPassword, setShowHostingPassword] = useState(false);
 
   // Portal password reset inside View modal
   const [showResetBox, setShowResetBox] = useState(false);
+
+  const customerRef = useRef(customer);
+  customerRef.current = customer;
 
   const loadWorkspaceData = useCallback(async () => {
     if (!customerId) return;
@@ -536,7 +905,7 @@ export default function ClientSetupWorkspacePanel({
       setItems(rows);
 
       const savedProfile = profileRes?.data || {};
-      const defaults = buildDefaultMaster(customer);
+      const defaults = buildDefaultMaster(customerRef.current);
       const merged = { ...defaults };
       Object.entries(savedProfile).forEach(([k, v]) => {
         if (String(v || "").trim() !== "" || !(k in merged)) {
@@ -544,13 +913,12 @@ export default function ClientSetupWorkspacePanel({
         }
       });
       setMaster(merged);
-      setMasterDraft(merged);
     } catch (err) {
       toast.error(err.message || "Failed to load credentials & setup data");
     } finally {
       setLoading(false);
     }
-  }, [customerId, customer]);
+  }, [customerId]);
 
   useEffect(() => {
     loadWorkspaceData();
@@ -580,29 +948,10 @@ export default function ClientSetupWorkspacePanel({
     [portalSystemRow, items]
   );
 
-  const sendableItems = useMemo(() => {
-    const list = [];
-    if (portalSystemRow && portalSystemRow.credentials.password) {
-      list.push({
-        platform: portalSystemRow.name,
-        username: portalSystemRow.credentials.username,
-        password: portalSystemRow.credentials.password,
-        url: portalSystemRow.credentials.loginUrl,
-      });
-    }
-    items.forEach((it) => {
-      if (it.credentials?.username || it.credentials?.password) {
-        list.push({
-          platform: it.name,
-          username: it.credentials.username,
-          password: it.credentials.password,
-          url: it.credentials.loginUrl,
-          note: it.credentials.note,
-        });
-      }
-    });
-    return list;
-  }, [portalSystemRow, items]);
+  const sendableItems = useMemo(
+    () => displayList.flatMap((it) => getSendableEntriesForItem(it)),
+    [displayList]
+  );
 
   const fullAddress = useMemo(
     () => [master.addressLine, master.city, master.state, master.pincode].filter(Boolean).join(", "),
@@ -610,16 +959,26 @@ export default function ClientSetupWorkspacePanel({
   );
 
   const openAddModal = () => {
-    const first = PLATFORM_DEFINITIONS[0];
-    setSelectedType(first.id);
+    setSelectedType("");
     setCustomName("");
-    setCredsDraft({ username: "", password: "", loginUrl: first.defaultLoginUrl || "", note: "" });
-    setSetupDraft({});
+    setCredsDraft({ username: "", password: "", loginUrl: "", note: "" });
+    setSetupDraft({ domainOwnership: "", hostingOwnership: "" });
     setShowFormPassword(false);
+    setShowHostingPassword(false);
     setFormModal({ mode: "add" });
   };
 
   const openEditModal = (item) => {
+    const setupObj = { ...(item.setup || {}) };
+    if (item.platformKey === "website_hosting" && setupObj.domainPartner && !setupObj.domainPartnerChoice) {
+      const known = DOMAIN_PARTNERS.find((p) => p.name.toLowerCase() === String(setupObj.domainPartner).toLowerCase());
+      if (known && known.name !== "Other") {
+        setupObj.domainPartnerChoice = known.name;
+      } else {
+        setupObj.domainPartnerChoice = "Other";
+        setupObj.domainPartnerCustom = setupObj.domainPartner;
+      }
+    }
     setSelectedType(item.platformKey || "custom");
     setCustomName(item.platformKey === "custom" ? item.name : "");
     setCredsDraft({
@@ -628,13 +987,24 @@ export default function ClientSetupWorkspacePanel({
       loginUrl: item.credentials?.loginUrl || "",
       note: item.credentials?.note || "",
     });
-    setSetupDraft({ ...(item.setup || {}) });
+    setSetupDraft(setupObj);
     setShowFormPassword(false);
+    setShowHostingPassword(false);
     setFormModal({ mode: "edit", itemId: item.id });
   };
 
   const handlePlatformSelectChange = (nextKey) => {
     setSelectedType(nextKey);
+    if (!nextKey) {
+      setCredsDraft({ username: "", password: "", loginUrl: "", note: "" });
+      setSetupDraft({});
+      return;
+    }
+    if (nextKey === "website_hosting") {
+      setCredsDraft({ username: "", password: "", loginUrl: "", note: "" });
+      setSetupDraft({ domainOwnership: "", hostingOwnership: "" });
+      return;
+    }
     if (nextKey !== "custom") {
       const meta = getPlatformMeta(nextKey);
       setCredsDraft((prev) => ({
@@ -646,6 +1016,10 @@ export default function ClientSetupWorkspacePanel({
 
   const handleSavePlatform = async (e) => {
     e.preventDefault();
+    if (!selectedType) {
+      toast.error("Please select a platform first");
+      return;
+    }
     const isCustom = selectedType === "custom";
     const meta = getPlatformMeta(selectedType, customName.trim());
     const finalName = isCustom ? customName.trim() : meta.name;
@@ -655,14 +1029,46 @@ export default function ClientSetupWorkspacePanel({
       return;
     }
 
+    const isWebsiteHosting = selectedType === "website_hosting";
+    const domainIsAgency = isWebsiteHosting && setupDraft.domainOwnership === "agency";
+    const hostingIsAgency = isWebsiteHosting && setupDraft.hostingOwnership === "agency";
+
+    const cleanSetup = { ...setupDraft };
+    let hostingPasswordPayload = "";
+    if (isWebsiteHosting) {
+      if (!setupDraft.domainOwnership && !setupDraft.hostingOwnership) {
+        toast.error("Please select Domain Type or Hosting Type");
+        return;
+      }
+      if (domainIsAgency) {
+        delete cleanSetup.domainPartnerChoice;
+        delete cleanSetup.domainPartnerCustom;
+        delete cleanSetup.domainEmail;
+      } else if (setupDraft.domainOwnership === "client") {
+        const chosenPartner =
+          setupDraft.domainPartnerChoice === "Other"
+            ? String(setupDraft.domainPartnerCustom || "").trim()
+            : String(setupDraft.domainPartnerChoice || "").trim();
+        if (chosenPartner) cleanSetup.domainPartner = chosenPartner;
+      }
+      if (hostingIsAgency) {
+        cleanSetup.hostingUsername = "";
+        hostingPasswordPayload = "";
+      } else {
+        hostingPasswordPayload = String(cleanSetup.hostingPassword || "").trim();
+      }
+      delete cleanSetup.hostingPassword;
+    }
+
     const payload = {
       platform: finalName,
       platformKey: selectedType,
-      username: credsDraft.username.trim(),
-      password: credsDraft.password.trim(),
-      url: credsDraft.loginUrl.trim(),
-      note: credsDraft.note.trim(),
-      setupData: setupDraft,
+      username: domainIsAgency ? "" : credsDraft.username.trim(),
+      password: domainIsAgency ? "" : credsDraft.password.trim(),
+      hostingPassword: hostingPasswordPayload,
+      url: domainIsAgency ? "" : credsDraft.loginUrl.trim(),
+      note: domainIsAgency ? "" : credsDraft.note.trim(),
+      setupData: cleanSetup,
     };
 
     try {
@@ -755,18 +1161,36 @@ export default function ClientSetupWorkspacePanel({
     }
   };
 
-  const openSendModal = (mode, targetItems) => {
+  const buildSendMessage = (mode, targetItems) => {
     const clientName = customer?.name || customer?.businessName || "Client";
+    if (!targetItems || targetItems.length === 0) {
+      return `Hi ${clientName},\n\nPlease select at least one platform above.`;
+    }
     const block = formatCredentialBlock(targetItems);
-    const initialMsg =
-      mode === "all"
-        ? `Hi ${clientName},\n\nHere are all your saved account credentials:\n\n${block}\n\nPlease keep these details safe.`
-        : `Hi ${clientName},\n\nHere are your ${targetItems[0]?.platform || ""} login details:\n\n${block}\n\nLet us know if you need any help.`;
-    setDraftMessage(initialMsg);
-    setSendModal({ mode, items: targetItems });
+    return mode === "single" && targetItems.length === 1
+      ? `Hi ${clientName},\n\nHere are your ${targetItems[0]?.platform || ""} login details:\n\n${block}\n\nLet us know if you need any help.`
+      : `Hi ${clientName},\n\nHere are your saved account credentials:\n\n${block}\n\nPlease keep these details safe.`;
+  };
+
+  const openSendModal = (mode, initialTargetItems) => {
+    const keys = (initialTargetItems || []).map((it) => it.key);
+    setSelectedSendKeys(keys);
+    setDraftMessage(buildSendMessage(mode, initialTargetItems));
+    setSendModal({ mode });
+  };
+
+  const updateSendSelection = (nextKeys) => {
+    setSelectedSendKeys(nextKeys);
+    const chosen = sendableItems.filter((it) => nextKeys.includes(it.key));
+    setDraftMessage(buildSendMessage(chosen.length === 1 ? "single" : "all", chosen));
   };
 
   const handleSendCredentials = async () => {
+    const chosen = sendableItems.filter((it) => selectedSendKeys.includes(it.key));
+    if (chosen.length === 0) {
+      toast.error("Select at least one platform to send");
+      return;
+    }
     if (!sendModal || !draftMessage.trim()) {
       toast.error("Message cannot be empty");
       return;
@@ -781,9 +1205,9 @@ export default function ClientSetupWorkspacePanel({
             channel: sendChannel,
             message: draftMessage.trim(),
             subject:
-              sendModal.mode === "all"
-                ? "Your Account Credentials"
-                : `${sendModal.items[0]?.platform || "Account"} Login Credentials`,
+              chosen.length === 1
+                ? `${chosen[0]?.platform || "Account"} Login Credentials`
+                : "Your Account Credentials",
           }),
         }
       );
@@ -840,7 +1264,7 @@ export default function ClientSetupWorkspacePanel({
             className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 px-3.5 py-2 text-[13px] font-semibold text-emerald-800 transition hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Send size={14} />
-            Send All Credentials ({sendableItems.length})
+            Send Credentials ({sendableItems.length})
           </button>
           <button
             type="button"
@@ -879,17 +1303,11 @@ export default function ClientSetupWorkspacePanel({
               }
               openEditModal(target);
             }}
-            onSend={(target) =>
-              openSendModal("single", [
-                {
-                  platform: target.name,
-                  username: target.credentials?.username,
-                  password: target.credentials?.password,
-                  url: target.credentials?.loginUrl,
-                  note: target.credentials?.note,
-                },
-              ])
-            }
+            onSend={(target) => {
+              const entries = getSendableEntriesForItem(target);
+              if (entries.length === 0) return;
+              openSendModal(entries.length === 1 ? "single" : "all", entries);
+            }}
             onDelete={handleDeleteItem}
           />
         )}
@@ -898,8 +1316,8 @@ export default function ClientSetupWorkspacePanel({
       {/* 1. VIEW MODAL (DOCUMENT STYLE WITH COPY ICONS) */}
       {viewItem ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 px-4 py-6">
-          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-[1.5rem] border border-slate-300 bg-white p-6 shadow-2xl">
-            <div className="flex items-start justify-between gap-3 border-b border-slate-300 pb-4">
+          <div className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-[1.5rem] border border-slate-300 bg-white shadow-2xl">
+            <div className="flex shrink-0 items-start justify-between gap-3 border-b border-slate-300 px-6 py-4">
               <div>
                 <h3 className="text-lg font-bold text-slate-900">{viewItem.name}</h3>
                 <p className="text-[13px] text-slate-600">Click any copy button on the right to copy the value.</p>
@@ -954,6 +1372,7 @@ export default function ClientSetupWorkspacePanel({
               </div>
             </div>
 
+            <div className="flex-1 overflow-y-auto px-6 py-4">
             {viewItem.isPortalSystem && showResetBox ? (
               <div className="mt-4 flex flex-col gap-2 rounded-xl border border-slate-300 bg-slate-50 p-3.5 sm:flex-row sm:items-center">
                 <input
@@ -978,6 +1397,85 @@ export default function ClientSetupWorkspacePanel({
               </div>
             ) : null}
 
+            {viewItem.platformKey === "website_hosting" ? (
+              <div className="mt-4 space-y-5">
+                {/* Section 1: Domain Details */}
+                <div>
+                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                    <span className="flex items-center gap-1.5 text-sm font-bold text-slate-800">
+                      <Globe size={15} className="text-indigo-600" />
+                      1. Domain Details
+                    </span>
+                    <span
+                      className={`rounded-full border px-2.5 py-0.5 text-[13px] font-semibold ${
+                        viewItem.setup?.domainOwnership === "agency"
+                          ? "border-amber-300 bg-amber-50 text-amber-800"
+                          : "border-emerald-300 bg-emerald-50 text-emerald-800"
+                      }`}
+                    >
+                      {viewItem.setup?.domainOwnership === "agency"
+                        ? "Our Subdomain / Agency (Not Sendable)"
+                        : "Client Domain"}
+                    </span>
+                  </div>
+                  <div className="rounded-xl border border-slate-300 bg-slate-50/40 px-4">
+                    <DocumentFieldLine
+                      label={viewItem.setup?.domainOwnership === "agency" ? "Subdomain URL" : "Domain URL"}
+                      value={viewItem.setup?.domainUrl}
+                      isLink
+                    />
+                    <DocumentFieldLine
+                      label={viewItem.setup?.domainOwnership === "agency" ? "Main Domain / Provider" : "Domain Partner"}
+                      value={viewItem.setup?.domainPartner}
+                    />
+                    <DocumentFieldLine label="Registered Email ID" value={viewItem.setup?.domainEmail} />
+                    {viewItem.setup?.domainOwnership !== "agency" ? (
+                      <>
+                        <DocumentFieldLine label="Domain Partner Username / ID" value={viewItem.credentials?.username} />
+                        <DocumentFieldLine label="Domain Partner Password" value={viewItem.credentials?.password} secret />
+                        <DocumentFieldLine label="Domain Login URL" value={viewItem.credentials?.loginUrl} isLink />
+                        <DocumentFieldLine label="Recovery / 2FA / Note" value={viewItem.credentials?.note} />
+                      </>
+                    ) : (
+                      <DocumentFieldLine label="Internal Note" value={viewItem.setup?.domainNote} />
+                    )}
+                  </div>
+                </div>
+
+                {/* Section 2: Hosting Details */}
+                <div>
+                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                    <span className="flex items-center gap-1.5 text-sm font-bold text-slate-800">
+                      <Layers size={15} className="text-slate-700" />
+                      2. Hosting &amp; Access Details
+                    </span>
+                    <span
+                      className={`rounded-full border px-2.5 py-0.5 text-[13px] font-semibold ${
+                        viewItem.setup?.hostingOwnership === "agency"
+                          ? "border-amber-300 bg-amber-50 text-amber-800"
+                          : "border-emerald-300 bg-emerald-50 text-emerald-800"
+                      }`}
+                    >
+                      {viewItem.setup?.hostingOwnership === "agency"
+                        ? "Our Hosting / Agency (Not Sendable)"
+                        : "Client Hosting"}
+                    </span>
+                  </div>
+                  <div className="rounded-xl border border-slate-300 bg-slate-50/40 px-4">
+                    <DocumentFieldLine label="Hosting Company / Provider" value={viewItem.setup?.hostingProvider} />
+                    <DocumentFieldLine label="Hosting Panel / Project Link" value={viewItem.setup?.hostingUrl} isLink />
+                    <DocumentFieldLine label="Registered Email / Account" value={viewItem.setup?.hostingEmail} />
+                    {viewItem.setup?.hostingOwnership !== "agency" ? (
+                      <>
+                        <DocumentFieldLine label="Hosting Username" value={viewItem.setup?.hostingUsername} />
+                        <DocumentFieldLine label="Hosting Password" value={viewItem.setup?.hostingPassword} secret />
+                      </>
+                    ) : null}
+                    <DocumentFieldLine label="Access Location / Notes" value={viewItem.setup?.hostingNote} />
+                  </div>
+                </div>
+              </div>
+            ) : (
             <div className="mt-4 space-y-5">
               {/* Section 1: Credentials */}
               <div>
@@ -1046,6 +1544,8 @@ export default function ClientSetupWorkspacePanel({
                 </div>
               ) : null}
             </div>
+            )}
+            </div>
           </div>
         </div>
       ) : null}
@@ -1053,8 +1553,8 @@ export default function ClientSetupWorkspacePanel({
       {/* 2. ADD / EDIT PLATFORM MODAL (UNIFIED FORM) */}
       {formModal ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 px-4 py-6">
-          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-[1.5rem] border border-slate-300 bg-white p-6 shadow-2xl">
-            <div className="flex items-start justify-between gap-3 border-b border-slate-300 pb-4">
+          <div className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-[1.5rem] border border-slate-300 bg-white shadow-2xl">
+            <div className="flex shrink-0 items-start justify-between gap-3 border-b border-slate-300 px-6 py-4">
               <div>
                 <h3 className="text-lg font-bold text-slate-900">
                   {formModal.mode === "add" ? "Add Platform" : `Edit ${activeFormMeta.name}`}
@@ -1072,7 +1572,8 @@ export default function ClientSetupWorkspacePanel({
               </button>
             </div>
 
-            <form onSubmit={handleSavePlatform} className="mt-4 space-y-5">
+            <form onSubmit={handleSavePlatform} autoComplete="off" data-form-type="other" className="flex min-h-0 flex-1 flex-col">
+              <div className="flex-1 space-y-5 overflow-y-auto px-6 py-4">
               {/* Platform Selector */}
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <label className="block">
@@ -1083,6 +1584,7 @@ export default function ClientSetupWorkspacePanel({
                     disabled={formModal.mode === "edit"}
                     className={inputCls}
                   >
+                    <option value="">Select Platform</option>
                     {PLATFORM_DEFINITIONS.map((p) => (
                       <option key={p.id} value={p.id}>
                         {p.name}
@@ -1106,6 +1608,405 @@ export default function ClientSetupWorkspacePanel({
                 ) : null}
               </div>
 
+              {!selectedType ? (
+                <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-6 text-center text-[13px] text-slate-600">
+                  Please select a platform above to continue.
+                </div>
+              ) : selectedType === "website_hosting" ? (
+                <>
+                  {/* Website Section 1: Domain Details */}
+                  <div className="rounded-xl border border-slate-300 bg-slate-50/60 p-4">
+                    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                      <span className="flex items-center gap-1.5 text-sm font-bold text-slate-800">
+                        <Globe size={15} className="text-indigo-600" /> 1. Domain Details
+                      </span>
+                    </div>
+
+                    <label className="block sm:max-w-xs">
+                      <span className="mb-1 block text-[13px] font-semibold text-slate-800">Domain Type</span>
+                      <select
+                        value={setupDraft.domainOwnership || ""}
+                        onChange={(e) =>
+                          setSetupDraft((p) => ({ ...p, domainOwnership: e.target.value }))
+                        }
+                        className={inputCls}
+                      >
+                        <option value="">Select One</option>
+                        <option value="client">Client Domain</option>
+                        <option value="agency">Subdomain (Our Domain)</option>
+                      </select>
+                    </label>
+
+                    {setupDraft.domainOwnership === "agency" ? (
+                      <div className="mt-4 space-y-3">
+                        <p className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-[13px] text-amber-900">
+                          Subdomain (Our Domain): No login credentials stored or sent to client — internal reference only.
+                        </p>
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                          <label className="block">
+                            <span className="mb-1 block text-[13px] font-semibold text-slate-800">Subdomain URL</span>
+                            <input
+                              type="text"
+                              value={setupDraft.domainUrl || ""}
+                              onChange={(e) => setSetupDraft((p) => ({ ...p, domainUrl: e.target.value }))}
+                              placeholder="e.g. https://client.merasoftware.com"
+                              className={inputCls}
+                            />
+                          </label>
+                          <label className="block">
+                            <span className="mb-1 block text-[13px] font-semibold text-slate-800">
+                              Main Domain / Provider
+                            </span>
+                            <input
+                              type="text"
+                              value={setupDraft.domainPartner || ""}
+                              onChange={(e) => setSetupDraft((p) => ({ ...p, domainPartner: e.target.value }))}
+                              placeholder="e.g. merasoftware.com (Cloudflare)"
+                              className={inputCls}
+                            />
+                          </label>
+                          <label className="block sm:col-span-2">
+                            <span className="mb-1 block text-[13px] font-semibold text-slate-800">Internal Note</span>
+                            <input
+                              type="text"
+                              value={setupDraft.domainNote || ""}
+                              onChange={(e) => setSetupDraft((p) => ({ ...p, domainNote: e.target.value }))}
+                              placeholder="Optional note for team reference"
+                              className={inputCls}
+                            />
+                          </label>
+                        </div>
+                      </div>
+                    ) : setupDraft.domainOwnership === "client" ? (
+                      <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <label className="block">
+                          <span className="mb-1 block text-[13px] font-semibold text-slate-800">Domain URL</span>
+                          <input
+                            type="text"
+                            value={setupDraft.domainUrl || ""}
+                            onChange={(e) => setSetupDraft((p) => ({ ...p, domainUrl: e.target.value }))}
+                            placeholder="e.g. https://clientdomain.com"
+                            className={inputCls}
+                          />
+                        </label>
+                        <label className="block">
+                          <span className="mb-1 block text-[13px] font-semibold text-slate-800">Domain Partner</span>
+                          <select
+                            value={setupDraft.domainPartnerChoice || ""}
+                            onChange={(e) => {
+                              const partnerName = e.target.value;
+                              const meta = DOMAIN_PARTNERS.find((dp) => dp.name === partnerName);
+                              setSetupDraft((p) => ({
+                                ...p,
+                                domainPartnerChoice: partnerName,
+                                domainPartner: partnerName === "Other" ? p.domainPartnerCustom || "" : partnerName,
+                              }));
+                              if (meta?.loginUrl) {
+                                setCredsDraft((c) => ({
+                                  ...c,
+                                  loginUrl: meta.loginUrl,
+                                  username: !meta.needsUsername ? setupDraft.domainEmail || "" : c.username,
+                                }));
+                              } else if (meta && !meta.needsUsername) {
+                                setCredsDraft((c) => ({ ...c, username: setupDraft.domainEmail || "" }));
+                              }
+                            }}
+                            className={inputCls}
+                          >
+                            <option value="">Select Domain Partner</option>
+                            {DOMAIN_PARTNERS.map((dp) => (
+                              <option key={dp.name} value={dp.name}>
+                                {dp.name}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+
+                        {setupDraft.domainPartnerChoice === "Other" ? (
+                          <label className="block sm:col-span-2">
+                            <span className="mb-1 block text-[13px] font-semibold text-slate-800">
+                              Other Partner Name
+                            </span>
+                            <input
+                              type="text"
+                              value={setupDraft.domainPartnerCustom || ""}
+                              onChange={(e) =>
+                                setSetupDraft((p) => ({
+                                  ...p,
+                                  domainPartnerCustom: e.target.value,
+                                  domainPartner: e.target.value,
+                                }))
+                              }
+                              placeholder="Enter domain registrar / partner name"
+                              className={inputCls}
+                            />
+                          </label>
+                        ) : null}
+
+                        {setupDraft.domainPartnerChoice ? (
+                          <>
+                            <label className="block">
+                              <span className="mb-1 block text-[13px] font-semibold text-slate-800">
+                                Registered Email ID
+                              </span>
+                              <input
+                                type="text"
+                                name="client_domain_email_field"
+                                autoComplete="off"
+                                data-lpignore="true"
+                                data-form-type="other"
+                                value={setupDraft.domainEmail || ""}
+                                onChange={(e) => {
+                                  const nextEmail = e.target.value;
+                                  const partnerMeta = DOMAIN_PARTNERS.find(
+                                    (dp) => dp.name === setupDraft.domainPartnerChoice
+                                  );
+                                  setSetupDraft((p) => ({ ...p, domainEmail: nextEmail }));
+                                  if (partnerMeta && !partnerMeta.needsUsername) {
+                                    setCredsDraft((c) => ({ ...c, username: nextEmail }));
+                                  }
+                                }}
+                                placeholder="Email under which domain is registered"
+                                className={inputCls}
+                              />
+                            </label>
+
+                            {(() => {
+                              const partnerMeta = DOMAIN_PARTNERS.find(
+                                (dp) => dp.name === setupDraft.domainPartnerChoice
+                              );
+                              if (!partnerMeta || partnerMeta.needsUsername) {
+                                return (
+                                  <label className="block">
+                                    <span className="mb-1 block text-[13px] font-semibold text-slate-800">
+                                      Domain Partner Username / Customer ID
+                                    </span>
+                                    <input
+                                      type="text"
+                                      name="client_domain_user_field"
+                                      autoComplete="off"
+                                      data-lpignore="true"
+                                      data-form-type="other"
+                                      value={credsDraft.username}
+                                      onChange={(e) =>
+                                        setCredsDraft((p) => ({ ...p, username: e.target.value }))
+                                      }
+                                      placeholder="Partner username or customer ID"
+                                      className={inputCls}
+                                    />
+                                  </label>
+                                );
+                              }
+                              return null;
+                            })()}
+
+                            <label className="block">
+                              <span className="mb-1 block text-[13px] font-semibold text-slate-800">
+                                Domain Partner Password
+                              </span>
+                              <div className="relative">
+                                <input
+                                  type="text"
+                                  name="client_domain_secret_field"
+                                  autoComplete="off"
+                                  data-lpignore="true"
+                                  data-form-type="other"
+                                  style={!showFormPassword ? { WebkitTextSecurity: "disc" } : undefined}
+                                  value={credsDraft.password}
+                                  onChange={(e) =>
+                                    setCredsDraft((p) => ({ ...p, password: e.target.value }))
+                                  }
+                                  placeholder="Domain account password"
+                                  className={`${inputCls} pr-9`}
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => setShowFormPassword((p) => !p)}
+                                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-800"
+                                >
+                                  {showFormPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+                                </button>
+                              </div>
+                            </label>
+
+                            <label className="block">
+                              <span className="mb-1 block text-[13px] font-semibold text-slate-800">
+                                Domain Login URL
+                              </span>
+                              <input
+                                type="text"
+                                value={credsDraft.loginUrl}
+                                onChange={(e) =>
+                                  setCredsDraft((p) => ({ ...p, loginUrl: e.target.value }))
+                                }
+                                placeholder="https://..."
+                                className={inputCls}
+                              />
+                            </label>
+
+                            <label className="block sm:col-span-2">
+                              <span className="mb-1 block text-[13px] font-semibold text-slate-800">
+                                Recovery / 2FA / Note
+                              </span>
+                              <input
+                                type="text"
+                                value={credsDraft.note}
+                                onChange={(e) => setCredsDraft((p) => ({ ...p, note: e.target.value }))}
+                                placeholder="2FA phone, PIN, or access notes"
+                                className={inputCls}
+                              />
+                            </label>
+                          </>
+                        ) : null}
+                      </div>
+                    ) : null}
+                  </div>
+
+                  {/* Website Section 2: Hosting Details */}
+                  <div className="rounded-xl border border-slate-300 bg-slate-50/60 p-4">
+                    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                      <span className="flex items-center gap-1.5 text-sm font-bold text-slate-800">
+                        <Layers size={15} className="text-slate-700" /> 2. Hosting &amp; Access Details
+                      </span>
+                    </div>
+
+                    <label className="block sm:max-w-xs">
+                      <span className="mb-1 block text-[13px] font-semibold text-slate-800">Hosting Type</span>
+                      <select
+                        value={setupDraft.hostingOwnership || ""}
+                        onChange={(e) =>
+                          setSetupDraft((p) => ({ ...p, hostingOwnership: e.target.value }))
+                        }
+                        className={inputCls}
+                      >
+                        <option value="">Select One</option>
+                        <option value="client">Client Hosting</option>
+                        <option value="agency">Our Hosting (Agency)</option>
+                      </select>
+                    </label>
+
+                    {setupDraft.hostingOwnership === "agency" ? (
+                      <p className="mt-3 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-[13px] text-amber-900">
+                        Our Hosting (Agency): No hosting password stored or sent to client — internal reference only.
+                      </p>
+                    ) : null}
+
+                    {setupDraft.hostingOwnership ? (
+                      <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <label className="block">
+                          <span className="mb-1 block text-[13px] font-semibold text-slate-800">
+                            Hosting Company / Provider
+                          </span>
+                          <input
+                            type="text"
+                            value={setupDraft.hostingProvider || ""}
+                            onChange={(e) =>
+                              setSetupDraft((p) => ({ ...p, hostingProvider: e.target.value }))
+                            }
+                            placeholder="e.g. Vercel, Hostinger, Render, cPanel"
+                            className={inputCls}
+                          />
+                        </label>
+                        <label className="block">
+                          <span className="mb-1 block text-[13px] font-semibold text-slate-800">
+                            Hosting Link / Panel URL
+                          </span>
+                          <input
+                            type="text"
+                            value={setupDraft.hostingUrl || ""}
+                            onChange={(e) =>
+                              setSetupDraft((p) => ({ ...p, hostingUrl: e.target.value }))
+                            }
+                            placeholder="https://vercel.com/... or cPanel URL"
+                            className={inputCls}
+                          />
+                        </label>
+                        <label className="block">
+                          <span className="mb-1 block text-[13px] font-semibold text-slate-800">
+                            Registered Email / Account
+                          </span>
+                          <input
+                            type="text"
+                            value={setupDraft.hostingEmail || ""}
+                            onChange={(e) =>
+                              setSetupDraft((p) => ({ ...p, hostingEmail: e.target.value }))
+                            }
+                            placeholder="Which email/account owns this hosting"
+                            className={inputCls}
+                          />
+                        </label>
+
+                        {setupDraft.hostingOwnership !== "agency" ? (
+                          <>
+                            <label className="block">
+                              <span className="mb-1 block text-[13px] font-semibold text-slate-800">
+                                Hosting Username
+                              </span>
+                              <input
+                                type="text"
+                                name="client_hosting_user_field"
+                                autoComplete="off"
+                                data-lpignore="true"
+                                data-form-type="other"
+                                value={setupDraft.hostingUsername || ""}
+                                onChange={(e) =>
+                                  setSetupDraft((p) => ({ ...p, hostingUsername: e.target.value }))
+                                }
+                                placeholder="Hosting / cPanel username"
+                                className={inputCls}
+                              />
+                            </label>
+                            <label className="block">
+                              <span className="mb-1 block text-[13px] font-semibold text-slate-800">
+                                Hosting Password
+                              </span>
+                              <div className="relative">
+                                <input
+                                  type="text"
+                                  name="client_hosting_secret_field"
+                                  autoComplete="off"
+                                  data-lpignore="true"
+                                  data-form-type="other"
+                                  style={!showHostingPassword ? { WebkitTextSecurity: "disc" } : undefined}
+                                  value={setupDraft.hostingPassword || ""}
+                                  onChange={(e) =>
+                                    setSetupDraft((p) => ({ ...p, hostingPassword: e.target.value }))
+                                  }
+                                  placeholder="Hosting password"
+                                  className={`${inputCls} pr-9`}
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => setShowHostingPassword((p) => !p)}
+                                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-800"
+                                >
+                                  {showHostingPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+                                </button>
+                              </div>
+                            </label>
+                          </>
+                        ) : null}
+
+                        <label className="block sm:col-span-2">
+                          <span className="mb-1 block text-[13px] font-semibold text-slate-800">
+                            Access Location / Notes
+                          </span>
+                          <input
+                            type="text"
+                            value={setupDraft.hostingNote || ""}
+                            onChange={(e) =>
+                              setSetupDraft((p) => ({ ...p, hostingNote: e.target.value }))
+                            }
+                            placeholder="Where access lives, repo/project name, or renewal note"
+                            className={inputCls}
+                          />
+                        </label>
+                      </div>
+                    ) : null}
+                  </div>
+                </>
+              ) : (
+              <>
               {/* Section 1: Login Credentials */}
               <div className="rounded-xl border border-slate-300 bg-slate-50/60 p-4">
                 <div className="mb-3 flex items-center gap-1.5 text-sm font-bold text-slate-800">
@@ -1116,6 +2017,10 @@ export default function ClientSetupWorkspacePanel({
                     <span className="mb-1 block text-[13px] font-semibold text-slate-800">Username / Email / Phone</span>
                     <input
                       type="text"
+                      name="client_platform_user_field"
+                      autoComplete="off"
+                      data-lpignore="true"
+                      data-form-type="other"
                       value={credsDraft.username}
                       onChange={(e) => setCredsDraft((p) => ({ ...p, username: e.target.value }))}
                       placeholder="Login username or email"
@@ -1126,7 +2031,12 @@ export default function ClientSetupWorkspacePanel({
                     <span className="mb-1 block text-[13px] font-semibold text-slate-800">Password</span>
                     <div className="relative">
                       <input
-                        type={showFormPassword ? "text" : "password"}
+                        type="text"
+                        name="client_platform_secret_field"
+                        autoComplete="off"
+                        data-lpignore="true"
+                        data-form-type="other"
+                        style={!showFormPassword ? { WebkitTextSecurity: "disc" } : undefined}
                         value={credsDraft.password}
                         onChange={(e) => setCredsDraft((p) => ({ ...p, password: e.target.value }))}
                         placeholder="Account password"
@@ -1232,12 +2142,16 @@ export default function ClientSetupWorkspacePanel({
                   })}
                 </div>
               </div>
+              </>
+              )}
 
-              <div className="flex items-center justify-end gap-2 pt-1">
+              </div>
+
+              <div className="flex shrink-0 items-center justify-end gap-2 border-t border-slate-300 bg-slate-50/70 px-6 py-4">
                 <button
                   type="button"
                   onClick={() => setFormModal(null)}
-                  className="rounded-xl border border-slate-300 px-4 py-2 text-[13px] font-semibold text-slate-800 hover:bg-slate-50"
+                  className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-[13px] font-semibold text-slate-800 hover:bg-slate-50"
                 >
                   Cancel
                 </button>
@@ -1258,8 +2172,8 @@ export default function ClientSetupWorkspacePanel({
       {/* 3. BUSINESS PROFILE MODAL */}
       {masterModal ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 px-4 py-6">
-          <div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-[1.5rem] border border-slate-300 bg-white p-6 shadow-2xl">
-            <div className="flex items-start justify-between gap-3 border-b border-slate-300 pb-4">
+          <div className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-[1.5rem] border border-slate-300 bg-white shadow-2xl">
+            <div className="flex shrink-0 items-start justify-between gap-3 border-b border-slate-300 px-6 py-4">
               <div>
                 <h3 className="text-lg font-bold text-slate-900">Business Profile</h3>
                 <p className="text-[13px] text-slate-600">
@@ -1270,7 +2184,10 @@ export default function ClientSetupWorkspacePanel({
                 {!masterModal.editing ? (
                   <button
                     type="button"
-                    onClick={() => setMasterModal({ editing: true })}
+                    onClick={() => {
+                      setMasterDraft({ ...master });
+                      setMasterModal({ editing: true });
+                    }}
                     className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-1.5 text-[13px] font-semibold text-white hover:bg-slate-800"
                   >
                     <Pencil size={14} />
@@ -1288,7 +2205,7 @@ export default function ClientSetupWorkspacePanel({
             </div>
 
             {!masterModal.editing ? (
-              <div className="mt-4 space-y-5">
+              <div className="flex-1 space-y-5 overflow-y-auto px-6 py-4">
                 {MASTER_SECTIONS.map((sec) => (
                   <div key={sec.id}>
                     <h4 className="mb-1.5 text-sm font-bold text-slate-800">{sec.title}</h4>
@@ -1309,15 +2226,21 @@ export default function ClientSetupWorkspacePanel({
                 ))}
               </div>
             ) : (
-              <form onSubmit={handleSaveMaster} className="mt-4 space-y-4">
+              <form onSubmit={handleSaveMaster} autoComplete="off" data-form-type="other" className="flex min-h-0 flex-1 flex-col">
+                <div className="flex-1 space-y-4 overflow-y-auto px-6 py-4">
                 {MASTER_SECTIONS.map((sec) => (
                   <div key={sec.id} className="rounded-xl border border-slate-300 bg-slate-50/60 p-4">
                     <h4 className="mb-3 text-sm font-bold text-slate-800">{sec.title}</h4>
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                       {sec.fields.map((field) => (
-                        <label key={field.key} className={`block ${field.wide ? "sm:col-span-2" : ""}`}>
+                        <div key={field.key} className={`block ${field.wide ? "sm:col-span-2" : ""}`}>
                           <span className="mb-1 block text-[13px] font-semibold text-slate-800">{field.label}</span>
-                          {field.multiline ? (
+                          {field.type === "businessHours" ? (
+                            <BusinessHoursPicker
+                              value={masterDraft[field.key] || ""}
+                              onChange={(val) => setMasterDraft((p) => ({ ...p, [field.key]: val }))}
+                            />
+                          ) : field.multiline ? (
                             <textarea
                               rows={2}
                               value={masterDraft[field.key] || ""}
@@ -1334,17 +2257,19 @@ export default function ClientSetupWorkspacePanel({
                               className={inputCls}
                             />
                           )}
-                        </label>
+                        </div>
                       ))}
                     </div>
                   </div>
                 ))}
 
-                <div className="flex items-center justify-end gap-2 pt-1">
+                </div>
+
+                <div className="flex shrink-0 items-center justify-end gap-2 border-t border-slate-300 bg-slate-50/70 px-6 py-4">
                   <button
                     type="button"
                     onClick={() => setMasterModal({ editing: false })}
-                    className="rounded-xl border border-slate-300 px-4 py-2 text-[13px] font-semibold text-slate-800 hover:bg-slate-50"
+                    className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-[13px] font-semibold text-slate-800 hover:bg-slate-50"
                   >
                     Cancel
                   </button>
@@ -1363,19 +2288,17 @@ export default function ClientSetupWorkspacePanel({
         </div>
       ) : null}
 
-      {/* 4. SEND / SEND ALL CREDENTIALS MODAL */}
+      {/* 4. SEND / SEND SELECTED CREDENTIALS MODAL */}
       {sendModal ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 px-4 py-6">
-          <div className="w-full max-w-lg rounded-[1.5rem] border border-slate-300 bg-white p-6 shadow-2xl">
-            <div className="flex items-start justify-between gap-3 border-b border-slate-300 pb-4">
+          <div className="flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-[1.5rem] border border-slate-300 bg-white shadow-2xl">
+            <div className="flex shrink-0 items-start justify-between gap-3 border-b border-slate-300 px-6 py-4">
               <div>
                 <h3 className="text-lg font-bold text-slate-900">
-                  {sendModal.mode === "all"
-                    ? "Send All Credentials"
-                    : `Send ${sendModal.items[0]?.platform || ""} Login`}
+                  Send Credentials ({selectedSendKeys.length}/{sendableItems.length})
                 </h3>
                 <p className="mt-0.5 text-[13px] text-slate-600">
-                  Send directly to{" "}
+                  Select platforms to send to{" "}
                   <span className="font-semibold text-slate-900">
                     {customer?.name || customer?.businessName || "Client"}
                   </span>{" "}
@@ -1389,6 +2312,53 @@ export default function ClientSetupWorkspacePanel({
               >
                 <X size={16} />
               </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto px-6 py-4">
+            {/* Multiple Selection + Select All */}
+            <div className="rounded-xl border border-slate-300 bg-slate-50/70 p-3.5">
+              <div className="mb-2 flex items-center justify-between border-b border-slate-200 pb-2">
+                <span className="text-[13px] font-bold text-slate-800">Select Platforms</span>
+                <label className="inline-flex cursor-pointer items-center gap-1.5 text-[13px] font-semibold text-slate-800">
+                  <input
+                    type="checkbox"
+                    checked={sendableItems.length > 0 && selectedSendKeys.length === sendableItems.length}
+                    onChange={(e) =>
+                      updateSendSelection(e.target.checked ? sendableItems.map((it) => it.key) : [])
+                    }
+                    className="h-4 w-4 rounded border-slate-400 accent-slate-900"
+                  />
+                  <span>Select All</span>
+                </label>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {sendableItems.map((entry) => {
+                  const checked = selectedSendKeys.includes(entry.key);
+                  return (
+                    <label
+                      key={entry.key}
+                      className={`inline-flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-1.5 text-[13px] font-semibold transition ${
+                        checked
+                          ? "border-slate-900 bg-white text-slate-900 shadow-sm"
+                          : "border-slate-300 bg-slate-100/70 text-slate-600 hover:bg-white"
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={(e) => {
+                          const next = e.target.checked
+                            ? [...selectedSendKeys, entry.key]
+                            : selectedSendKeys.filter((k) => k !== entry.key);
+                          updateSendSelection(next);
+                        }}
+                        className="h-4 w-4 rounded border-slate-400 accent-slate-900"
+                      />
+                      <span>{entry.platform}</span>
+                    </label>
+                  );
+                })}
+              </div>
             </div>
 
             <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -1430,11 +2400,13 @@ export default function ClientSetupWorkspacePanel({
               />
             </div>
 
-            <div className="mt-4 flex items-center justify-end gap-2">
+            </div>
+
+            <div className="flex shrink-0 items-center justify-end gap-2 border-t border-slate-300 bg-slate-50/70 px-6 py-4">
               <button
                 type="button"
                 onClick={() => setSendModal(null)}
-                className="rounded-xl border border-slate-300 px-4 py-2 text-[13px] font-semibold text-slate-800 hover:bg-slate-50"
+                className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-[13px] font-semibold text-slate-800 hover:bg-slate-50"
               >
                 Cancel
               </button>
