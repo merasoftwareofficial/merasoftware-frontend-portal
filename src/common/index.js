@@ -923,6 +923,10 @@ const SummaryApi = {
         url: `${backendDomain}/api/admin/clients`,
         method: "get"
     },
+    publicBusinessProfileForm: {
+        url: `${backendDomain}/api/public/business-profile-form`,
+        method: "get"
+    },
     adminClientWorkHistory: {
         url: `${backendDomain}/api/admin/clients`,
         method: "get"

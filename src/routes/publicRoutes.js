@@ -11,6 +11,7 @@ import ProtectedRoute from "../components/ProtectedRoute";
 // served by customerRoutes / adminRoutes.
 const Login = lazyPage(() => import('../pages/Login'));
 const ExternalUploadPage = lazyPage(() => import('../pages/ExternalUploadPage'));
+const PublicBusinessProfileFormPage = lazyPage(() => import('../pages/PublicBusinessProfileFormPage'));
 const MyOffers = lazyPage(() => import('../pages/MyOffers'));
 
 export const publicRoutes = [
@@ -30,5 +31,9 @@ export const publicRoutes = [
   {
     path: "external-upload",
     element: <ExternalUploadPage />
+  },
+  {
+    path: "business-profile-form/:token",
+    element: <PublicBusinessProfileFormPage />
   }
 ];
