@@ -31,38 +31,38 @@ const MASTER_SECTIONS = [
     id: "owner",
     title: "Owner & Recovery",
     fields: [
-      { key: "ownerName", label: "Owner Full Name", placeholder: "e.g. Rajesh Kumar" },
-      { key: "dob", label: "Date of Birth (DOB)", type: "date" },
-      { key: "personalEmail", label: "Personal / Recovery Email", placeholder: "owner@gmail.com" },
-      { key: "recoveryPhone", label: "Recovery / OTP Phone", placeholder: "+91 98XXXXXXXX" },
+      { key: "ownerName", label: "Owner Full Name", placeholder: "e.g. Rajesh Kumar", kind: "name" },
+      { key: "dob", label: "Date of Birth (DOB)", type: "date", kind: "dob" },
+      { key: "personalEmail", label: "Personal / Recovery Email", placeholder: "owner@gmail.com", kind: "email" },
+      { key: "recoveryPhone", label: "Recovery / OTP Phone", placeholder: "+91 98XXXXXXXX", kind: "phone" },
     ],
   },
   {
     id: "business",
     title: "Business & Contact",
     fields: [
-      { key: "businessName", label: "Business Name", placeholder: "e.g. Sharma Dental Clinic" },
-      { key: "legalName", label: "Legal / Registered Name", placeholder: "If different from brand name" },
-      { key: "category", label: "Business Category", placeholder: "e.g. Dental Clinic, Salon, Boutique" },
-      { key: "servicesList", label: "Main Services / Products", placeholder: "Key services or products offered by client", wide: true, multiline: true },
-      { key: "openingDate", label: "Business Opening Date / Year", placeholder: "e.g. Jan 2020 or 15-08-2021" },
-      { key: "gstNumber", label: "GST / Business Registration No.", placeholder: "For business verification if available" },
-      { key: "phone", label: "Primary Phone", placeholder: "+91 98XXXXXXXX" },
-      { key: "altPhone", label: "WhatsApp / Alternate Phone", placeholder: "+91 98XXXXXXXX" },
-      { key: "businessEmail", label: "Business Email", placeholder: "info@business.com" },
-      { key: "website", label: "Website URL", placeholder: "https://example.com", isLink: true },
+      { key: "businessName", label: "Business Name", placeholder: "e.g. Sharma Dental Clinic", kind: "name" },
+      { key: "legalName", label: "Legal / Registered Name", placeholder: "If different from brand name", kind: "name" },
+      { key: "category", label: "Business Category", type: "dbOption", optionType: "business_category", placeholder: "Select Business Category" },
+      { key: "servicesList", label: "Main Services / Products", placeholder: "Key services or products offered by client", wide: true, multiline: true, kind: "text" },
+      { key: "openingDate", label: "Business Opening Date / Year", placeholder: "e.g. Jan 2020 or 15-08-2021", kind: "text" },
+      { key: "gstNumber", label: "GST / Business Registration No.", placeholder: "For business verification if available", kind: "text" },
+      { key: "phone", label: "Primary Phone", placeholder: "+91 98XXXXXXXX", kind: "phone" },
+      { key: "altPhone", label: "WhatsApp / Alternate Phone", placeholder: "+91 98XXXXXXXX", kind: "phone" },
+      { key: "businessEmail", label: "Business Email", placeholder: "info@business.com", kind: "email" },
+      { key: "website", label: "Website URL", placeholder: "https://example.com", isLink: true, kind: "url" },
     ],
   },
   {
     id: "location",
     title: "Address & Location",
     fields: [
-      { key: "addressLine", label: "Street / Shop / Building", placeholder: "Shop 12, Main Market" },
-      { key: "city", label: "City", placeholder: "e.g. Ludhiana" },
-      { key: "state", label: "State", placeholder: "e.g. Punjab" },
-      { key: "pincode", label: "Pincode", placeholder: "141001" },
-      { key: "mapsLocationLink", label: "Current Location / Google Maps Pin Link", placeholder: "https://maps.app.goo.gl/...", isLink: true, wide: true },
-      { key: "serviceAreas", label: "Service Areas / Target Cities", placeholder: "Cities or areas served", wide: true },
+      { key: "addressLine", label: "Street / Shop / Building", placeholder: "Shop 12, Main Market", kind: "text" },
+      { key: "city", label: "City", placeholder: "e.g. Ludhiana", kind: "text" },
+      { key: "state", label: "State", placeholder: "e.g. Punjab", kind: "text" },
+      { key: "pincode", label: "Pincode", placeholder: "141001", kind: "text" },
+      { key: "mapsLocationLink", label: "Current Location / Google Maps Pin Link", placeholder: "https://maps.app.goo.gl/...", isLink: true, wide: true, kind: "url" },
+      { key: "serviceAreas", label: "Service Areas / Target Cities", placeholder: "Cities or areas served", wide: true, kind: "text" },
     ],
   },
   {
@@ -70,11 +70,11 @@ const MASTER_SECTIONS = [
     title: "Content, Timing & Media",
     fields: [
       { key: "businessHours", label: "Business Hours & Weekly Off", type: "businessHours", wide: true },
-      { key: "shortBio", label: "Short Bio / Tagline", placeholder: "1-2 line bio used across social profiles", wide: true, multiline: true },
-      { key: "fullDescription", label: "Full Business Description", placeholder: "Detailed about section from client", wide: true, multiline: true },
-      { key: "logoUrl", label: "Logo Link", placeholder: "https://...", isLink: true },
-      { key: "coverUrl", label: "Cover / Banner Link", placeholder: "https://...", isLink: true },
-      { key: "storefrontPhotoUrl", label: "Shop / Office Front Photo Link", placeholder: "Used for Google verification & profile photos", isLink: true, wide: true },
+      { key: "shortBio", label: "Short Bio / Tagline", placeholder: "1-2 line bio used across social profiles", wide: true, multiline: true, kind: "text" },
+      { key: "fullDescription", label: "Full Business Description", placeholder: "Detailed about section from client", wide: true, multiline: true, kind: "text" },
+      { key: "logoUrl", label: "Logo Link", placeholder: "https://...", isLink: true, kind: "url" },
+      { key: "coverUrl", label: "Cover / Banner Link", placeholder: "https://...", isLink: true, kind: "url" },
+      { key: "storefrontPhotoUrl", label: "Shop / Office Front Photo Link", placeholder: "Used for Google verification & profile photos", isLink: true, wide: true, kind: "url" },
     ],
   },
 ];
@@ -648,42 +648,78 @@ const UNIVERSAL_FIELD_SUGGESTIONS = {
   channelNiche: ["Education", "Healthcare", "Business & Finance", "Technology", "Lifestyle", "Real Estate"],
 };
 
-function buildClientSuggestionPool(master, items, customer) {
+function formatDisplayDob(iso) {
+  const m = String(iso || "").trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  return m ? `${m[3]}-${m[2]}-${m[1]}` : String(iso || "").trim();
+}
+
+function toIsoDob(raw) {
+  const s = String(raw || "").trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  const m = s.match(/^(\d{2})[-/](\d{2})[-/](\d{4})$/);
+  return m ? `${m[3]}-${m[2]}-${m[1]}` : "";
+}
+
+function inferKindFromKey(key = "", val = "") {
+  const k = String(key).toLowerCase();
+  if (k.includes("dob")) return "dob";
+  if (k.includes("email")) return "email";
+  if (k.includes("phone") || k.includes("whatsapp") || k.includes("otp")) return "phone";
+  if (k.includes("url") || k.includes("link") || k.includes("website") || k.includes("slug")) return "url";
+  if (k.includes("handle")) return "handle";
+  if (k.includes("name") || k.includes("owner") || k.includes("pagename") || k.includes("channelname")) return "name";
+  const v = String(val).trim();
+  if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return "email";
+  if (/^https?:\/\//i.test(v)) return "url";
+  if (v.startsWith("@")) return "handle";
+  if (/^\+?\d[\d\s-]{7,15}$/.test(v)) return "phone";
+  return "text";
+}
+
+function buildClientSuggestionPool(master, masterDraft, items, customer) {
   const seen = new Set();
   const pool = [];
-  const push = (value, source) => {
+  const push = (value, kind = "text") => {
     const clean = String(value || "").trim();
     if (!clean) return;
-    const key = clean.toLowerCase();
-    if (seen.has(key)) return;
-    seen.add(key);
-    pool.push({ value: clean, source });
+    const dedupeKey = `${kind}::${clean.toLowerCase()}`;
+    if (seen.has(dedupeKey)) return;
+    seen.add(dedupeKey);
+    pool.push({ value: clean, kind });
   };
 
-  // 1. This client's Business Profile (excluding long/noisy fields if empty)
-  MASTER_SECTIONS.forEach((sec) => {
-    sec.fields.forEach((f) => {
-      if (f.key === "dob" || f.key === "businessHours") return;
-      push(master?.[f.key], "Business Profile");
+  // 1. Live unsaved Business Profile draft + saved Business Profile
+  [masterDraft, master].forEach((sourceObj) => {
+    if (!sourceObj) return;
+    MASTER_SECTIONS.forEach((sec) => {
+      sec.fields.forEach((f) => {
+        if (f.key === "businessHours") return;
+        const val = sourceObj[f.key];
+        if (!val) return;
+        if (f.key === "dob") {
+          push(formatDisplayDob(val), "dob");
+          return;
+        }
+        push(val, f.kind || inferKindFromKey(f.key, val));
+      });
     });
   });
 
   // 2. Fallback client record fields
-  push(customer?.businessName, "Client Profile");
-  push(customer?.name, "Client Profile");
-  push(customer?.phone, "Client Profile");
-  push(customer?.altPhone, "Client Profile");
-  push(customer?.email, "Client Profile");
+  push(customer?.businessName, "name");
+  push(customer?.name, "name");
+  push(customer?.phone, "phone");
+  push(customer?.altPhone, "phone");
+  push(customer?.email, "email");
 
   // 3. This client's other saved platforms (NEVER passwords!)
   (items || []).forEach((it) => {
-    const src = it.name || "Saved Platform";
-    push(it.credentials?.username, src);
-    push(it.credentials?.loginUrl, src);
+    push(it.credentials?.username, inferKindFromKey("username", it.credentials?.username));
+    push(it.credentials?.loginUrl, "url");
     const setup = it.setup || {};
     Object.entries(setup).forEach(([k, v]) => {
       if (k === "hostingPassword" || k === "domainOwnership" || k === "hostingOwnership") return;
-      push(v, src);
+      push(v, inferKindFromKey(k, v));
     });
   });
 
@@ -695,6 +731,7 @@ function SmartSuggestInput({
   onChange,
   suggestions = [],
   universalValues = [],
+  kind = "text",
   placeholder = "",
   multiline = false,
   maxLength,
@@ -720,13 +757,32 @@ function SmartSuggestInput({
   const query = current.trim().toLowerCase();
 
   const matches = useMemo(() => {
-    if (!focused || !query) return [];
+    if (!focused) return [];
     const combined = [
       ...suggestions,
-      ...universalValues.map((v) => ({ value: v, source: "Universal" })),
+      ...universalValues.map((v) => ({ value: v, kind })),
     ];
-    const prefix = [];
-    const contains = [];
+
+    // On empty click/focus: show only values matching this field's kind (or top client values for generic text)
+    if (!query) {
+      const seenEmpty = new Set();
+      const filtered = [];
+      combined.forEach((item) => {
+        const val = String(item.value || "").trim();
+        if (!val) return;
+        if (kind !== "text" && item.kind !== kind) return;
+        const lower = val.toLowerCase();
+        if (seenEmpty.has(lower)) return;
+        seenEmpty.add(lower);
+        filtered.push(item);
+      });
+      return filtered.slice(0, 6);
+    }
+
+    const prefixSameKind = [];
+    const prefixOther = [];
+    const containsSameKind = [];
+    const containsOther = [];
     const seen = new Set();
 
     combined.forEach((item) => {
@@ -734,17 +790,19 @@ function SmartSuggestInput({
       if (!val) return;
       const lower = val.toLowerCase();
       if (lower === query || seen.has(lower)) return;
+      const sameKind = kind !== "text" && item.kind === kind;
+
       if (lower.startsWith(query)) {
         seen.add(lower);
-        prefix.push(item);
+        (sameKind ? prefixSameKind : prefixOther).push(item);
       } else if (lower.includes(query)) {
         seen.add(lower);
-        contains.push(item);
+        (sameKind ? containsSameKind : containsOther).push(item);
       }
     });
 
-    return [...prefix, ...contains].slice(0, 5);
-  }, [focused, query, suggestions, universalValues]);
+    return [...prefixSameKind, ...prefixOther, ...containsSameKind, ...containsOther].slice(0, 6);
+  }, [focused, query, suggestions, universalValues, kind]);
 
   const ghostSuggestion = useMemo(() => {
     if (multiline || !focused || !current || matches.length === 0) return "";
@@ -860,25 +918,98 @@ function SmartSuggestInput({
                   e.preventDefault();
                   acceptValue(item.value);
                 }}
-                className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-[13px] transition ${
+                className={`flex w-full items-center px-3 py-2 text-left text-[13px] transition ${
                   idx === activeIdx ? "bg-slate-900 text-white" : "text-slate-800 hover:bg-slate-100"
                 }`}
               >
                 <span className="truncate font-medium">{item.value}</span>
-                <span
-                  className={`shrink-0 rounded-full px-2 py-0.5 text-[13px] ${
-                    idx === activeIdx
-                      ? "bg-slate-700 text-slate-100"
-                      : item.source === "Universal"
-                        ? "bg-amber-50 text-amber-800"
-                        : "bg-indigo-50 text-indigo-700"
-                  }`}
-                >
-                  {item.source}
-                </span>
               </button>
             ))}
           </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function DbOptionSelect({ value, options = [], onChange, onAddOption, placeholder = "Select One" }) {
+  const [adding, setAdding] = useState(false);
+  const [customInput, setCustomInput] = useState("");
+  const [savingOpt, setSavingOpt] = useState(false);
+
+  const mergedOptions = useMemo(() => {
+    const clean = [...options];
+    const v = String(value || "").trim();
+    if (v && !clean.some((opt) => opt.toLowerCase() === v.toLowerCase())) {
+      clean.unshift(v);
+    }
+    return clean;
+  }, [options, value]);
+
+  const handleCreate = async () => {
+    const clean = customInput.trim();
+    if (!clean) return;
+    try {
+      setSavingOpt(true);
+      const savedName = await onAddOption(clean);
+      onChange(savedName || clean);
+      setCustomInput("");
+      setAdding(false);
+    } finally {
+      setSavingOpt(false);
+    }
+  };
+
+  return (
+    <div className="space-y-2">
+      <select
+        value={value || ""}
+        onChange={(e) => {
+          if (e.target.value === "__add_custom__") {
+            setAdding(true);
+            return;
+          }
+          onChange(e.target.value);
+        }}
+        className={inputCls}
+      >
+        <option value="">{placeholder}</option>
+        {mergedOptions.map((opt) => (
+          <option key={opt} value={opt}>
+            {opt}
+          </option>
+        ))}
+        <option value="__add_custom__">+ Add Custom...</option>
+      </select>
+
+      {adding ? (
+        <div className="flex items-center gap-2 rounded-xl border border-slate-300 bg-slate-50 p-2">
+          <input
+            type="text"
+            value={customInput}
+            onChange={(e) => setCustomInput(e.target.value)}
+            placeholder="Enter new option"
+            className="flex-1 rounded-lg border border-slate-400 bg-white px-2.5 py-1.5 text-[13px] text-slate-900 focus:border-slate-700 focus:outline-none"
+            autoFocus
+          />
+          <button
+            type="button"
+            disabled={savingOpt}
+            onClick={handleCreate}
+            className="rounded-lg bg-slate-900 px-3 py-1.5 text-[13px] font-semibold text-white hover:bg-slate-800 disabled:opacity-60"
+          >
+            {savingOpt ? "Saving…" : "Add"}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setAdding(false);
+              setCustomInput("");
+            }}
+            className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-[13px] font-semibold text-slate-700 hover:bg-slate-100"
+          >
+            Cancel
+          </button>
         </div>
       ) : null}
     </div>
@@ -1133,6 +1264,26 @@ export default function ClientSetupWorkspacePanel({
   const [sending, setSending] = useState(false);
   const [showHostingPassword, setShowHostingPassword] = useState(false);
 
+  // Database-backed dropdown options (categories, hosting providers, domain partners)
+  const [setupOptions, setSetupOptions] = useState({
+    business_category: UNIVERSAL_FIELD_SUGGESTIONS.business_category || [
+      "Dental Clinic",
+      "Healthcare / Clinic",
+      "Salon & Spa",
+      "Real Estate",
+      "Education / Coaching",
+      "Restaurant / Cafe",
+      "Retail / Boutique",
+      "IT / Software",
+      "Fitness / Gym",
+      "CA / Legal / Consulting",
+      "E-Commerce",
+      "Digital Agency",
+    ],
+    hosting_provider: UNIVERSAL_FIELD_SUGGESTIONS.hostingProvider,
+    domain_partner: DOMAIN_PARTNERS.filter((d) => d.name !== "Other").map((d) => d.name),
+  });
+
   // Portal password reset inside View modal
   const [showResetBox, setShowResetBox] = useState(false);
 
@@ -1143,10 +1294,25 @@ export default function ClientSetupWorkspacePanel({
     if (!customerId) return;
     try {
       setLoading(true);
-      const [credsRes, profileRes] = await Promise.all([
+      const [credsRes, profileRes, optionsRes] = await Promise.all([
         apiJson(`${SummaryApi.adminClientVaultCredentials.url}/${customerId}/vault-credentials`),
         apiJson(`${SummaryApi.adminClientVaultCredentials.url}/${customerId}/business-profile`).catch(() => ({ data: {} })),
+        apiJson(SummaryApi.adminSetupOptions.url).catch(() => ({ data: null })),
       ]);
+
+      if (optionsRes?.data) {
+        setSetupOptions((prev) => ({
+          business_category: optionsRes.data.business_category?.length
+            ? optionsRes.data.business_category
+            : prev.business_category,
+          hosting_provider: optionsRes.data.hosting_provider?.length
+            ? optionsRes.data.hosting_provider
+            : prev.hosting_provider,
+          domain_partner: optionsRes.data.domain_partner?.length
+            ? optionsRes.data.domain_partner
+            : prev.domain_partner,
+        }));
+      }
 
       const rows = (credsRes.data || []).map((row) => ({
         _id: row.id,
@@ -1219,9 +1385,41 @@ export default function ClientSetupWorkspacePanel({
   );
 
   const clientSuggestionPool = useMemo(
-    () => buildClientSuggestionPool(master, items, customer),
-    [master, items, customer]
+    () => buildClientSuggestionPool(master, masterDraft, items, customer),
+    [master, masterDraft, items, customer]
   );
+
+  const handleCreateSetupOption = useCallback(async (type, name) => {
+    const clean = String(name || "").trim();
+    if (!clean) return "";
+    try {
+      const res = await apiJson(SummaryApi.adminSetupOptions.url, {
+        method: "POST",
+        body: JSON.stringify({ type, name: clean }),
+      });
+      const savedName = res?.data?.name || clean;
+      setSetupOptions((prev) => {
+        const list = prev[type] || [];
+        if (list.some((x) => x.toLowerCase() === savedName.toLowerCase())) return prev;
+        return { ...prev, [type]: [...list, savedName] };
+      });
+      toast.success(`Added "${savedName}"`);
+      return savedName;
+    } catch (err) {
+      toast.error(err.message || "Could not save option");
+      return clean;
+    }
+  }, []);
+
+  const allDomainPartners = useMemo(() => {
+    const baseNames = new Set(DOMAIN_PARTNERS.map((d) => d.name.toLowerCase()));
+    const extras = (setupOptions.domain_partner || [])
+      .filter((name) => !baseNames.has(String(name).toLowerCase()))
+      .map((name) => ({ name, loginUrl: "", needsUsername: true }));
+    const withoutOther = DOMAIN_PARTNERS.filter((d) => d.name !== "Other");
+    const other = DOMAIN_PARTNERS.find((d) => d.name === "Other");
+    return [...withoutOther, ...extras, ...(other ? [other] : [])];
+  }, [setupOptions.domain_partner]);
 
   const openAddModal = () => {
     setSelectedType("");
@@ -1309,12 +1507,20 @@ export default function ClientSetupWorkspacePanel({
         delete cleanSetup.domainPartnerChoice;
         delete cleanSetup.domainPartnerCustom;
         delete cleanSetup.domainEmail;
-      } else if (setupDraft.domainOwnership === "client") {
+      if (setupDraft.domainOwnership === "client") {
         const chosenPartner =
           setupDraft.domainPartnerChoice === "Other"
             ? String(setupDraft.domainPartnerCustom || "").trim()
             : String(setupDraft.domainPartnerChoice || "").trim();
-        if (chosenPartner) cleanSetup.domainPartner = chosenPartner;
+        if (chosenPartner) {
+          cleanSetup.domainPartner = chosenPartner;
+          if (
+            setupDraft.domainPartnerChoice === "Other" &&
+            !allDomainPartners.some((d) => d.name.toLowerCase() === chosenPartner.toLowerCase())
+          ) {
+            handleCreateSetupOption("domain_partner", chosenPartner);
+          }
+        }
       }
       if (hostingIsAgency) {
         cleanSetup.hostingUsername = "";
@@ -1923,6 +2129,7 @@ export default function ClientSetupWorkspacePanel({
                               Main Domain / Provider
                             </span>
                             <SmartSuggestInput
+                              kind="url"
                               value={setupDraft.domainPartner || ""}
                               onChange={(val) => setSetupDraft((p) => ({ ...p, domainPartner: val }))}
                               suggestions={clientSuggestionPool}
@@ -1960,7 +2167,7 @@ export default function ClientSetupWorkspacePanel({
                             value={setupDraft.domainPartnerChoice || ""}
                             onChange={(e) => {
                               const partnerName = e.target.value;
-                              const meta = DOMAIN_PARTNERS.find((dp) => dp.name === partnerName);
+                              const meta = allDomainPartners.find((dp) => dp.name === partnerName);
                               setSetupDraft((p) => ({
                                 ...p,
                                 domainPartnerChoice: partnerName,
@@ -1979,7 +2186,7 @@ export default function ClientSetupWorkspacePanel({
                             className={inputCls}
                           >
                             <option value="">Select Domain Partner</option>
-                            {DOMAIN_PARTNERS.map((dp) => (
+                            {allDomainPartners.map((dp) => (
                               <option key={dp.name} value={dp.name}>
                                 {dp.name}
                               </option>
@@ -2015,6 +2222,7 @@ export default function ClientSetupWorkspacePanel({
                                 Registered Email ID
                               </span>
                               <SmartSuggestInput
+                                kind="email"
                                 name="client_domain_email_field"
                                 value={setupDraft.domainEmail || ""}
                                 onChange={(nextEmail) => {
@@ -2149,25 +2357,24 @@ export default function ClientSetupWorkspacePanel({
 
                     {setupDraft.hostingOwnership ? (
                       <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                        <label className="block">
+                        <div className="block">
                           <span className="mb-1 block text-[13px] font-semibold text-slate-800">
                             Hosting Company / Provider
                           </span>
-                          <SmartSuggestInput
+                          <DbOptionSelect
                             value={setupDraft.hostingProvider || ""}
-                            onChange={(val) =>
-                              setSetupDraft((p) => ({ ...p, hostingProvider: val }))
-                            }
-                            suggestions={clientSuggestionPool}
-                            universalValues={UNIVERSAL_FIELD_SUGGESTIONS.hostingProvider}
-                            placeholder="e.g. Vercel, Hostinger, Render, cPanel"
+                            options={setupOptions.hosting_provider}
+                            onChange={(val) => setSetupDraft((p) => ({ ...p, hostingProvider: val }))}
+                            onAddOption={(name) => handleCreateSetupOption("hosting_provider", name)}
+                            placeholder="Select Hosting Provider"
                           />
-                        </label>
+                        </div>
                         <label className="block">
                           <span className="mb-1 block text-[13px] font-semibold text-slate-800">
                             Hosting Link / Panel URL
                           </span>
                           <SmartSuggestInput
+                            kind="url"
                             value={setupDraft.hostingUrl || ""}
                             onChange={(val) =>
                               setSetupDraft((p) => ({ ...p, hostingUrl: val }))
@@ -2181,6 +2388,7 @@ export default function ClientSetupWorkspacePanel({
                             Registered Email / Account
                           </span>
                           <SmartSuggestInput
+                            kind="email"
                             value={setupDraft.hostingEmail || ""}
                             onChange={(val) =>
                               setSetupDraft((p) => ({ ...p, hostingEmail: val }))
@@ -2371,6 +2579,7 @@ export default function ClientSetupWorkspacePanel({
                           </select>
                         ) : (
                           <SmartSuggestInput
+                            kind={inferKindFromKey(field.key)}
                             multiline={Boolean(field.multiline)}
                             maxLength={field.maxLength}
                             value={val}
@@ -2483,21 +2692,48 @@ export default function ClientSetupWorkspacePanel({
                               value={masterDraft[field.key] || ""}
                               onChange={(val) => setMasterDraft((p) => ({ ...p, [field.key]: val }))}
                             />
-                          ) : field.multiline ? (
-                            <textarea
-                              rows={2}
+                          ) : field.type === "dbOption" ? (
+                            <DbOptionSelect
                               value={masterDraft[field.key] || ""}
-                              onChange={(e) => setMasterDraft((p) => ({ ...p, [field.key]: e.target.value }))}
-                              placeholder={field.placeholder}
-                              className={inputCls}
+                              options={setupOptions[field.optionType] || []}
+                              onChange={(val) => setMasterDraft((p) => ({ ...p, [field.key]: val }))}
+                              onAddOption={(name) => handleCreateSetupOption(field.optionType, name)}
+                              placeholder={field.placeholder || "Select One"}
                             />
+                          ) : field.type === "date" ? (
+                            <div className="space-y-1.5">
+                              <input
+                                type="date"
+                                value={masterDraft[field.key] || ""}
+                                onChange={(e) => setMasterDraft((p) => ({ ...p, [field.key]: e.target.value }))}
+                                className={inputCls}
+                              />
+                              {(() => {
+                                const dobCandidate = clientSuggestionPool.find(
+                                  (s) => s.kind === "dob" && toIsoDob(s.value) && toIsoDob(s.value) !== masterDraft[field.key]
+                                );
+                                if (!dobCandidate) return null;
+                                return (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setMasterDraft((p) => ({ ...p, [field.key]: toIsoDob(dobCandidate.value) }))
+                                    }
+                                    className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-[13px] font-medium text-indigo-800 hover:bg-indigo-100"
+                                  >
+                                    Use {dobCandidate.value}
+                                  </button>
+                                );
+                              })()}
+                            </div>
                           ) : (
-                            <input
-                              type={field.type || "text"}
+                            <SmartSuggestInput
+                              kind={field.kind || inferKindFromKey(field.key)}
+                              multiline={Boolean(field.multiline)}
                               value={masterDraft[field.key] || ""}
-                              onChange={(e) => setMasterDraft((p) => ({ ...p, [field.key]: e.target.value }))}
+                              onChange={(val) => setMasterDraft((p) => ({ ...p, [field.key]: val }))}
+                              suggestions={clientSuggestionPool}
                               placeholder={field.placeholder}
-                              className={inputCls}
                             />
                           )}
                         </div>

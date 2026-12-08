@@ -915,6 +915,10 @@ const SummaryApi = {
         url: `${backendDomain}/api/admin/credential-platforms`,
         method: "get"
     },
+    adminSetupOptions: {
+        url: `${backendDomain}/api/admin/setup-options`,
+        method: "get"
+    },
     adminClientVaultCredentials: {
         url: `${backendDomain}/api/admin/clients`,
         method: "get"
