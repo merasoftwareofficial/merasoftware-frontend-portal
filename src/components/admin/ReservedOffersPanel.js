@@ -152,17 +152,23 @@ function PackageStarts({ rows, onDone }) {
   );
 }
 
-export default function ReservedOffersPanel({ customerId, projects = [], projectId = '', compact = false, onChanged }) {
+export default function ReservedOffersPanel({ customerId, projects = [], projectId = '', compact = false, modal = false, onChanged }) {
   const [rows, setRows] = useState(null);
+  const [deletedRows, setDeletedRows] = useState([]);
   const [starts, setStarts] = useState([]);
   const [error, setError] = useState('');
   const [open, setOpen] = useState({});
+  const [panelTab, setPanelTab] = useState('offers');
+  const [selectedIds, setSelectedIds] = useState([]);
+  const [deleting, setDeleting] = useState(false);
   const load = useCallback(async () => {
     try {
       const response = await fetch(`${SummaryApi.offerReservations.url}/user/${customerId}`, { credentials: 'include', cache: 'no-store' });
       const result = await response.json();
       if (!response.ok || !result.success) throw new Error(result.message || 'Reserved offers could not be loaded');
-      setRows(result.data.reservations || []); setError('');
+      setRows(result.data.reservations || []);
+      setDeletedRows(result.data.deletedReservations || []);
+      setError('');
     } catch (err) { setError(err.message); }
     // Package start requests are optional here: an older backend without them simply shows none.
     if (projectId) { setStarts([]); return; }
@@ -173,28 +179,72 @@ export default function ReservedOffersPanel({ customerId, projects = [], project
     } catch { setStarts([]); }
   }, [customerId, projectId]);
   useEffect(() => { if (customerId) void load(); }, [customerId, load]);
-  const done = () => { setOpen({}); void load(); if (onChanged) onChanged(); };
+  const done = () => { setOpen({}); setSelectedIds([]); void load(); if (onChanged) onChanged(); };
   if (error) return <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>;
   const visibleRows = projectId
     ? (rows || []).filter(row => !row.reuseNeedsReview && row.status !== 'confirmed' && row.resolution !== 'force_applied' && (!row.projectId || String(row.projectId) === String(projectId)))
     : (rows || []);
   const visibleStarts = projectId ? [] : starts;
-  if (!visibleRows.length && !visibleStarts.length) return null;
+  if (!modal && !visibleRows.length && !visibleStarts.length) return null;
   const toggle = (id, form) => setOpen(current => ({ ...current, [id]: current[id] === form ? null : form }));
+  const isDeletable = row => !projectId && !row.confirmedAt && !row.projectId && row.status === 'expired';
+  const deletableIds = visibleRows.filter(isDeletable).map(row => row.id);
+  const toggleSelect = id => setSelectedIds(cur => cur.includes(id) ? cur.filter(item => item !== id) : [...cur, id]);
+  const deleteIds = async ids => {
+    if (!ids.length) return;
+    setDeleting(true);
+    try {
+      await post('/delete', { ids });
+      toast.success(ids.length === 1 ? 'Expired offer deleted.' : `${ids.length} expired offers deleted.`);
+      done();
+    } catch (err) { toast.error(err.message); }
+    finally { setDeleting(false); }
+  };
 
   const listContent = (
     <div className={compact || projectId ? 'pt-3' : ''}>
+      {!projectId && deletableIds.length > 0 && (
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
+          <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-700">
+            <input
+              type="checkbox"
+              checked={deletableIds.length > 0 && deletableIds.every(id => selectedIds.includes(id))}
+              onChange={e => setSelectedIds(e.target.checked ? deletableIds : [])}
+            />
+            Select all expired ({deletableIds.length})
+          </label>
+          <button
+            type="button"
+            disabled={deleting || selectedIds.length === 0}
+            onClick={() => deleteIds(selectedIds)}
+            className="rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-rose-700 disabled:opacity-40"
+          >
+            {deleting ? 'Deleting…' : `Delete Selected (${selectedIds.length})`}
+          </button>
+        </div>
+      )}
       {visibleStarts.length > 0 && <PackageStarts rows={visibleStarts} onDone={done} />}
-      {visibleRows.length > 0 && (
+      {visibleRows.length > 0 ? (
         <ul className="divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white">
           {visibleRows.map(row => {
             const canExtend = !row.reuseNeedsReview && !row.confirmedAt && row.status !== 'confirmed' && (!row.resolution || row.resolution === 'unchanged');
             const canForce = !row.reuseNeedsReview && row.status !== 'confirmed' && row.resolution !== 'force_applied';
+            const canDelete = isDeletable(row);
             const project = projects.find(item => String(item._id) === row.projectId);
             return (
               <li key={row.id} className="p-4">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <p className="text-sm font-semibold text-slate-900">{row.title} · {inr(row.reservedPrice)}</p>
+                  <div className="flex items-center gap-2.5">
+                    {canDelete && (
+                      <input
+                        type="checkbox"
+                        aria-label={`Select ${row.title}`}
+                        checked={selectedIds.includes(row.id)}
+                        onChange={() => toggleSelect(row.id)}
+                      />
+                    )}
+                    <p className="text-sm font-semibold text-slate-900">{row.title} · {inr(row.reservedPrice)}</p>
+                  </div>
                   <span className="text-xs font-medium text-slate-500">{STATUS[row.status] || row.status}</span>
                 </div>
                 <p className="mt-1 text-xs text-slate-600">Reserved {ist(row.reservedAt)} · {row.status === 'start_requested'
@@ -209,6 +259,7 @@ export default function ReservedOffersPanel({ customerId, projects = [], project
                 <div className="mt-2.5 flex flex-wrap gap-2">
                   {canExtend && <button type="button" onClick={() => toggle(row.id, 'extend')} className="rounded-lg border border-slate-300 bg-white px-3 py-1 text-xs font-semibold text-slate-800 hover:bg-slate-50">Extend deadline</button>}
                   {canForce && <button type="button" onClick={() => toggle(row.id, 'force')} className="rounded-lg border border-slate-300 bg-white px-3 py-1 text-xs font-semibold text-slate-900 hover:bg-slate-50">Apply reserved price…</button>}
+                  {canDelete && <button type="button" disabled={deleting} onClick={() => deleteIds([row.id])} className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-100 disabled:opacity-50">Delete</button>}
                 </div>
                 {open[row.id] === 'extend' && <ExtendForm row={row} onDone={done} />}
                 {open[row.id] === 'force' && <ForceApplyForm row={row} projects={projects} fixedProjectId={projectId} onDone={done} />}
@@ -216,9 +267,57 @@ export default function ReservedOffersPanel({ customerId, projects = [], project
             );
           })}
         </ul>
-      )}
+      ) : modal && !visibleStarts.length ? (
+        <p className="rounded-xl border border-slate-200 bg-slate-50 p-6 text-center text-sm text-slate-500">No active or expired reserved offers for this client.</p>
+      ) : null}
     </div>
   );
+
+  if (modal) {
+    return (
+      <div>
+        <div className="mb-4 inline-flex rounded-lg border border-slate-200 bg-slate-50 p-1" role="tablist" aria-label="Client offers tabs">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={panelTab === 'offers'}
+            onClick={() => setPanelTab('offers')}
+            className={`rounded-md px-3 py-1.5 text-xs font-semibold transition ${panelTab === 'offers' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}
+          >
+            Offers ({visibleRows.length + visibleStarts.length})
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={panelTab === 'deleted'}
+            onClick={() => setPanelTab('deleted')}
+            className={`rounded-md px-3 py-1.5 text-xs font-semibold transition ${panelTab === 'deleted' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}
+          >
+            Deleted ({deletedRows.length})
+          </button>
+        </div>
+        {panelTab === 'offers' ? listContent : (
+          deletedRows.length > 0 ? (
+            <ul className="divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white">
+              {deletedRows.map(row => (
+                <li key={row.id} className="p-4">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <p className="text-sm font-semibold text-slate-900">{row.title} · {inr(row.reservedPrice)}</p>
+                    <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600">Deleted</span>
+                  </div>
+                  <p className="mt-1 text-xs text-slate-500">
+                    Reserved {ist(row.reservedAt)} · Deleted {ist(row.deletedAt)}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="rounded-xl border border-slate-200 bg-slate-50 p-6 text-center text-sm text-slate-500">No deleted offers.</p>
+          )
+        )}
+      </div>
+    );
+  }
 
   if (projectId) {
     return (

@@ -27,10 +27,10 @@ import {
   Download,
   Share2,
   Ban,
-  Globe,
   Info,
   MoreHorizontal,
   Plus,
+  ExternalLink,
 } from "lucide-react";
 import SummaryApi from "../common";
 import displayINRCurrency from "../helpers/displayCurrency";
@@ -46,7 +46,7 @@ import AdminWorkspaceShell, { AdminWorkspaceHeader } from "../components/admin/A
 import { leadStatusLabel } from "../helpers/leadStatuses";
 import AdminWorkspaceTabs from "../components/admin/AdminWorkspaceTabs";
 import AdminProjectCheckpointDetail from "../components/admin/AdminProjectCheckpointDetail";
-import PortfolioSourceSettings from "../components/admin/PortfolioSourceSettings";
+import PortfolioSourceSettings, { getSafeProjectUrl } from "../components/admin/PortfolioSourceSettings";
 import WebsitePreviewPanel from "../components/WebsitePreviewPanel";
 import ClientSubmissionsPanel from "../components/admin/ClientSubmissionsPanel";
 import ClientSetupWorkspacePanel from "../components/admin/ClientSetupWorkspacePanel";
@@ -79,11 +79,9 @@ const OVERVIEW_TAB = { id: "overview", label: "Client Profile", active: true };
 // existing links keep working; old ?tab=plans / upload-links / deleted-projects redirect here.
 const PROJECTS_TAB = { id: "projects", label: "Projects & Plans", active: true };
 const PAYMENTS_TAB = { id: "payments", label: "Wallet & Ledger", active: true };
-const DOCUMENTS_TAB = { id: "documents", label: "Documents", active: true };
 
-// Consolidated 4-tab layout: Projects & Plans (with per-project Payments, Uploads & Links, Website,
-// and Deleted filter), Wallet & Ledger (account-level wallet & general ledger), Documents, Client Profile.
-const WORKSPACE_TABS = [PROJECTS_TAB, PAYMENTS_TAB, DOCUMENTS_TAB, OVERVIEW_TAB];
+// Consolidated 3-tab layout: Projects & Plans, Wallet & Ledger, Client Profile (includes Credentials, Documents & Work History).
+const WORKSPACE_TABS = [PROJECTS_TAB, PAYMENTS_TAB, OVERVIEW_TAB];
 
 const safeDateTime = (value) => {
   if (!value) return null;
@@ -449,6 +447,7 @@ const AdminClientWorkspace = () => {
 
 
   const [documentUploading, setDocumentUploading] = useState(false);
+  const [offersModalOpen, setOffersModalOpen] = useState(false);
 
 
 
@@ -1061,7 +1060,7 @@ const AdminClientWorkspace = () => {
 
   const accessResource = useResource(activeTab === 'overview' && customerId ? `${SummaryApi.clientCredentials.url}/${customerId}/credentials` : null, setAccessData);
   const { loading: accessLoading, error: accessError, refresh: loadAccessData } = accessResource;
-  const documentsResource = useResource(activeTab === 'documents' && customerId ? `${SummaryApi.adminClientDocuments.url}/${customerId}/documents` : null, next => setDocumentsList(next?.documents || []));
+  const documentsResource = useResource(activeTab === 'overview' && customerId ? `${SummaryApi.adminClientDocuments.url}/${customerId}/documents` : null, next => setDocumentsList(next?.documents || []));
   const { loading: documentsLoading, error: documentsError, refresh: loadDocuments } = documentsResource;
 
   const linkOwner = useRef(customerId); linkOwner.current = customerId;
@@ -1211,6 +1210,7 @@ const AdminClientWorkspace = () => {
       toast.success("Document uploaded");
       // Refresh the timeline from the source of truth.
       await loadDocuments();
+      setWorkHistoryRefreshKey((k) => k + 1);
     } catch (err) {
       toast.error(err.message || "Failed to upload document");
     } finally {
@@ -1398,7 +1398,7 @@ const AdminClientWorkspace = () => {
     } else if (activeTab === "deleted-projects") {
       setWorkListType("deleted");
       setWorkspaceParams({ tab: "projects" }, { replace: true });
-    } else if (activeTab === "access") {
+    } else if (activeTab === "access" || activeTab === "documents") {
       setWorkspaceParams({ tab: "overview" }, { replace: true });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1477,6 +1477,7 @@ const AdminClientWorkspace = () => {
               {customer?.leadId ? (
                 <button type="button" onClick={() => navigate(`/admin-panel/leads/${customer.leadId}`)} className="rounded-xl border border-white/20 px-3 py-2 text-sm font-semibold text-white hover:bg-white/10">View Lead</button>
               ) : null}
+              <button type="button" onClick={() => setOffersModalOpen(true)} className="rounded-xl border border-white/20 px-3 py-2 text-sm font-semibold text-white hover:bg-white/10">Offers</button>
               <AdminInfoPill label="Joined" value={dataLoading && !client ? "..." : createdAt} variant="dark" />
             </>
           }
@@ -1562,7 +1563,17 @@ const AdminClientWorkspace = () => {
               onActivityChanged={() => setWorkHistoryRefreshKey((k) => k + 1)}
             />
 
-            {/* 3. Work History (Dynamic SSOT 1-Line Activity Timeline) */}
+            {/* 3. Documents (Merged into Client Profile) */}
+            <ClientDocumentsPanel
+              documents={documentsList}
+              loading={documentsLoading}
+              error={documentsError}
+              uploading={documentUploading}
+              onUpload={handleUploadDocument}
+              formatDateTime={formatDateTime}
+            />
+
+            {/* 4. Work History (Dynamic SSOT 1-Line Activity Timeline — always last) */}
             <ClientWorkHistoryPanel
               customerId={customerId}
               refreshKey={workHistoryRefreshKey}
@@ -1876,8 +1887,6 @@ const AdminClientWorkspace = () => {
                 }}
               />
               )}
-              {/* Compact collapsible summary of reservations & package start requests */}
-              <ReservedOffersPanel compact customerId={customerId} projects={projectOrders} onChanged={() => setWorkspaceRefreshKey((current) => current + 1)} />
               </>
             )}
           </section>
@@ -1914,17 +1923,6 @@ const AdminClientWorkspace = () => {
           )
         )}
 
-        {activeTab === "documents" && (
-          <ClientDocumentsPanel
-            documents={documentsList}
-            loading={documentsLoading}
-            error={documentsError}
-            uploading={documentUploading}
-            onUpload={handleUploadDocument}
-            formatDateTime={formatDateTime}
-          />
-        )}
-
         {fetchError ? (
           <div className="mt-5 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
             {fetchError}
@@ -1932,6 +1930,23 @@ const AdminClientWorkspace = () => {
         ) : null}
           </div>
       </AdminWorkspaceShell>
+
+        {offersModalOpen ? (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 px-4 py-6" onMouseDown={(event) => { if (event.target === event.currentTarget) setOffersModalOpen(false); }}>
+            <div role="dialog" aria-modal="true" aria-label="Client Reserved Offers" className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-[1.5rem] border border-slate-200 bg-white p-6 shadow-2xl">
+              <div className="mb-4 flex items-center justify-between gap-3 border-b border-slate-200 pb-3">
+                <div>
+                  <h3 className="text-lg font-bold text-slate-900">Client Offers</h3>
+                  <p className="mt-0.5 text-xs text-slate-500">Manage reserved offers, extend deadlines, or delete expired offers.</p>
+                </div>
+                <button type="button" onClick={() => setOffersModalOpen(false)} aria-label="Close" className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 text-slate-500 transition hover:bg-slate-50 hover:text-slate-700">
+                  <X size={16} />
+                </button>
+              </div>
+              <ReservedOffersPanel modal customerId={customerId} projects={projectOrders} onChanged={() => setWorkspaceRefreshKey((current) => current + 1)} />
+            </div>
+          </div>
+        ) : null}
 
         {cancelTarget ? (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 px-4 py-6">
@@ -4681,6 +4696,9 @@ const CreateProjectForClientForm = ({ clientName, customerId, onCancel, onCreate
   const matchingUsableReservations = selectedPackage
     ? usableReservations.filter(row => reservationMatchesPackage(row, selectedPackage))
     : [];
+  const nonMatchingUsableReservations = selectedPackage
+    ? usableReservations.filter(row => !reservationMatchesPackage(row, selectedPackage))
+    : [];
 
   const clientActivityValue = startRequestId ? `start:${startRequestId}` : "";
 
@@ -4812,6 +4830,15 @@ const CreateProjectForClientForm = ({ clientName, customerId, onCancel, onCreate
                   {matchingUsableReservations.map((row) => (
                     <option key={row.id} value={`res:${row.id}`}>
                       Reserved: {row.title} — {inr(row.reservedPrice)} ({row.status === "start_requested" ? "countdown paused" : `valid till ${indiaDate(row.deadline || row.expiresAt)}`})
+                    </option>
+                  ))}
+                </optgroup>
+              ) : null}
+              {nonMatchingUsableReservations.length > 0 ? (
+                <optgroup label="Other Reserved Offers (Not Compatible)">
+                  {nonMatchingUsableReservations.map((row) => (
+                    <option key={row.id} value={`incompatible:${row.id}`} disabled>
+                      {row.title} — {inr(row.reservedPrice)} (Not compatible with this package)
                     </option>
                   ))}
                 </optgroup>
@@ -5585,7 +5612,7 @@ const WorkspaceDetailSubpage = ({
   const nodeRowRefs = useRef({});
   const [previewState, setPreviewState] = useState(null);
   const [moreOpen, setMoreOpen] = useState(false);
-  const [popup, setPopup] = useState(null); // null | "portfolio" | "info"
+  const [popup, setPopup] = useState(null); // null | "info" | "website-url" | "website-zip"
   const moreRef = useRef(null);
   const [resetPreviewOpen, setResetPreviewOpen] = useState(false);
   const [resetStartingTitle, setResetStartingTitle] = useState("");
@@ -6095,6 +6122,7 @@ const WorkspaceDetailSubpage = ({
     </div>
   );
 
+  const safeProjectUrl = getSafeProjectUrl(item?.projectLink);
   const pendingPaymentsCount = workspaceLoading ? 0 : orderTransactions.filter((txn) => txn.status === "pending").length;
   const subTabClass = (active) => [
     "relative -mb-px border-b-2 px-3 py-2.5 text-sm font-semibold transition whitespace-nowrap",
@@ -6130,6 +6158,17 @@ const WorkspaceDetailSubpage = ({
               </p>
             </div>
             <div className="flex shrink-0 items-center gap-2">
+              {safeProjectUrl ? (
+                <a
+                  href={safeProjectUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+                >
+                  <ExternalLink size={14} />
+                  View Project
+                </a>
+              ) : null}
               {onCancel && item?.orderVisibility !== "cancelled" ? (
                 <button
                   type="button"
@@ -6200,9 +6239,9 @@ const WorkspaceDetailSubpage = ({
   const knownRow = ready || Boolean(item?.orderState);
   const progress = Math.max(0, Math.min(100, Number(item?.projectProgress) || 0));
   const newUploadsCount = ready ? Number(item?.newUploadsCount || 0) : 0;
-  const websiteStatus = previewState?.failed ? "" : !previewState?.loaded ? "" : previewState.visible ? " · Visible" : " · Hidden";
   const closeMoreThen = (action) => { setMoreOpen(false); action(); };
   const activeSubTab = view === "uploads" ? "uploads" : view === "website" ? "website" : "overview";
+  const isWebsitePopup = popup === "website-url" || popup === "website-zip";
 
   return (
     <div className="space-y-5">
@@ -6226,19 +6265,17 @@ const WorkspaceDetailSubpage = ({
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={() => onOpenView(activeSubTab === "website" ? null : "website")}
-            className={[
-              "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition",
-              activeSubTab === "website"
-                ? "border-slate-900 bg-slate-900 text-white"
-                : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50",
-            ].join(" ")}
-          >
-            <Globe size={14} />
-            {activeSubTab === "website" ? "Close Preview" : `Website Preview${websiteStatus}`}
-          </button>
+          {safeProjectUrl ? (
+            <a
+              href={safeProjectUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+            >
+              <ExternalLink size={14} />
+              View Project
+            </a>
+          ) : null}
 
           <div className="relative" ref={moreRef}>
             <button
@@ -6257,10 +6294,6 @@ const WorkspaceDetailSubpage = ({
                 <button type="button" role="menuitem" onClick={() => closeMoreThen(() => setPopup("info"))} className={`${moreItemClassName} text-slate-700 hover:bg-slate-100`}>
                   <Info size={15} />
                   Project Info
-                </button>
-                <button type="button" role="menuitem" onClick={() => closeMoreThen(() => setPopup("portfolio"))} className={`${moreItemClassName} text-slate-700 hover:bg-slate-100`}>
-                  <Globe size={15} />
-                  Portfolio Website
                 </button>
                 <div className="my-1 border-t border-slate-100" />
                 <button
@@ -6296,13 +6329,78 @@ const WorkspaceDetailSubpage = ({
           <button type="button" role="tab" aria-selected={activeSubTab === "uploads"} onClick={() => onOpenView("uploads")} className={subTabClass(activeSubTab === "uploads")}>
             Uploads &amp; Links{newUploadsCount > 0 ? <span className="ml-1.5 text-xs font-semibold text-amber-700">({newUploadsCount} new)</span> : null}
           </button>
+          <button type="button" role="tab" aria-selected={activeSubTab === "website"} onClick={() => onOpenView("website")} className={subTabClass(activeSubTab === "website")}>
+            Website{safeProjectUrl ? <span className="ml-1.5 text-xs font-semibold text-emerald-700">· Live</span> : null}
+          </button>
         </div>
       </div>
 
-      {/* Stays mounted while hidden: a running website upload must survive sub-tab switches. */}
-      <div hidden={activeSubTab !== "website"}>
-        <WebsitePreviewPanel key={`preview-${item._id}`} projectId={item._id} admin onState={setPreviewState} />
-      </div>
+      {activeSubTab === "website" ? (
+        <div className="rounded-xl border border-slate-200 bg-white p-5">
+          <div className="border-b border-slate-200 pb-3">
+            <h3 className="text-base font-bold text-slate-900">Website Information</h3>
+            <p className="mt-0.5 text-xs text-slate-500">Overview of the live website URL and private ZIP preview for this project.</p>
+          </div>
+          <div className="divide-y divide-slate-100">
+            <div className="flex flex-wrap items-center justify-between gap-4 py-4">
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Live Website URL</p>
+                {safeProjectUrl ? (
+                  <p className="mt-1 truncate text-sm font-medium text-slate-900">{safeProjectUrl}</p>
+                ) : (
+                  <p className="mt-1 text-sm text-slate-500">No website URL added yet.</p>
+                )}
+              </div>
+              <div className="flex shrink-0 flex-wrap items-center gap-2">
+                {safeProjectUrl ? (
+                  <a
+                    href={safeProjectUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+                  >
+                    <ExternalLink size={14} />
+                    Open Website
+                  </a>
+                ) : null}
+                <button
+                  type="button"
+                  onClick={() => setPopup("website-url")}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-slate-900 px-3 text-xs font-semibold text-white transition hover:bg-slate-800"
+                >
+                  <Pencil size={13} />
+                  {safeProjectUrl ? "Edit URL" : "Add URL"}
+                </button>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-4 py-4">
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Private ZIP Preview</p>
+                <p className="mt-1 text-sm font-medium text-slate-900">
+                  {previewState?.failed
+                    ? "Preview status unavailable"
+                    : !previewState?.loaded
+                    ? "Checking preview status…"
+                    : previewState.visible
+                    ? "Visible to client"
+                    : "Hidden from client"}
+                </p>
+              </div>
+              <div className="flex shrink-0 items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setPopup("website-zip")}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+                >
+                  <Upload size={14} />
+                  Upload / Manage ZIP
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       {activeSubTab === "uploads" ? uploadsSection : null}
 
@@ -6626,25 +6724,69 @@ const WorkspaceDetailSubpage = ({
         </div>
       ) : null}
 
-      {popup ? (
+      {/* Stays mounted while hidden so preview status loads and running ZIP uploads survive closing the modal. */}
+      <div
+        className={isWebsitePopup ? "fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4" : "hidden"}
+        onMouseDown={(event) => { if (event.target === event.currentTarget) setPopup(null); }}
+      >
+        <div role="dialog" aria-modal="true" aria-label="Website & Preview" className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-[1.5rem] bg-white p-6 shadow-2xl">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
+            <div>
+              <h3 className="text-lg font-bold text-slate-900">Website &amp; Preview</h3>
+              <p className="mt-0.5 text-xs text-slate-500">Save a live website URL or upload a static website ZIP for client preview.</p>
+            </div>
+            <button type="button" onClick={() => setPopup(null)} aria-label="Close" className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 text-slate-500 transition hover:bg-slate-50 hover:text-slate-700">
+              <X size={16} />
+            </button>
+          </div>
+          <div className="mt-4 inline-flex rounded-lg border border-slate-200 bg-slate-50 p-1" role="tablist" aria-label="Website options">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={popup === "website-url"}
+              onClick={() => setPopup("website-url")}
+              className={`rounded-md px-3 py-1.5 text-xs font-semibold transition ${
+                popup === "website-url" ? "bg-white text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              Website URL
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={popup === "website-zip"}
+              onClick={() => setPopup("website-zip")}
+              className={`rounded-md px-3 py-1.5 text-xs font-semibold transition ${
+                popup === "website-zip" ? "bg-white text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              Upload ZIP
+            </button>
+          </div>
+          <div className="mt-4" hidden={popup !== "website-url"}>
+            <PortfolioSourceSettings key={item._id} item={item} onSaved={onSoftRefresh} inline />
+          </div>
+          <div className="mt-4" hidden={popup !== "website-zip"}>
+            <WebsitePreviewPanel key={`preview-${item._id}`} projectId={item._id} admin embedded onState={setPreviewState} />
+          </div>
+        </div>
+      </div>
+
+      {popup === "info" ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4" onMouseDown={(event) => { if (event.target === event.currentTarget) setPopup(null); }}>
-          <div role="dialog" aria-modal="true" aria-label={popup === "info" ? "Project Info" : "Portfolio Website"} className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-[1.5rem] bg-white p-6 shadow-2xl">
+          <div role="dialog" aria-modal="true" aria-label="Project Info" className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-[1.5rem] bg-white p-6 shadow-2xl">
             <div className="flex items-center justify-between gap-3">
-              <h3 className="text-lg font-bold text-slate-900">{popup === "info" ? "Project Info" : "Portfolio Website & Screenshots"}</h3>
+              <h3 className="text-lg font-bold text-slate-900">Project Info</h3>
               <button type="button" onClick={() => setPopup(null)} aria-label="Close" className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 text-slate-500 transition hover:bg-slate-50 hover:text-slate-700">
                 <X size={16} />
               </button>
             </div>
-            {popup === "info" ? (
-              <div className="mt-4 space-y-4 text-sm text-slate-700">
-                <InfoLine label="Category" value={getCategoryLabel(item)} />
-                <InfoLine label="Current Phase" value={getProjectPhaseLabel(item)} />
-                <InfoLine label="Started" value={formatDateTime(item?.createdAt)} />
-                <InfoLine label="Last updated" value={formatDateTime(item?.updatedAt || item?.createdAt)} />
-              </div>
-            ) : (
-              <PortfolioSourceSettings key={item._id} item={item} onSaved={onSoftRefresh} inline />
-            )}
+            <div className="mt-4 space-y-4 text-sm text-slate-700">
+              <InfoLine label="Category" value={getCategoryLabel(item)} />
+              <InfoLine label="Current Phase" value={getProjectPhaseLabel(item)} />
+              <InfoLine label="Started" value={formatDateTime(item?.createdAt)} />
+              <InfoLine label="Last updated" value={formatDateTime(item?.updatedAt || item?.createdAt)} />
+            </div>
           </div>
         </div>
       ) : null}
