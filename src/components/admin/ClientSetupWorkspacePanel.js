@@ -431,12 +431,32 @@ const FIELD_SEMANTICS = {
     prefillFrom: ["master.businessEmail", "master.personalEmail", "customer.email"],
   },
   hostingUrl: { kinds: ["url"] },
-  domainPartner: { kinds: ["url", "text"] },
+  domainPartner: { kinds: ["none"] },
   profileLink: { kinds: ["url"] },
   bookingLink: { kinds: ["url"] },
   pageHandle: { kinds: ["handle", "url"] },
   handle: { kinds: ["handle"] },
   slug: { kinds: ["url", "handle"] },
+  shortBio: { kinds: ["bio"] },
+  bioOverride: { kinds: ["bio"] },
+  city: { kinds: ["city"] },
+  state: { kinds: ["state"] },
+  pincode: { kinds: ["pincode"] },
+  addressLine: { kinds: ["address"] },
+  secondaryCategories: { kinds: ["none"] },
+  keywords: { kinds: ["none"] },
+  specialties: { kinds: ["none"] },
+  businessManagerId: { kinds: ["none"] },
+  accountType: { kinds: ["none"] },
+  setupDetails: { kinds: ["none"] },
+  gstNumber: { kinds: ["none"] },
+  openingDate: { kinds: ["none"] },
+  servicesList: { kinds: ["none"] },
+  fullDescription: { kinds: ["none"] },
+  serviceAreas: { kinds: ["none"] },
+  companyType: { kinds: ["none"] },
+  companySize: { kinds: ["none"] },
+  channelNiche: { kinds: ["none"] },
 };
 
 function formatDisplayDob(iso) {
@@ -452,20 +472,40 @@ function toIsoDob(raw) {
 }
 
 function inferKindFromKey(key = "", val = "") {
-  const semantic = FIELD_SEMANTICS[key];
-  if (semantic?.kinds?.length) return semantic.kinds[0];
-  const k = String(key).toLowerCase();
-  if (k.includes("dob")) return "dob";
-  if (k.includes("email")) return "email";
-  if (k.includes("phone") || k.includes("whatsapp") || k.includes("otp")) return "phone";
-  if (k.includes("url") || k.includes("link") || k.includes("website") || k.includes("slug")) return "url";
-  if (k.includes("handle")) return "handle";
-  if (k.includes("name") || k.includes("owner") || k.includes("pagename") || k.includes("channelname")) return "name";
-  const v = String(val).trim();
-  if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return "email";
-  if (/^https?:\/\//i.test(v)) return "url";
-  if (v.startsWith("@")) return "handle";
-  if (/^\+?\d[\d\s-]{7,15}$/.test(v)) return "phone";
+  const v = String(val || "").trim();
+  const k = String(key || "").trim();
+
+  // 1. Value-first strict format classification (prevents non-emails from tagging as email, etc.)
+  if (v) {
+    if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return "email";
+    if (toIsoDob(v)) return "dob";
+    if (/^https?:\/\//i.test(v) || /^www\./i.test(v)) return "url";
+    if (/^@[^\s]+$/.test(v)) return "handle";
+    const digitsOnly = v.replace(/\D/g, "");
+    if (/^\+?[\d\s()-]{7,18}$/.test(v) && digitsOnly.length >= 7 && digitsOnly.length <= 15) {
+      return "phone";
+    }
+  }
+
+  // 2. Key-based classification when value is non-formatted text (or when resolving field target kind)
+  if (k === "shortBio" || k === "bioOverride") return "bio";
+  if (k === "city" || k === "state" || k === "pincode") return k;
+  if (k === "addressLine") return "address";
+
+  const semantic = FIELD_SEMANTICS[k];
+  if (semantic?.kinds?.length === 1) return semantic.kinds[0];
+
+  if (k === "username" && v) {
+    return /\s/.test(v) ? "name" : "handle";
+  }
+
+  const lower = k.toLowerCase();
+  if (lower.includes("dob")) return "dob";
+  if (lower.includes("email")) return v ? "text" : "email";
+  if (lower.includes("phone") || lower.includes("whatsapp") || lower.includes("otp")) return v ? "text" : "phone";
+  if (lower.includes("url") || lower.includes("link") || lower.includes("website") || lower.includes("slug")) return v ? "text" : "url";
+  if (lower.includes("handle")) return v ? "text" : "handle";
+  if (lower.includes("name") || lower.includes("owner") || lower.includes("pagename") || lower.includes("channelname")) return "name";
   return "text";
 }
 
@@ -731,11 +771,25 @@ function SmartSuggestInput({
 
   const matches = useMemo(() => {
     if (!focused) return [];
-    const allowAllOnEmpty = allowedKinds.length === 1 && allowedKinds[0] === "text";
-    const combined = [
-      ...suggestions.map((s) => ({ ...s, isClient: true })),
-      ...universalValues.map((v) => ({ value: v, kind: allowedKinds[0], label: "Preset", isClient: false })),
-    ];
+    const poolDisabled =
+      allowedKinds.length === 0 ||
+      (allowedKinds.length === 1 && (allowedKinds[0] === "none" || allowedKinds[0] === "text"));
+
+    const clientItems = poolDisabled
+      ? []
+      : suggestions
+          .filter((s) => allowedKinds.includes(s.kind))
+          .map((s) => ({ ...s, isClient: true }));
+
+    const presetItems = universalValues.map((v) => ({
+      value: v,
+      kind: allowedKinds[0] || "text",
+      label: "Preset",
+      isClient: false,
+    }));
+
+    const combined = [...clientItems, ...presetItems];
+    if (combined.length === 0) return [];
 
     if (!query) {
       const seenEmpty = new Set();
@@ -743,7 +797,6 @@ function SmartSuggestInput({
       combined.forEach((item) => {
         const val = String(item.value || "").trim();
         if (!val) return;
-        if (!allowAllOnEmpty && !allowedKinds.includes(item.kind)) return;
         const lower = val.toLowerCase();
         if (seenEmpty.has(lower)) return;
         seenEmpty.add(lower);
@@ -752,11 +805,9 @@ function SmartSuggestInput({
       return filtered.slice(0, 6);
     }
 
-    const prefixClientKind = [];
-    const prefixClientOther = [];
+    const prefixClient = [];
     const prefixUniversal = [];
-    const containsClientKind = [];
-    const containsClientOther = [];
+    const containsClient = [];
     const containsUniversal = [];
     const seen = new Set();
 
@@ -765,27 +816,17 @@ function SmartSuggestInput({
       if (!val) return;
       const lower = val.toLowerCase();
       if (lower === query || seen.has(lower)) return;
-      const sameKind = !allowAllOnEmpty && allowedKinds.includes(item.kind);
 
       if (lower.startsWith(query)) {
         seen.add(lower);
-        if (!item.isClient) prefixUniversal.push(item);
-        else (sameKind ? prefixClientKind : prefixClientOther).push(item);
+        (item.isClient ? prefixClient : prefixUniversal).push(item);
       } else if (lower.includes(query)) {
         seen.add(lower);
-        if (!item.isClient) containsUniversal.push(item);
-        else (sameKind ? containsClientKind : containsClientOther).push(item);
+        (item.isClient ? containsClient : containsUniversal).push(item);
       }
     });
 
-    return [
-      ...prefixClientKind,
-      ...prefixClientOther,
-      ...prefixUniversal,
-      ...containsClientKind,
-      ...containsClientOther,
-      ...containsUniversal,
-    ].slice(0, 6);
+    return [...prefixClient, ...prefixUniversal, ...containsClient, ...containsUniversal].slice(0, 6);
   }, [focused, query, suggestions, universalValues, allowedKinds]);
 
   const ghostMatch = useMemo(() => {
@@ -1410,12 +1451,12 @@ export default function ClientSetupWorkspacePanel({
     () =>
       buildClientKnowledge(
         master,
-        masterDraft,
+        masterModal?.editing ? masterDraft : null,
         items,
         customer,
         formModal ? { credsDraft, setupDraft } : null
       ),
-    [master, masterDraft, items, customer, formModal, credsDraft, setupDraft]
+    [master, masterModal, masterDraft, items, customer, formModal, credsDraft, setupDraft]
   );
 
   const handleSuggestionEntitySelect = useCallback(
