@@ -927,6 +927,10 @@ const SummaryApi = {
         url: `${backendDomain}/api/public/business-profile-form`,
         method: "get"
     },
+    adminBusinessProfileFieldLabels: {
+        url: `${backendDomain}/api/admin/business-profile-field-labels`,
+        method: "get"
+    },
     adminClientWorkHistory: {
         url: `${backendDomain}/api/admin/clients`,
         method: "get"

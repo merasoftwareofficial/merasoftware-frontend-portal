@@ -58,6 +58,19 @@ export const MASTER_SECTIONS = [
 
 export const BUSINESS_PROFILE_KEYS = MASTER_SECTIONS.flatMap((sec) => sec.fields.map((f) => f.key));
 
+export function getFieldLabel(field, fieldLabels = {}) {
+  if (!field) return "";
+  const custom = String(fieldLabels?.[field.key] || "").trim();
+  return custom || field.label || "";
+}
+
+export function getPlatformFieldLabel(platformKey, field, platformFieldLabels = {}) {
+  if (!field) return "";
+  const compositeKey = `${platformKey || "custom"}.${field.key}`;
+  const custom = String(platformFieldLabels?.[compositeKey] || "").trim();
+  return custom || field.label || "";
+}
+
 const DAYS_OF_WEEK = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 const TIME_SLOTS = (() => {
@@ -254,24 +267,32 @@ export function BusinessHoursPicker({ value, onChange }) {
         {DAYS_OF_WEEK.map((day) => {
           const item = schedule[day] || { open: false, from: bulkFrom, to: bulkTo, is24h: false };
           return (
-            <div key={day} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
-              <div className="flex items-center gap-2.5">
-                <span className="w-10 text-[13px] font-bold text-slate-800">{day}</span>
-                <button
-                  type="button"
-                  onClick={() => updateDay(day, { open: !item.open })}
-                  className={`rounded-lg border px-2.5 py-1 text-[13px] font-semibold transition ${
-                    item.open
-                      ? "border-emerald-300 bg-emerald-50 text-emerald-800"
-                      : "border-rose-300 bg-rose-50 text-rose-700"
-                  }`}
-                >
-                  {item.open ? "Open" : "Closed"}
-                </button>
-              </div>
+            <div key={day} className="px-3 py-2.5">
+              {/* Row 1: Checkbox + Day + Open/Closed | 24 Hours */}
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(item.open)}
+                    onChange={() => updateDay(day, { open: !item.open })}
+                    aria-label={`${day} open`}
+                    className="h-4 w-4 cursor-pointer rounded border-slate-400 accent-slate-900"
+                  />
+                  <span className="w-9 text-[13px] font-bold text-slate-800">{day}</span>
+                  <button
+                    type="button"
+                    onClick={() => updateDay(day, { open: !item.open })}
+                    className={`rounded-lg border px-2.5 py-0.5 text-[12px] font-semibold transition ${
+                      item.open
+                        ? "border-emerald-300 bg-emerald-50 text-emerald-800"
+                        : "border-rose-300 bg-rose-50 text-rose-700"
+                    }`}
+                  >
+                    {item.open ? "Open" : "Closed"}
+                  </button>
+                </div>
 
-              {item.open ? (
-                <div className="flex flex-wrap items-center gap-2">
+                {item.open ? (
                   <label className="inline-flex cursor-pointer items-center gap-1.5 text-[13px] font-medium text-slate-700">
                     <input
                       type="checkbox"
@@ -281,33 +302,35 @@ export function BusinessHoursPicker({ value, onChange }) {
                     />
                     <span>24 Hours</span>
                   </label>
-                  {!item.is24h ? (
-                    <>
-                      <select
-                        value={item.from}
-                        onChange={(e) => updateDay(day, { from: e.target.value })}
-                        className="rounded-lg border border-slate-400 bg-white px-2 py-1 text-[13px] text-slate-900 focus:border-slate-700 focus:outline-none"
-                      >
-                        {TIME_SLOTS.map((slot) => (
-                          <option key={`${day}_f_${slot}`} value={slot}>
-                            {slot}
-                          </option>
-                        ))}
-                      </select>
-                      <span className="text-[13px] text-slate-500">to</span>
-                      <select
-                        value={item.to}
-                        onChange={(e) => updateDay(day, { to: e.target.value })}
-                        className="rounded-lg border border-slate-400 bg-white px-2 py-1 text-[13px] text-slate-900 focus:border-slate-700 focus:outline-none"
-                      >
-                        {TIME_SLOTS.map((slot) => (
-                          <option key={`${day}_t_${slot}`} value={slot}>
-                            {slot}
-                          </option>
-                        ))}
-                      </select>
-                    </>
-                  ) : null}
+                ) : null}
+              </div>
+
+              {/* Row 2: Timing Dropdowns (clean symmetric row underneath) */}
+              {item.open && !item.is24h ? (
+                <div className="mt-2 grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+                  <select
+                    value={item.from}
+                    onChange={(e) => updateDay(day, { from: e.target.value })}
+                    className="w-full rounded-lg border border-slate-400 bg-white px-2.5 py-1.5 text-[13px] text-slate-900 focus:border-slate-700 focus:outline-none"
+                  >
+                    {TIME_SLOTS.map((slot) => (
+                      <option key={`${day}_f_${slot}`} value={slot}>
+                        {slot}
+                      </option>
+                    ))}
+                  </select>
+                  <span className="text-[13px] font-medium text-slate-500">to</span>
+                  <select
+                    value={item.to}
+                    onChange={(e) => updateDay(day, { to: e.target.value })}
+                    className="w-full rounded-lg border border-slate-400 bg-white px-2.5 py-1.5 text-[13px] text-slate-900 focus:border-slate-700 focus:outline-none"
+                  >
+                    {TIME_SLOTS.map((slot) => (
+                      <option key={`${day}_t_${slot}`} value={slot}>
+                        {slot}
+                      </option>
+                    ))}
+                  </select>
                 </div>
               ) : null}
             </div>

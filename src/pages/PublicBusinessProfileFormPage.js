@@ -6,6 +6,7 @@ import {
   MASTER_SECTIONS,
   inputCls,
   BusinessHoursPicker,
+  getFieldLabel,
 } from "../components/admin/businessProfileSchema";
 
 export default function PublicBusinessProfileFormPage() {
@@ -14,9 +15,11 @@ export default function PublicBusinessProfileFormPage() {
   const [errorMsg, setErrorMsg] = useState("");
   const [alreadySubmitted, setAlreadySubmitted] = useState(false);
   const [submittedSuccess, setSubmittedSuccess] = useState(false);
+  const [submitStats, setSubmitStats] = useState(null);
   const [clientName, setClientName] = useState("");
   const [selectedFields, setSelectedFields] = useState([]);
   const [categoryOptions, setCategoryOptions] = useState([]);
+  const [fieldLabels, setFieldLabels] = useState({});
   const [formValues, setFormValues] = useState({});
   const [customCategoryMode, setCustomCategoryMode] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -49,6 +52,7 @@ export default function PublicBusinessProfileFormPage() {
         setClientName(data.clientName || "Client");
         setSelectedFields(Array.isArray(data.selectedFields) ? data.selectedFields : []);
         setCategoryOptions(cats);
+        setFieldLabels(data.fieldLabels && typeof data.fieldLabels === "object" ? data.fieldLabels : {});
         setFormValues(initial);
         if (initial.category && !cats.some((c) => c.toLowerCase() === String(initial.category).toLowerCase())) {
           setCustomCategoryMode(true);
@@ -87,6 +91,7 @@ export default function PublicBusinessProfileFormPage() {
       if (!res.ok || json.success === false) {
         throw new Error(json.message || "Could not save your details");
       }
+      setSubmitStats(json.data || { allCompleted: true });
       setSubmittedSuccess(true);
     } catch (err) {
       setSubmitError(err.message || "Failed to save details");
@@ -119,18 +124,37 @@ export default function PublicBusinessProfileFormPage() {
   }
 
   if (submittedSuccess || alreadySubmitted) {
+    const isFinal = alreadySubmitted || submitStats?.allCompleted !== false;
     return (
       <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4">
         <div className="w-full max-w-md rounded-2xl border border-emerald-200 bg-white p-7 text-center shadow-sm">
           <CheckCircle2 size={44} className="mx-auto text-emerald-600" />
           <h1 className="mt-3 text-xl font-bold text-slate-900">
-            {submittedSuccess ? "Details Saved Successfully!" : "Already Submitted"}
+            {alreadySubmitted
+              ? "Already Submitted"
+              : isFinal
+                ? "Details Saved Successfully!"
+                : "Progress Saved!"}
           </h1>
           <p className="mt-2 text-sm text-slate-600">
-            {submittedSuccess
-              ? "Thank you! Your business profile has been updated automatically."
-              : "This business details form has already been submitted."}
+            {alreadySubmitted
+              ? "This business details form has already been completed and submitted."
+              : isFinal
+                ? "Thank you! All requested business details have been saved."
+                : `${submitStats?.filledCount || 0} of ${submitStats?.totalCount || selectedFields.length} fields saved. You can fill the remaining ${submitStats?.pendingCount || 0} field(s) now or anytime using this same link.`}
           </p>
+          {!alreadySubmitted && !isFinal ? (
+            <button
+              type="button"
+              onClick={() => {
+                setSubmittedSuccess(false);
+                setSubmitStats(null);
+              }}
+              className="mt-5 inline-flex items-center justify-center rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-800"
+            >
+              Fill Remaining Fields
+            </button>
+          ) : null}
         </div>
       </div>
     );
@@ -164,7 +188,7 @@ export default function PublicBusinessProfileFormPage() {
                   {sec.fields.map((field) => (
                     <div key={field.key} className={field.wide ? "sm:col-span-2" : ""}>
                       <label className="mb-1 block text-[13px] font-semibold text-slate-800">
-                        {field.label}
+                        {getFieldLabel(field, fieldLabels)}
                       </label>
 
                       {field.type === "businessHours" ? (

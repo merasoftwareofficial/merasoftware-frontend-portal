@@ -31,6 +31,8 @@ import {
   BUSINESS_PROFILE_KEYS,
   inputCls,
   BusinessHoursPicker,
+  getFieldLabel,
+  getPlatformFieldLabel,
 } from "./businessProfileSchema";
 
 const PLATFORM_DEFINITIONS = [
@@ -1246,9 +1248,18 @@ export default function ClientSetupWorkspacePanel({
   const [masterDraft, setMasterDraft] = useState(() => buildDefaultMaster(customer));
   const [savingMaster, setSavingMaster] = useState(false);
 
+  // Global Custom Field Labels (Business Profile + Platform Setup Fields)
+  const [fieldLabels, setFieldLabels] = useState({});
+  const [platformFieldLabels, setPlatformFieldLabels] = useState({});
+  const [fieldLabelsDraft, setFieldLabelsDraft] = useState({});
+  const [savingFieldLabels, setSavingFieldLabels] = useState(false);
+  const [editingPlatformLabels, setEditingPlatformLabels] = useState(false);
+  const [platformLabelsDraft, setPlatformLabelsDraft] = useState({});
+  const [savingPlatformLabels, setSavingPlatformLabels] = useState(false);
+
   // Share Business Profile Intake Link state
   const [shareLinkModal, setShareLinkModal] = useState(false);
-  const [shareSelectedFields, setShareSelectedFields] = useState(() => [...BUSINESS_PROFILE_KEYS]);
+  const [shareSelectedFields, setShareSelectedFields] = useState([]);
   const [shareGenerating, setShareGenerating] = useState(false);
   const [generatedFormUrl, setGeneratedFormUrl] = useState("");
   const [shareLinksHistory, setShareLinksHistory] = useState([]);
@@ -1291,11 +1302,25 @@ export default function ClientSetupWorkspacePanel({
     if (!customerId) return;
     try {
       setLoading(true);
-      const [credsRes, profileRes, optionsRes] = await Promise.all([
+      const [credsRes, profileRes, optionsRes, labelsRes] = await Promise.all([
         apiJson(`${SummaryApi.adminClientVaultCredentials.url}/${customerId}/vault-credentials`),
         apiJson(`${SummaryApi.adminClientVaultCredentials.url}/${customerId}/business-profile`).catch(() => ({ data: {} })),
         apiJson(SummaryApi.adminSetupOptions.url).catch(() => ({ data: null })),
+        apiJson(SummaryApi.adminBusinessProfileFieldLabels.url).catch(() => ({ data: {} })),
       ]);
+
+      if (labelsRes?.data) {
+        setFieldLabels(
+          labelsRes.data.businessProfileFieldLabels && typeof labelsRes.data.businessProfileFieldLabels === "object"
+            ? labelsRes.data.businessProfileFieldLabels
+            : {}
+        );
+        setPlatformFieldLabels(
+          labelsRes.data.platformFieldLabels && typeof labelsRes.data.platformFieldLabels === "object"
+            ? labelsRes.data.platformFieldLabels
+            : {}
+        );
+      }
 
       if (optionsRes?.data) {
         setSetupOptions((prev) => ({
@@ -1445,6 +1470,7 @@ export default function ClientSetupWorkspacePanel({
     setSetupDraft({ domainOwnership: "", hostingOwnership: "" });
     setShowFormPassword(false);
     setShowHostingPassword(false);
+    setEditingPlatformLabels(false);
     setFormModal({ mode: "add" });
   };
 
@@ -1470,6 +1496,7 @@ export default function ClientSetupWorkspacePanel({
     setSetupDraft(setupObj);
     setShowFormPassword(false);
     setShowHostingPassword(false);
+    setEditingPlatformLabels(false);
     setFormModal({ mode: "edit", itemId: item.id });
   };
 
@@ -1658,6 +1685,45 @@ export default function ClientSetupWorkspacePanel({
     }
   };
 
+  const handleSaveBusinessFieldLabels = async (e) => {
+    e.preventDefault();
+    try {
+      setSavingFieldLabels(true);
+      const res = await apiJson(SummaryApi.adminBusinessProfileFieldLabels.url, {
+        method: "PUT",
+        body: JSON.stringify({ businessProfileFieldLabels: fieldLabelsDraft }),
+      });
+      setFieldLabels(res?.data?.businessProfileFieldLabels || {});
+      setMasterModal({ editing: false, editingLabels: false });
+      toast.success("Business Profile field names saved globally");
+    } catch (err) {
+      toast.error(err.message || "Failed to save field names");
+    } finally {
+      setSavingFieldLabels(false);
+    }
+  };
+
+  const handleSavePlatformFieldLabels = async () => {
+    if (!selectedType) return;
+    try {
+      setSavingPlatformLabels(true);
+      const res = await apiJson(SummaryApi.adminBusinessProfileFieldLabels.url, {
+        method: "PUT",
+        body: JSON.stringify({
+          platformKey: selectedType,
+          platformFieldLabels: platformLabelsDraft,
+        }),
+      });
+      setPlatformFieldLabels(res?.data?.platformFieldLabels || {});
+      setEditingPlatformLabels(false);
+      toast.success(`${activeFormMeta.name} field names saved globally`);
+    } catch (err) {
+      toast.error(err.message || "Failed to save platform field names");
+    } finally {
+      setSavingPlatformLabels(false);
+    }
+  };
+
   const buildSendMessage = (mode, targetItems) => {
     const clientName = customer?.name || customer?.businessName || "Client";
     if (!targetItems || targetItems.length === 0) {
@@ -1719,9 +1785,7 @@ export default function ClientSetupWorkspacePanel({
   };
 
   const openShareLinkModal = async () => {
-    setShareSelectedFields(
-      BUSINESS_PROFILE_KEYS.filter((k) => !String(master[k] || "").trim())
-    );
+    setShareSelectedFields([]);
     setGeneratedFormUrl("");
     setShareLinkModal(true);
     try {
@@ -2092,7 +2156,7 @@ export default function ClientSetupWorkspacePanel({
                       return (
                         <DocumentFieldLine
                           key={key}
-                          label={fMeta.label}
+                          label={getFieldLabel(fMeta, fieldLabels)}
                           value={master[key]}
                           isLink={fMeta.isLink}
                           shared
@@ -2105,7 +2169,7 @@ export default function ClientSetupWorkspacePanel({
                     {viewMeta.setupFields.map((f) => (
                       <DocumentFieldLine
                         key={f.key}
-                        label={f.label}
+                        label={getPlatformFieldLabel(viewItem.platformKey || viewMeta.id, f, platformFieldLabels)}
                         value={viewItem.setup?.[f.key]}
                         isLink={f.isLink}
                       />
@@ -2679,9 +2743,86 @@ export default function ClientSetupWorkspacePanel({
                   <span className="flex items-center gap-1.5 text-sm font-bold text-slate-800">
                     <MapPin size={15} className="text-indigo-600" /> 2. Setup Data
                   </span>
-                  <span className="text-[13px] text-indigo-700">Common details come from Business Profile</span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-[13px] text-indigo-700">Common details come from Business Profile</span>
+                    {!editingPlatformLabels ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const draft = {};
+                          activeFormMeta.setupFields.forEach((f) => {
+                            const cKey = `${selectedType}.${f.key}`;
+                            draft[cKey] = platformFieldLabels[cKey] || "";
+                          });
+                          setPlatformLabelsDraft(draft);
+                          setEditingPlatformLabels(true);
+                        }}
+                        className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[12px] font-semibold text-slate-700 hover:bg-slate-100"
+                      >
+                        <Pencil size={12} />
+                        Edit Field Names
+                      </button>
+                    ) : null}
+                  </div>
                 </div>
 
+                {editingPlatformLabels ? (
+                  <div className="space-y-3 rounded-xl border border-indigo-200 bg-white p-3.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2">
+                      <span className="text-[13px] font-bold text-slate-800">
+                        Rename {activeFormMeta.name} Field Names (applies globally)
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setPlatformLabelsDraft({})}
+                        className="text-[12px] font-semibold text-indigo-700 hover:underline"
+                      >
+                        Reset to Default
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      {activeFormMeta.setupFields.map((field) => {
+                        const cKey = `${selectedType}.${field.key}`;
+                        return (
+                          <label key={cKey} className="block">
+                            <span className="mb-1 block text-[12px] font-medium text-slate-500">
+                              Default: {field.label}
+                            </span>
+                            <input
+                              type="text"
+                              {...NO_BROWSER_AUTOFILL_PROPS}
+                              value={platformLabelsDraft[cKey] ?? ""}
+                              onChange={(e) =>
+                                setPlatformLabelsDraft((p) => ({ ...p, [cKey]: e.target.value }))
+                              }
+                              placeholder={field.label}
+                              className={inputCls}
+                            />
+                          </label>
+                        );
+                      })}
+                    </div>
+                    <div className="flex items-center justify-end gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => setEditingPlatformLabels(false)}
+                        className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-[12px] font-semibold text-slate-700 hover:bg-slate-50"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        disabled={savingPlatformLabels}
+                        onClick={handleSavePlatformFieldLabels}
+                        className="inline-flex items-center gap-1 rounded-lg bg-slate-900 px-3 py-1.5 text-[12px] font-semibold text-white hover:bg-slate-800 disabled:opacity-60"
+                      >
+                        {savingPlatformLabels ? <Loader2 size={12} className="animate-spin" /> : <Save size={12} />}
+                        {savingPlatformLabels ? "Saving…" : "Save Field Names"}
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                <>
                 <div className="mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50/70 px-3 py-2 text-[13px] text-indigo-950">
                   <span className="inline-flex items-center gap-1 font-semibold">
                     <User size={13} /> Business Profile:
@@ -2698,7 +2839,7 @@ export default function ClientSetupWorkspacePanel({
                     return (
                       <label key={field.key} className={`block ${field.multiline ? "sm:col-span-2" : ""}`}>
                         <span className="mb-1 flex items-center justify-between text-[13px] font-semibold text-slate-800">
-                          <span>{field.label}</span>
+                          <span>{getPlatformFieldLabel(selectedType, field, platformFieldLabels)}</span>
                           {field.maxLength ? (
                             <span className="text-[13px] text-slate-500">
                               {val.length}/{field.maxLength}
@@ -2735,6 +2876,8 @@ export default function ClientSetupWorkspacePanel({
                     );
                   })}
                 </div>
+                </>
+                )}
               </div>
               </>
               )}
@@ -2775,18 +2918,31 @@ export default function ClientSetupWorkspacePanel({
                 </p>
               </div>
               <div className="flex items-center gap-2">
-                {!masterModal.editing ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMasterDraft({ ...master });
-                      setMasterModal({ editing: true });
-                    }}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-1.5 text-[13px] font-semibold text-white hover:bg-slate-800"
-                  >
-                    <Pencil size={14} />
-                    Edit
-                  </button>
+                {!masterModal.editing && !masterModal.editingLabels ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFieldLabelsDraft({ ...fieldLabels });
+                        setMasterModal({ editing: false, editingLabels: true });
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-1.5 text-[13px] font-semibold text-slate-800 hover:bg-slate-50"
+                    >
+                      <Pencil size={14} />
+                      Edit Field Names
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMasterDraft({ ...master });
+                        setMasterModal({ editing: true, editingLabels: false });
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-1.5 text-[13px] font-semibold text-white hover:bg-slate-800"
+                    >
+                      <Pencil size={14} />
+                      Edit
+                    </button>
+                  </>
                 ) : null}
                 <button
                   type="button"
@@ -2798,7 +2954,63 @@ export default function ClientSetupWorkspacePanel({
               </div>
             </div>
 
-            {!masterModal.editing ? (
+            {masterModal.editingLabels ? (
+              <form onSubmit={handleSaveBusinessFieldLabels} autoComplete="off" data-form-type="other" className="flex min-h-0 flex-1 flex-col">
+                <div className="flex-1 space-y-4 overflow-y-auto px-6 py-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-indigo-200 bg-indigo-50/70 px-4 py-2.5 text-[13px] text-indigo-950">
+                    <span>Rename any field label below. Changes save globally for all clients and public forms.</span>
+                    <button
+                      type="button"
+                      onClick={() => setFieldLabelsDraft({})}
+                      className="font-semibold text-indigo-700 hover:underline"
+                    >
+                      Reset All to Default
+                    </button>
+                  </div>
+                  {MASTER_SECTIONS.map((sec) => (
+                    <div key={sec.id} className="rounded-xl border border-slate-300 bg-slate-50/60 p-4">
+                      <h4 className="mb-3 text-sm font-bold text-slate-800">{sec.title}</h4>
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        {sec.fields.map((field) => (
+                          <label key={field.key} className="block">
+                            <span className="mb-1 block text-[12px] font-medium text-slate-500">
+                              Default: {field.label}
+                            </span>
+                            <input
+                              type="text"
+                              {...NO_BROWSER_AUTOFILL_PROPS}
+                              value={fieldLabelsDraft[field.key] ?? ""}
+                              onChange={(e) =>
+                                setFieldLabelsDraft((p) => ({ ...p, [field.key]: e.target.value }))
+                              }
+                              placeholder={field.label}
+                              className={inputCls}
+                            />
+                          </label>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <div className="flex shrink-0 items-center justify-end gap-2 border-t border-slate-300 bg-slate-50/70 px-6 py-4">
+                  <button
+                    type="button"
+                    onClick={() => setMasterModal({ editing: false, editingLabels: false })}
+                    className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-[13px] font-semibold text-slate-800 hover:bg-slate-50"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={savingFieldLabels}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-[13px] font-semibold text-white hover:bg-slate-800 disabled:opacity-60"
+                  >
+                    {savingFieldLabels ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
+                    {savingFieldLabels ? "Saving…" : "Save Field Names"}
+                  </button>
+                </div>
+              </form>
+            ) : !masterModal.editing ? (
               <div className="flex-1 space-y-5 overflow-y-auto px-6 py-4">
                 {MASTER_SECTIONS.map((sec) => (
                   <div key={sec.id}>
@@ -2807,7 +3019,7 @@ export default function ClientSetupWorkspacePanel({
                       {sec.fields.map((f) => (
                         <DocumentFieldLine
                           key={f.key}
-                          label={f.label}
+                          label={getFieldLabel(f, fieldLabels)}
                           value={master[f.key]}
                           isLink={f.isLink}
                         />
@@ -2828,7 +3040,7 @@ export default function ClientSetupWorkspacePanel({
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                       {sec.fields.map((field) => (
                         <div key={field.key} className={`block ${field.wide ? "sm:col-span-2" : ""}`}>
-                          <span className="mb-1 block text-[13px] font-semibold text-slate-800">{field.label}</span>
+                          <span className="mb-1 block text-[13px] font-semibold text-slate-800">{getFieldLabel(field, fieldLabels)}</span>
                           {field.type === "businessHours" ? (
                             <BusinessHoursPicker
                               value={masterDraft[field.key] || ""}
@@ -3183,7 +3395,7 @@ export default function ClientSetupWorkspacePanel({
                                 }}
                                 className="h-4 w-4 rounded border-slate-400 accent-slate-900"
                               />
-                              <span>{field.label}</span>
+                              <span>{getFieldLabel(field, fieldLabels)}</span>
                             </span>
                             {hasSaved ? (
                               <span className="rounded-md bg-emerald-100 px-1.5 py-0.5 text-[11px] font-medium text-emerald-800">
