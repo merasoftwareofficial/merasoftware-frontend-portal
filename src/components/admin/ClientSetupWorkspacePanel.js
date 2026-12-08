@@ -625,6 +625,266 @@ function BusinessHoursPicker({ value, onChange }) {
   );
 }
 
+const UNIVERSAL_FIELD_SUGGESTIONS = {
+  domainPartner: [
+    "merasoftware.com (Cloudflare)",
+    "GoDaddy",
+    "Hostinger",
+    "Namecheap",
+    "Cloudflare",
+    "BigRock",
+  ],
+  hostingProvider: [
+    "Vercel",
+    "Render",
+    "Hostinger",
+    "cPanel",
+    "DigitalOcean",
+    "AWS",
+    "Cloudflare Pages",
+  ],
+  companyType: ["Privately Held", "Proprietorship", "Partnership", "Self-Employed", "LLP", "Public Company"],
+  companySize: ["1-10 employees", "2-10 employees", "11-50 employees", "51-200 employees"],
+  channelNiche: ["Education", "Healthcare", "Business & Finance", "Technology", "Lifestyle", "Real Estate"],
+};
+
+function buildClientSuggestionPool(master, items, customer) {
+  const seen = new Set();
+  const pool = [];
+  const push = (value, source) => {
+    const clean = String(value || "").trim();
+    if (!clean) return;
+    const key = clean.toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    pool.push({ value: clean, source });
+  };
+
+  // 1. This client's Business Profile (excluding long/noisy fields if empty)
+  MASTER_SECTIONS.forEach((sec) => {
+    sec.fields.forEach((f) => {
+      if (f.key === "dob" || f.key === "businessHours") return;
+      push(master?.[f.key], "Business Profile");
+    });
+  });
+
+  // 2. Fallback client record fields
+  push(customer?.businessName, "Client Profile");
+  push(customer?.name, "Client Profile");
+  push(customer?.phone, "Client Profile");
+  push(customer?.altPhone, "Client Profile");
+  push(customer?.email, "Client Profile");
+
+  // 3. This client's other saved platforms (NEVER passwords!)
+  (items || []).forEach((it) => {
+    const src = it.name || "Saved Platform";
+    push(it.credentials?.username, src);
+    push(it.credentials?.loginUrl, src);
+    const setup = it.setup || {};
+    Object.entries(setup).forEach(([k, v]) => {
+      if (k === "hostingPassword" || k === "domainOwnership" || k === "hostingOwnership") return;
+      push(v, src);
+    });
+  });
+
+  return pool;
+}
+
+function SmartSuggestInput({
+  value,
+  onChange,
+  suggestions = [],
+  universalValues = [],
+  placeholder = "",
+  multiline = false,
+  maxLength,
+  name,
+}) {
+  const wrapRef = useRef(null);
+  const inputRef = useRef(null);
+  const [focused, setFocused] = useState(false);
+  const [activeIdx, setActiveIdx] = useState(-1);
+
+  useEffect(() => {
+    const onOutside = (e) => {
+      if (!wrapRef.current?.contains(e.target)) {
+        setFocused(false);
+        setActiveIdx(-1);
+      }
+    };
+    document.addEventListener("mousedown", onOutside);
+    return () => document.removeEventListener("mousedown", onOutside);
+  }, []);
+
+  const current = String(value || "");
+  const query = current.trim().toLowerCase();
+
+  const matches = useMemo(() => {
+    if (!focused || !query) return [];
+    const combined = [
+      ...suggestions,
+      ...universalValues.map((v) => ({ value: v, source: "Universal" })),
+    ];
+    const prefix = [];
+    const contains = [];
+    const seen = new Set();
+
+    combined.forEach((item) => {
+      const val = String(item.value || "").trim();
+      if (!val) return;
+      const lower = val.toLowerCase();
+      if (lower === query || seen.has(lower)) return;
+      if (lower.startsWith(query)) {
+        seen.add(lower);
+        prefix.push(item);
+      } else if (lower.includes(query)) {
+        seen.add(lower);
+        contains.push(item);
+      }
+    });
+
+    return [...prefix, ...contains].slice(0, 5);
+  }, [focused, query, suggestions, universalValues]);
+
+  const ghostSuggestion = useMemo(() => {
+    if (multiline || !focused || !current || matches.length === 0) return "";
+    const first = matches[0].value;
+    if (first.toLowerCase().startsWith(current.toLowerCase()) && first.length > current.length) {
+      return first;
+    }
+    return "";
+  }, [multiline, focused, current, matches]);
+
+  const acceptValue = (val) => {
+    onChange(val);
+    setFocused(false);
+    setActiveIdx(-1);
+  };
+
+  const handleKeyDown = (e) => {
+    if (e.key === "Escape") {
+      setFocused(false);
+      setActiveIdx(-1);
+      return;
+    }
+
+    if (!multiline && ghostSuggestion) {
+      const el = inputRef.current;
+      const atEnd = el && el.selectionStart === current.length && el.selectionEnd === current.length;
+      if ((e.key === "ArrowRight" && atEnd) || e.key === "Tab") {
+        e.preventDefault();
+        acceptValue(ghostSuggestion);
+        return;
+      }
+    }
+
+    if (matches.length === 0) return;
+
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setActiveIdx((prev) => (prev + 1) % matches.length);
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setActiveIdx((prev) => (prev <= 0 ? matches.length - 1 : prev - 1));
+    } else if (e.key === "Enter" && activeIdx >= 0 && matches[activeIdx]) {
+      e.preventDefault();
+      acceptValue(matches[activeIdx].value);
+    }
+  };
+
+  return (
+    <div ref={wrapRef} className="relative w-full">
+      {multiline ? (
+        <textarea
+          ref={inputRef}
+          rows={2}
+          maxLength={maxLength}
+          name={name}
+          autoComplete="off"
+          data-lpignore="true"
+          data-form-type="other"
+          value={current}
+          onFocus={() => setFocused(true)}
+          onChange={(e) => {
+            onChange(e.target.value);
+            setActiveIdx(-1);
+          }}
+          onKeyDown={handleKeyDown}
+          placeholder={placeholder}
+          className={inputCls}
+        />
+      ) : (
+        <div className="relative w-full">
+          {ghostSuggestion ? (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 flex items-center overflow-hidden whitespace-pre rounded-xl border border-transparent px-3 py-2 text-sm"
+            >
+              <span className="invisible">{current}</span>
+              <span className="text-slate-400">{ghostSuggestion.slice(current.length)}</span>
+            </div>
+          ) : null}
+          <input
+            ref={inputRef}
+            type="text"
+            name={name}
+            autoComplete="off"
+            data-lpignore="true"
+            data-form-type="other"
+            value={current}
+            onFocus={() => setFocused(true)}
+            onChange={(e) => {
+              onChange(e.target.value);
+              setActiveIdx(-1);
+            }}
+            onKeyDown={handleKeyDown}
+            placeholder={placeholder}
+            className={`${inputCls} relative bg-transparent`}
+          />
+        </div>
+      )}
+
+      {focused && matches.length > 0 ? (
+        <div className="absolute left-0 top-full z-40 mt-1 w-full overflow-hidden rounded-xl border border-slate-300 bg-white shadow-xl">
+          {ghostSuggestion ? (
+            <div className="border-b border-slate-200 bg-slate-50 px-3 py-1 text-[13px] text-slate-600">
+              Press <span className="font-bold text-slate-900">→</span> or <span className="font-bold text-slate-900">Tab</span> to fill
+            </div>
+          ) : null}
+          <div className="max-h-48 overflow-y-auto divide-y divide-slate-100">
+            {matches.map((item, idx) => (
+              <button
+                key={`${item.value}_${idx}`}
+                type="button"
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  acceptValue(item.value);
+                }}
+                className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-[13px] transition ${
+                  idx === activeIdx ? "bg-slate-900 text-white" : "text-slate-800 hover:bg-slate-100"
+                }`}
+              >
+                <span className="truncate font-medium">{item.value}</span>
+                <span
+                  className={`shrink-0 rounded-full px-2 py-0.5 text-[13px] ${
+                    idx === activeIdx
+                      ? "bg-slate-700 text-slate-100"
+                      : item.source === "Universal"
+                        ? "bg-amber-50 text-amber-800"
+                        : "bg-indigo-50 text-indigo-700"
+                  }`}
+                >
+                  {item.source}
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 function DocumentFieldLine({ label, value, isLink = false, secret = false, shared = false }) {
   const [revealed, setRevealed] = useState(false);
   const text = String(value || "").trim();
@@ -956,6 +1216,11 @@ export default function ClientSetupWorkspacePanel({
   const fullAddress = useMemo(
     () => [master.addressLine, master.city, master.state, master.pincode].filter(Boolean).join(", "),
     [master]
+  );
+
+  const clientSuggestionPool = useMemo(
+    () => buildClientSuggestionPool(master, items, customer),
+    [master, items, customer]
   );
 
   const openAddModal = () => {
@@ -1657,12 +1922,12 @@ export default function ClientSetupWorkspacePanel({
                             <span className="mb-1 block text-[13px] font-semibold text-slate-800">
                               Main Domain / Provider
                             </span>
-                            <input
-                              type="text"
+                            <SmartSuggestInput
                               value={setupDraft.domainPartner || ""}
-                              onChange={(e) => setSetupDraft((p) => ({ ...p, domainPartner: e.target.value }))}
+                              onChange={(val) => setSetupDraft((p) => ({ ...p, domainPartner: val }))}
+                              suggestions={clientSuggestionPool}
+                              universalValues={UNIVERSAL_FIELD_SUGGESTIONS.domainPartner}
                               placeholder="e.g. merasoftware.com (Cloudflare)"
-                              className={inputCls}
                             />
                           </label>
                           <label className="block sm:col-span-2">
@@ -1749,15 +2014,10 @@ export default function ClientSetupWorkspacePanel({
                               <span className="mb-1 block text-[13px] font-semibold text-slate-800">
                                 Registered Email ID
                               </span>
-                              <input
-                                type="text"
+                              <SmartSuggestInput
                                 name="client_domain_email_field"
-                                autoComplete="off"
-                                data-lpignore="true"
-                                data-form-type="other"
                                 value={setupDraft.domainEmail || ""}
-                                onChange={(e) => {
-                                  const nextEmail = e.target.value;
+                                onChange={(nextEmail) => {
                                   const partnerMeta = DOMAIN_PARTNERS.find(
                                     (dp) => dp.name === setupDraft.domainPartnerChoice
                                   );
@@ -1766,8 +2026,8 @@ export default function ClientSetupWorkspacePanel({
                                     setCredsDraft((c) => ({ ...c, username: nextEmail }));
                                   }
                                 }}
+                                suggestions={clientSuggestionPool}
                                 placeholder="Email under which domain is registered"
-                                className={inputCls}
                               />
                             </label>
 
@@ -1781,18 +2041,14 @@ export default function ClientSetupWorkspacePanel({
                                     <span className="mb-1 block text-[13px] font-semibold text-slate-800">
                                       Domain Partner Username / Customer ID
                                     </span>
-                                    <input
-                                      type="text"
+                                    <SmartSuggestInput
                                       name="client_domain_user_field"
-                                      autoComplete="off"
-                                      data-lpignore="true"
-                                      data-form-type="other"
                                       value={credsDraft.username}
-                                      onChange={(e) =>
-                                        setCredsDraft((p) => ({ ...p, username: e.target.value }))
+                                      onChange={(val) =>
+                                        setCredsDraft((p) => ({ ...p, username: val }))
                                       }
+                                      suggestions={clientSuggestionPool}
                                       placeholder="Partner username or customer ID"
-                                      className={inputCls}
                                     />
                                   </label>
                                 );
@@ -1897,42 +2153,40 @@ export default function ClientSetupWorkspacePanel({
                           <span className="mb-1 block text-[13px] font-semibold text-slate-800">
                             Hosting Company / Provider
                           </span>
-                          <input
-                            type="text"
+                          <SmartSuggestInput
                             value={setupDraft.hostingProvider || ""}
-                            onChange={(e) =>
-                              setSetupDraft((p) => ({ ...p, hostingProvider: e.target.value }))
+                            onChange={(val) =>
+                              setSetupDraft((p) => ({ ...p, hostingProvider: val }))
                             }
+                            suggestions={clientSuggestionPool}
+                            universalValues={UNIVERSAL_FIELD_SUGGESTIONS.hostingProvider}
                             placeholder="e.g. Vercel, Hostinger, Render, cPanel"
-                            className={inputCls}
                           />
                         </label>
                         <label className="block">
                           <span className="mb-1 block text-[13px] font-semibold text-slate-800">
                             Hosting Link / Panel URL
                           </span>
-                          <input
-                            type="text"
+                          <SmartSuggestInput
                             value={setupDraft.hostingUrl || ""}
-                            onChange={(e) =>
-                              setSetupDraft((p) => ({ ...p, hostingUrl: e.target.value }))
+                            onChange={(val) =>
+                              setSetupDraft((p) => ({ ...p, hostingUrl: val }))
                             }
+                            suggestions={clientSuggestionPool}
                             placeholder="https://vercel.com/... or cPanel URL"
-                            className={inputCls}
                           />
                         </label>
                         <label className="block">
                           <span className="mb-1 block text-[13px] font-semibold text-slate-800">
                             Registered Email / Account
                           </span>
-                          <input
-                            type="text"
+                          <SmartSuggestInput
                             value={setupDraft.hostingEmail || ""}
-                            onChange={(e) =>
-                              setSetupDraft((p) => ({ ...p, hostingEmail: e.target.value }))
+                            onChange={(val) =>
+                              setSetupDraft((p) => ({ ...p, hostingEmail: val }))
                             }
+                            suggestions={clientSuggestionPool}
                             placeholder="Which email/account owns this hosting"
-                            className={inputCls}
                           />
                         </label>
 
@@ -2015,16 +2269,12 @@ export default function ClientSetupWorkspacePanel({
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <label className="block">
                     <span className="mb-1 block text-[13px] font-semibold text-slate-800">Username / Email / Phone</span>
-                    <input
-                      type="text"
+                    <SmartSuggestInput
                       name="client_platform_user_field"
-                      autoComplete="off"
-                      data-lpignore="true"
-                      data-form-type="other"
                       value={credsDraft.username}
-                      onChange={(e) => setCredsDraft((p) => ({ ...p, username: e.target.value }))}
+                      onChange={(val) => setCredsDraft((p) => ({ ...p, username: val }))}
+                      suggestions={clientSuggestionPool}
                       placeholder="Login username or email"
-                      className={inputCls}
                     />
                   </label>
                   <label className="block">
@@ -2119,22 +2369,15 @@ export default function ClientSetupWorkspacePanel({
                               </option>
                             ))}
                           </select>
-                        ) : field.multiline ? (
-                          <textarea
-                            rows={2}
+                        ) : (
+                          <SmartSuggestInput
+                            multiline={Boolean(field.multiline)}
                             maxLength={field.maxLength}
                             value={val}
-                            onChange={(e) => setSetupDraft((p) => ({ ...p, [field.key]: e.target.value }))}
+                            onChange={(nextVal) => setSetupDraft((p) => ({ ...p, [field.key]: nextVal }))}
+                            suggestions={clientSuggestionPool}
+                            universalValues={UNIVERSAL_FIELD_SUGGESTIONS[field.key] || []}
                             placeholder={field.placeholder}
-                            className={inputCls}
-                          />
-                        ) : (
-                          <input
-                            type="text"
-                            value={val}
-                            onChange={(e) => setSetupDraft((p) => ({ ...p, [field.key]: e.target.value }))}
-                            placeholder={field.placeholder}
-                            className={inputCls}
                           />
                         )}
                       </label>
