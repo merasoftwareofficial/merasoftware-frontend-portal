@@ -648,6 +648,119 @@ const UNIVERSAL_FIELD_SUGGESTIONS = {
   channelNiche: ["Education", "Healthcare", "Business & Finance", "Technology", "Lifestyle", "Real Estate"],
 };
 
+const NO_BROWSER_AUTOFILL_PROPS = {
+  autoComplete: "off",
+  "data-lpignore": "true",
+  "data-form-type": "other",
+};
+
+const FIELD_SEMANTICS = {
+  ownerName: { kinds: ["name"] },
+  dob: { kinds: ["dob"] },
+  personalEmail: { kinds: ["email"] },
+  recoveryPhone: { kinds: ["phone"] },
+  businessName: { kinds: ["name"] },
+  legalName: { kinds: ["name"] },
+  phone: { kinds: ["phone"] },
+  altPhone: { kinds: ["phone"] },
+  businessEmail: { kinds: ["email"] },
+  website: { kinds: ["url"] },
+  mapsLocationLink: { kinds: ["url"] },
+  logoUrl: { kinds: ["url"] },
+  coverUrl: { kinds: ["url"] },
+  storefrontPhotoUrl: { kinds: ["url"] },
+  username: { kinds: ["email", "phone", "handle", "name"] },
+  loginUrl: { kinds: ["url"] },
+  linkedGoogleEmail: {
+    kinds: ["email"],
+    prefillFrom: [
+      "platform:google_business:linkedGoogleEmail",
+      "platform:youtube:linkedGoogleAccount",
+      "master.personalEmail",
+      "master.businessEmail",
+      "customer.email",
+    ],
+  },
+  verificationContact: {
+    kinds: ["phone", "name"],
+    prefillFrom: ["master.recoveryPhone", "master.phone", "customer.phone", "master.ownerName"],
+  },
+  registeredOtpContact: {
+    kinds: ["phone", "email"],
+    prefillFrom: [
+      "master.recoveryPhone",
+      "master.phone",
+      "customer.phone",
+      "master.personalEmail",
+      "master.businessEmail",
+    ],
+  },
+  accountDob: {
+    kinds: ["dob"],
+    prefillFrom: ["master.dobDisplay"],
+  },
+  linkedFacebookPage: {
+    kinds: ["name"],
+    prefillFrom: ["platform:facebook:pageName", "master.businessName", "customer.businessName"],
+  },
+  pageName: {
+    kinds: ["name"],
+    prefillFrom: ["master.businessName", "customer.businessName", "master.ownerName"],
+  },
+  adminProfile: {
+    kinds: ["name", "email"],
+    prefillFrom: ["master.personalEmail", "master.ownerName", "customer.name"],
+  },
+  linkedWhatsApp: {
+    kinds: ["phone"],
+    prefillFrom: ["master.altPhone", "master.phone", "customer.altPhone", "customer.phone"],
+  },
+  channelName: {
+    kinds: ["name"],
+    prefillFrom: ["master.businessName", "customer.businessName", "master.ownerName"],
+  },
+  linkedGoogleAccount: {
+    kinds: ["email"],
+    prefillFrom: [
+      "platform:google_business:linkedGoogleEmail",
+      "master.personalEmail",
+      "master.businessEmail",
+      "customer.email",
+    ],
+  },
+  verificationPhone: {
+    kinds: ["phone"],
+    prefillFrom: ["master.recoveryPhone", "master.phone", "customer.phone"],
+  },
+  superAdminProfile: {
+    kinds: ["name", "email", "url"],
+    prefillFrom: ["master.personalEmail", "master.ownerName", "customer.name"],
+  },
+  displayName: {
+    kinds: ["name"],
+    prefillFrom: ["master.businessName", "customer.businessName", "master.ownerName"],
+  },
+  domainUrl: {
+    kinds: ["url"],
+    prefillFrom: ["master.website"],
+  },
+  domainEmail: {
+    kinds: ["email"],
+    prefillFrom: ["master.businessEmail", "master.personalEmail", "customer.email"],
+  },
+  hostingEmail: {
+    kinds: ["email"],
+    prefillFrom: ["master.businessEmail", "master.personalEmail", "customer.email"],
+  },
+  hostingUrl: { kinds: ["url"] },
+  domainPartner: { kinds: ["url", "text"] },
+  profileLink: { kinds: ["url"] },
+  bookingLink: { kinds: ["url"] },
+  pageHandle: { kinds: ["handle", "url"] },
+  handle: { kinds: ["handle"] },
+  slug: { kinds: ["url", "handle"] },
+};
+
 function formatDisplayDob(iso) {
   const m = String(iso || "").trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
   return m ? `${m[3]}-${m[2]}-${m[1]}` : String(iso || "").trim();
@@ -661,6 +774,8 @@ function toIsoDob(raw) {
 }
 
 function inferKindFromKey(key = "", val = "") {
+  const semantic = FIELD_SEMANTICS[key];
+  if (semantic?.kinds?.length) return semantic.kinds[0];
   const k = String(key).toLowerCase();
   if (k.includes("dob")) return "dob";
   if (k.includes("email")) return "email";
@@ -676,17 +791,142 @@ function inferKindFromKey(key = "", val = "") {
   return "text";
 }
 
-function buildClientSuggestionPool(master, masterDraft, items, customer) {
+function getFieldKinds(key = "", fallbackKind = "text") {
+  const semantic = FIELD_SEMANTICS[key];
+  if (semantic?.kinds?.length) return semantic.kinds;
+  return [fallbackKind && fallbackKind !== "text" ? fallbackKind : inferKindFromKey(key)];
+}
+
+function resolvePrefillValue(sourceSpec, { master, customer, items }) {
+  if (!sourceSpec) return "";
+  if (sourceSpec === "master.dobDisplay") {
+    return formatDisplayDob(master?.dob || "");
+  }
+  if (sourceSpec.startsWith("master.")) {
+    return String(master?.[sourceSpec.slice(7)] || "").trim();
+  }
+  if (sourceSpec.startsWith("customer.")) {
+    return String(customer?.[sourceSpec.slice(9)] || "").trim();
+  }
+  if (sourceSpec.startsWith("platform:")) {
+    const [, pKey, fKey] = sourceSpec.split(":");
+    const match = (items || []).find((it) => it.platformKey === pKey);
+    return String(match?.setup?.[fKey] || "").trim();
+  }
+  return "";
+}
+
+function resolvePlatformPrefills(platformKey, context) {
+  if (!platformKey || platformKey === "custom") return {};
+  const keys =
+    platformKey === "website_hosting"
+      ? ["domainUrl", "domainEmail", "hostingEmail"]
+      : getPlatformMeta(platformKey).setupFields.map((f) => f.key);
+
+  const prefilled = {};
+  keys.forEach((key) => {
+    const sources = FIELD_SEMANTICS[key]?.prefillFrom;
+    if (!sources) return;
+    for (const src of sources) {
+      const val = resolvePrefillValue(src, context);
+      if (val) {
+        prefilled[key] = val;
+        break;
+      }
+    }
+  });
+  return prefilled;
+}
+
+function applyEntityToMasterDraft(entity, prev) {
+  if (!entity) return prev;
+  const next = { ...prev };
+  if (!String(next.dob || "").trim() && entity.dobIso) next.dob = entity.dobIso;
+  if (!String(next.recoveryPhone || "").trim() && entity.phone) next.recoveryPhone = entity.phone;
+  if (!String(next.phone || "").trim() && entity.phone) next.phone = entity.phone;
+  if (!String(next.personalEmail || "").trim() && entity.email) next.personalEmail = entity.email;
+  if (!String(next.businessEmail || "").trim() && entity.email) next.businessEmail = entity.email;
+  return next;
+}
+
+function applyEntityToSetupDraft(entity, platformKey, prev) {
+  if (!entity || !platformKey) return prev;
+  const allowedKeys = new Set(
+    platformKey === "website_hosting"
+      ? ["domainUrl", "domainEmail", "hostingEmail"]
+      : getPlatformMeta(platformKey).setupFields.map((f) => f.key)
+  );
+  const next = { ...prev };
+  const fillIfEmpty = (key, val) => {
+    if (allowedKeys.has(key) && !String(next[key] || "").trim() && val) {
+      next[key] = val;
+    }
+  };
+  fillIfEmpty("accountDob", entity.dobDisplay);
+  fillIfEmpty("verificationPhone", entity.phone);
+  fillIfEmpty("linkedWhatsApp", entity.phone);
+  fillIfEmpty("registeredOtpContact", entity.phone || entity.email);
+  fillIfEmpty("verificationContact", entity.phone);
+  fillIfEmpty("linkedGoogleEmail", entity.email);
+  fillIfEmpty("linkedGoogleAccount", entity.email);
+  fillIfEmpty("domainEmail", entity.email);
+  fillIfEmpty("hostingEmail", entity.email);
+  return next;
+}
+
+function buildClientKnowledge(master, masterDraft, items, customer, liveDraft = null) {
   const seen = new Set();
   const pool = [];
-  const push = (value, kind = "text") => {
+  const entitiesById = {};
+
+  const push = (value, kind = "text", label = "", entityId = "") => {
     const clean = String(value || "").trim();
     if (!clean) return;
     const dedupeKey = `${kind}::${clean.toLowerCase()}`;
     if (seen.has(dedupeKey)) return;
     seen.add(dedupeKey);
-    pool.push({ value: clean, kind });
+    pool.push({ value: clean, kind, label, entityId });
   };
+
+  // Build linked client entities (Owner, Business, and saved Platforms)
+  const ownerDobRaw = masterDraft?.dob || master?.dob || "";
+  const ownerEntity = {
+    name: String(masterDraft?.ownerName || master?.ownerName || customer?.name || "").trim(),
+    dobIso: toIsoDob(ownerDobRaw),
+    dobDisplay: formatDisplayDob(ownerDobRaw),
+    phone: String(
+      masterDraft?.recoveryPhone ||
+        master?.recoveryPhone ||
+        masterDraft?.phone ||
+        master?.phone ||
+        customer?.phone ||
+        ""
+    ).trim(),
+    email: String(
+      masterDraft?.personalEmail ||
+        master?.personalEmail ||
+        masterDraft?.businessEmail ||
+        master?.businessEmail ||
+        customer?.email ||
+        ""
+    ).trim(),
+  };
+  if (ownerEntity.name || ownerEntity.dobIso || ownerEntity.phone || ownerEntity.email) {
+    entitiesById.owner = ownerEntity;
+  }
+
+  const businessEntity = {
+    name: String(masterDraft?.businessName || master?.businessName || customer?.businessName || "").trim(),
+    dobIso: ownerEntity.dobIso,
+    dobDisplay: ownerEntity.dobDisplay,
+    phone: String(
+      masterDraft?.phone || master?.phone || masterDraft?.altPhone || master?.altPhone || customer?.phone || ""
+    ).trim(),
+    email: String(masterDraft?.businessEmail || master?.businessEmail || customer?.email || "").trim(),
+  };
+  if (businessEntity.name || businessEntity.phone || businessEntity.email) {
+    entitiesById.business = businessEntity;
+  }
 
   // 1. Live unsaved Business Profile draft + saved Business Profile
   [masterDraft, master].forEach((sourceObj) => {
@@ -696,42 +936,92 @@ function buildClientSuggestionPool(master, masterDraft, items, customer) {
         if (f.key === "businessHours") return;
         const val = sourceObj[f.key];
         if (!val) return;
+        const isOwnerSec = sec.id === "owner";
+        const entityId = isOwnerSec ? "owner" : sec.id === "business" ? "business" : "";
+        const label = isOwnerSec ? "Owner" : "Business Profile";
         if (f.key === "dob") {
-          push(formatDisplayDob(val), "dob");
+          push(formatDisplayDob(val), "dob", label, entityId);
           return;
         }
-        push(val, f.kind || inferKindFromKey(f.key, val));
+        push(val, f.kind || inferKindFromKey(f.key, val), label, entityId);
       });
     });
   });
 
   // 2. Fallback client record fields
-  push(customer?.businessName, "name");
-  push(customer?.name, "name");
-  push(customer?.phone, "phone");
-  push(customer?.altPhone, "phone");
-  push(customer?.email, "email");
+  push(customer?.businessName, "name", "Client", "business");
+  push(customer?.name, "name", "Client", "owner");
+  push(customer?.phone, "phone", "Client", "business");
+  push(customer?.altPhone, "phone", "Client", "business");
+  push(customer?.email, "email", "Client", "business");
 
   // 3. This client's other saved platforms (NEVER passwords!)
   (items || []).forEach((it) => {
-    push(it.credentials?.username, inferKindFromKey("username", it.credentials?.username));
-    push(it.credentials?.loginUrl, "url");
     const setup = it.setup || {};
+    const entityId = `platform:${it.id || it.name}`;
+    const pEntity = {
+      name: String(setup.pageName || setup.channelName || setup.displayName || "").trim(),
+      dobIso: toIsoDob(setup.accountDob || ""),
+      dobDisplay: formatDisplayDob(setup.accountDob || ""),
+      phone: String(
+        setup.verificationPhone ||
+          setup.linkedWhatsApp ||
+          (inferKindFromKey("", setup.registeredOtpContact) === "phone" ? setup.registeredOtpContact : "") ||
+          ""
+      ).trim(),
+      email: String(
+        setup.linkedGoogleEmail ||
+          setup.linkedGoogleAccount ||
+          setup.domainEmail ||
+          setup.hostingEmail ||
+          (inferKindFromKey("", setup.registeredOtpContact) === "email" ? setup.registeredOtpContact : "") ||
+          (inferKindFromKey("", it.credentials?.username) === "email" ? it.credentials?.username : "") ||
+          ""
+      ).trim(),
+    };
+    if (pEntity.name || pEntity.dobIso || pEntity.phone || pEntity.email) {
+      entitiesById[entityId] = pEntity;
+    }
+
+    push(
+      it.credentials?.username,
+      inferKindFromKey("username", it.credentials?.username),
+      it.name,
+      entityId
+    );
+    push(it.credentials?.loginUrl, "url", it.name, "");
     Object.entries(setup).forEach(([k, v]) => {
       if (k === "hostingPassword" || k === "domainOwnership" || k === "hostingOwnership") return;
-      push(v, inferKindFromKey(k, v));
+      push(v, inferKindFromKey(k, v), it.name, entityId);
     });
   });
 
-  return pool;
+  // 4. Current unsaved platform modal drafts (so sibling fields see newly typed values)
+  if (liveDraft) {
+    const { credsDraft: liveCreds, setupDraft: liveSetup } = liveDraft;
+    if (liveCreds?.username) {
+      push(liveCreds.username, inferKindFromKey("", liveCreds.username), "Current Form", "");
+    }
+    if (liveCreds?.loginUrl) {
+      push(liveCreds.loginUrl, "url", "Current Form", "");
+    }
+    Object.entries(liveSetup || {}).forEach(([k, v]) => {
+      if (k === "hostingPassword" || k === "domainOwnership" || k === "hostingOwnership") return;
+      push(v, inferKindFromKey(k, v), "Current Form", "");
+    });
+  }
+
+  return { pool, entitiesById };
 }
 
 function SmartSuggestInput({
   value,
   onChange,
+  onSelectSuggestion,
   suggestions = [],
   universalValues = [],
   kind = "text",
+  kinds,
   placeholder = "",
   multiline = false,
   maxLength,
@@ -741,6 +1031,11 @@ function SmartSuggestInput({
   const inputRef = useRef(null);
   const [focused, setFocused] = useState(false);
   const [activeIdx, setActiveIdx] = useState(-1);
+
+  const allowedKinds = useMemo(() => {
+    if (Array.isArray(kinds) && kinds.length > 0) return kinds;
+    return [kind || "text"];
+  }, [kinds, kind]);
 
   useEffect(() => {
     const onOutside = (e) => {
@@ -758,19 +1053,19 @@ function SmartSuggestInput({
 
   const matches = useMemo(() => {
     if (!focused) return [];
+    const allowAllOnEmpty = allowedKinds.length === 1 && allowedKinds[0] === "text";
     const combined = [
-      ...suggestions,
-      ...universalValues.map((v) => ({ value: v, kind })),
+      ...suggestions.map((s) => ({ ...s, isClient: true })),
+      ...universalValues.map((v) => ({ value: v, kind: allowedKinds[0], label: "Preset", isClient: false })),
     ];
 
-    // On empty click/focus: show only values matching this field's kind (or top client values for generic text)
     if (!query) {
       const seenEmpty = new Set();
       const filtered = [];
       combined.forEach((item) => {
         const val = String(item.value || "").trim();
         if (!val) return;
-        if (kind !== "text" && item.kind !== kind) return;
+        if (!allowAllOnEmpty && !allowedKinds.includes(item.kind)) return;
         const lower = val.toLowerCase();
         if (seenEmpty.has(lower)) return;
         seenEmpty.add(lower);
@@ -779,10 +1074,12 @@ function SmartSuggestInput({
       return filtered.slice(0, 6);
     }
 
-    const prefixSameKind = [];
-    const prefixOther = [];
-    const containsSameKind = [];
-    const containsOther = [];
+    const prefixClientKind = [];
+    const prefixClientOther = [];
+    const prefixUniversal = [];
+    const containsClientKind = [];
+    const containsClientOther = [];
+    const containsUniversal = [];
     const seen = new Set();
 
     combined.forEach((item) => {
@@ -790,31 +1087,42 @@ function SmartSuggestInput({
       if (!val) return;
       const lower = val.toLowerCase();
       if (lower === query || seen.has(lower)) return;
-      const sameKind = kind !== "text" && item.kind === kind;
+      const sameKind = !allowAllOnEmpty && allowedKinds.includes(item.kind);
 
       if (lower.startsWith(query)) {
         seen.add(lower);
-        (sameKind ? prefixSameKind : prefixOther).push(item);
+        if (!item.isClient) prefixUniversal.push(item);
+        else (sameKind ? prefixClientKind : prefixClientOther).push(item);
       } else if (lower.includes(query)) {
         seen.add(lower);
-        (sameKind ? containsSameKind : containsOther).push(item);
+        if (!item.isClient) containsUniversal.push(item);
+        else (sameKind ? containsClientKind : containsClientOther).push(item);
       }
     });
 
-    return [...prefixSameKind, ...prefixOther, ...containsSameKind, ...containsOther].slice(0, 6);
-  }, [focused, query, suggestions, universalValues, kind]);
+    return [
+      ...prefixClientKind,
+      ...prefixClientOther,
+      ...prefixUniversal,
+      ...containsClientKind,
+      ...containsClientOther,
+      ...containsUniversal,
+    ].slice(0, 6);
+  }, [focused, query, suggestions, universalValues, allowedKinds]);
 
-  const ghostSuggestion = useMemo(() => {
-    if (multiline || !focused || !current || matches.length === 0) return "";
-    const first = matches[0].value;
-    if (first.toLowerCase().startsWith(current.toLowerCase()) && first.length > current.length) {
+  const ghostMatch = useMemo(() => {
+    if (multiline || !focused || !current || matches.length === 0) return null;
+    const first = matches[0];
+    if (first.value.toLowerCase().startsWith(current.toLowerCase()) && first.value.length > current.length) {
       return first;
     }
-    return "";
+    return null;
   }, [multiline, focused, current, matches]);
 
-  const acceptValue = (val) => {
-    onChange(val);
+  const acceptItem = (item) => {
+    if (!item) return;
+    onChange(item.value);
+    onSelectSuggestion?.(item);
     setFocused(false);
     setActiveIdx(-1);
   };
@@ -826,12 +1134,12 @@ function SmartSuggestInput({
       return;
     }
 
-    if (!multiline && ghostSuggestion) {
+    if (!multiline && ghostMatch) {
       const el = inputRef.current;
       const atEnd = el && el.selectionStart === current.length && el.selectionEnd === current.length;
       if ((e.key === "ArrowRight" && atEnd) || e.key === "Tab") {
         e.preventDefault();
-        acceptValue(ghostSuggestion);
+        acceptItem(ghostMatch);
         return;
       }
     }
@@ -846,7 +1154,7 @@ function SmartSuggestInput({
       setActiveIdx((prev) => (prev <= 0 ? matches.length - 1 : prev - 1));
     } else if (e.key === "Enter" && activeIdx >= 0 && matches[activeIdx]) {
       e.preventDefault();
-      acceptValue(matches[activeIdx].value);
+      acceptItem(matches[activeIdx]);
     }
   };
 
@@ -858,9 +1166,7 @@ function SmartSuggestInput({
           rows={2}
           maxLength={maxLength}
           name={name}
-          autoComplete="off"
-          data-lpignore="true"
-          data-form-type="other"
+          {...NO_BROWSER_AUTOFILL_PROPS}
           value={current}
           onFocus={() => setFocused(true)}
           onChange={(e) => {
@@ -873,22 +1179,20 @@ function SmartSuggestInput({
         />
       ) : (
         <div className="relative w-full">
-          {ghostSuggestion ? (
+          {ghostMatch ? (
             <div
               aria-hidden="true"
               className="pointer-events-none absolute inset-0 flex items-center overflow-hidden whitespace-pre rounded-xl border border-transparent px-3 py-2 text-sm"
             >
               <span className="invisible">{current}</span>
-              <span className="text-slate-400">{ghostSuggestion.slice(current.length)}</span>
+              <span className="text-slate-400">{ghostMatch.value.slice(current.length)}</span>
             </div>
           ) : null}
           <input
             ref={inputRef}
             type="text"
             name={name}
-            autoComplete="off"
-            data-lpignore="true"
-            data-form-type="other"
+            {...NO_BROWSER_AUTOFILL_PROPS}
             value={current}
             onFocus={() => setFocused(true)}
             onChange={(e) => {
@@ -904,7 +1208,7 @@ function SmartSuggestInput({
 
       {focused && matches.length > 0 ? (
         <div className="absolute left-0 top-full z-40 mt-1 w-full overflow-hidden rounded-xl border border-slate-300 bg-white shadow-xl">
-          {ghostSuggestion ? (
+          {ghostMatch ? (
             <div className="border-b border-slate-200 bg-slate-50 px-3 py-1 text-[13px] text-slate-600">
               Press <span className="font-bold text-slate-900">→</span> or <span className="font-bold text-slate-900">Tab</span> to fill
             </div>
@@ -916,13 +1220,22 @@ function SmartSuggestInput({
                 type="button"
                 onMouseDown={(e) => {
                   e.preventDefault();
-                  acceptValue(item.value);
+                  acceptItem(item);
                 }}
-                className={`flex w-full items-center px-3 py-2 text-left text-[13px] transition ${
+                className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-[13px] transition ${
                   idx === activeIdx ? "bg-slate-900 text-white" : "text-slate-800 hover:bg-slate-100"
                 }`}
               >
                 <span className="truncate font-medium">{item.value}</span>
+                {item.label ? (
+                  <span
+                    className={`shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-semibold ${
+                      idx === activeIdx ? "bg-white/20 text-white" : "bg-slate-100 text-slate-500"
+                    }`}
+                  >
+                    {item.label}
+                  </span>
+                ) : null}
               </button>
             ))}
           </div>
@@ -1384,9 +1697,29 @@ export default function ClientSetupWorkspacePanel({
     [master]
   );
 
-  const clientSuggestionPool = useMemo(
-    () => buildClientSuggestionPool(master, masterDraft, items, customer),
-    [master, masterDraft, items, customer]
+  const { pool: clientSuggestionPool, entitiesById: clientEntitiesById } = useMemo(
+    () =>
+      buildClientKnowledge(
+        master,
+        masterDraft,
+        items,
+        customer,
+        formModal ? { credsDraft, setupDraft } : null
+      ),
+    [master, masterDraft, items, customer, formModal, credsDraft, setupDraft]
+  );
+
+  const handleSuggestionEntitySelect = useCallback(
+    (item, targetMode) => {
+      const entity = item?.entityId ? clientEntitiesById[item.entityId] : null;
+      if (!entity) return;
+      if (targetMode === "master") {
+        setMasterDraft((prev) => applyEntityToMasterDraft(entity, prev));
+      } else if (targetMode === "setup") {
+        setSetupDraft((prev) => applyEntityToSetupDraft(entity, selectedType, prev));
+      }
+    },
+    [clientEntitiesById, selectedType]
   );
 
   const handleCreateSetupOption = useCallback(async (type, name) => {
@@ -1472,8 +1805,16 @@ export default function ClientSetupWorkspacePanel({
       const meta = getPlatformMeta(nextKey);
       setCredsDraft((prev) => ({
         ...prev,
-        loginUrl: prev.loginUrl || meta.defaultLoginUrl || "",
+        loginUrl: formModal?.mode === "add" ? meta.defaultLoginUrl || "" : prev.loginUrl || meta.defaultLoginUrl || "",
       }));
+      if (formModal?.mode === "add") {
+        const prefills = resolvePlatformPrefills(nextKey, { master, customer, items });
+        setSetupDraft(prefills);
+      }
+      return;
+    }
+    if (formModal?.mode === "add") {
+      setSetupDraft({});
     }
   };
 
@@ -2071,6 +2412,7 @@ export default function ClientSetupWorkspacePanel({
                     <span className="mb-1 block text-[13px] font-semibold text-slate-800">Platform Name</span>
                     <input
                       type="text"
+                      {...NO_BROWSER_AUTOFILL_PROPS}
                       value={customName}
                       onChange={(e) => setCustomName(e.target.value)}
                       placeholder="e.g. GoDaddy, Hostinger, Gmail"
@@ -2098,9 +2440,23 @@ export default function ClientSetupWorkspacePanel({
                       <span className="mb-1 block text-[13px] font-semibold text-slate-800">Domain Type</span>
                       <select
                         value={setupDraft.domainOwnership || ""}
-                        onChange={(e) =>
-                          setSetupDraft((p) => ({ ...p, domainOwnership: e.target.value }))
-                        }
+                        onChange={(e) => {
+                          const nextOwnership = e.target.value;
+                          const prefills =
+                            formModal?.mode === "add" && nextOwnership === "client"
+                              ? resolvePlatformPrefills("website_hosting", { master, customer, items })
+                              : {};
+                          setSetupDraft((p) => ({
+                            ...p,
+                            domainOwnership: nextOwnership,
+                            ...(nextOwnership === "client"
+                              ? {
+                                  domainUrl: p.domainUrl || prefills.domainUrl || "",
+                                  domainEmail: p.domainEmail || prefills.domainEmail || "",
+                                }
+                              : {}),
+                          }));
+                        }}
                         className={inputCls}
                       >
                         <option value="">Select One</option>
@@ -2117,12 +2473,14 @@ export default function ClientSetupWorkspacePanel({
                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                           <label className="block">
                             <span className="mb-1 block text-[13px] font-semibold text-slate-800">Subdomain URL</span>
-                            <input
-                              type="text"
+                            <SmartSuggestInput
+                              kinds={getFieldKinds("domainUrl")}
+                              name="client_subdomain_url_field"
                               value={setupDraft.domainUrl || ""}
-                              onChange={(e) => setSetupDraft((p) => ({ ...p, domainUrl: e.target.value }))}
+                              onChange={(val) => setSetupDraft((p) => ({ ...p, domainUrl: val }))}
+                              onSelectSuggestion={(item) => handleSuggestionEntitySelect(item, "setup")}
+                              suggestions={clientSuggestionPool}
                               placeholder="e.g. https://client.merasoftware.com"
-                              className={inputCls}
                             />
                           </label>
                           <label className="block">
@@ -2130,7 +2488,7 @@ export default function ClientSetupWorkspacePanel({
                               Main Domain / Provider
                             </span>
                             <SmartSuggestInput
-                              kind="url"
+                              kinds={getFieldKinds("domainPartner")}
                               value={setupDraft.domainPartner || ""}
                               onChange={(val) => setSetupDraft((p) => ({ ...p, domainPartner: val }))}
                               suggestions={clientSuggestionPool}
@@ -2142,6 +2500,7 @@ export default function ClientSetupWorkspacePanel({
                             <span className="mb-1 block text-[13px] font-semibold text-slate-800">Internal Note</span>
                             <input
                               type="text"
+                              {...NO_BROWSER_AUTOFILL_PROPS}
                               value={setupDraft.domainNote || ""}
                               onChange={(e) => setSetupDraft((p) => ({ ...p, domainNote: e.target.value }))}
                               placeholder="Optional note for team reference"
@@ -2154,12 +2513,14 @@ export default function ClientSetupWorkspacePanel({
                       <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <label className="block">
                           <span className="mb-1 block text-[13px] font-semibold text-slate-800">Domain URL</span>
-                          <input
-                            type="text"
+                          <SmartSuggestInput
+                            kinds={getFieldKinds("domainUrl")}
+                            name="client_domain_url_field"
                             value={setupDraft.domainUrl || ""}
-                            onChange={(e) => setSetupDraft((p) => ({ ...p, domainUrl: e.target.value }))}
+                            onChange={(val) => setSetupDraft((p) => ({ ...p, domainUrl: val }))}
+                            onSelectSuggestion={(item) => handleSuggestionEntitySelect(item, "setup")}
+                            suggestions={clientSuggestionPool}
                             placeholder="e.g. https://clientdomain.com"
-                            className={inputCls}
                           />
                         </label>
                         <label className="block">
@@ -2202,6 +2563,7 @@ export default function ClientSetupWorkspacePanel({
                             </span>
                             <input
                               type="text"
+                              {...NO_BROWSER_AUTOFILL_PROPS}
                               value={setupDraft.domainPartnerCustom || ""}
                               onChange={(e) =>
                                 setSetupDraft((p) => ({
@@ -2223,7 +2585,7 @@ export default function ClientSetupWorkspacePanel({
                                 Registered Email ID
                               </span>
                               <SmartSuggestInput
-                                kind="email"
+                                kinds={getFieldKinds("domainEmail")}
                                 name="client_domain_email_field"
                                 value={setupDraft.domainEmail || ""}
                                 onChange={(nextEmail) => {
@@ -2235,6 +2597,7 @@ export default function ClientSetupWorkspacePanel({
                                     setCredsDraft((c) => ({ ...c, username: nextEmail }));
                                   }
                                 }}
+                                onSelectSuggestion={(item) => handleSuggestionEntitySelect(item, "setup")}
                                 suggestions={clientSuggestionPool}
                                 placeholder="Email under which domain is registered"
                               />
@@ -2251,11 +2614,13 @@ export default function ClientSetupWorkspacePanel({
                                       Domain Partner Username / Customer ID
                                     </span>
                                     <SmartSuggestInput
+                                      kinds={getFieldKinds("username")}
                                       name="client_domain_user_field"
                                       value={credsDraft.username}
                                       onChange={(val) =>
                                         setCredsDraft((p) => ({ ...p, username: val }))
                                       }
+                                      onSelectSuggestion={(item) => handleSuggestionEntitySelect(item, "setup")}
                                       suggestions={clientSuggestionPool}
                                       placeholder="Partner username or customer ID"
                                     />
@@ -2300,6 +2665,7 @@ export default function ClientSetupWorkspacePanel({
                               </span>
                               <input
                                 type="text"
+                                {...NO_BROWSER_AUTOFILL_PROPS}
                                 value={credsDraft.loginUrl}
                                 onChange={(e) =>
                                   setCredsDraft((p) => ({ ...p, loginUrl: e.target.value }))
@@ -2315,6 +2681,7 @@ export default function ClientSetupWorkspacePanel({
                               </span>
                               <input
                                 type="text"
+                                {...NO_BROWSER_AUTOFILL_PROPS}
                                 value={credsDraft.note}
                                 onChange={(e) => setCredsDraft((p) => ({ ...p, note: e.target.value }))}
                                 placeholder="2FA phone, PIN, or access notes"
@@ -2339,9 +2706,18 @@ export default function ClientSetupWorkspacePanel({
                       <span className="mb-1 block text-[13px] font-semibold text-slate-800">Hosting Type</span>
                       <select
                         value={setupDraft.hostingOwnership || ""}
-                        onChange={(e) =>
-                          setSetupDraft((p) => ({ ...p, hostingOwnership: e.target.value }))
-                        }
+                        onChange={(e) => {
+                          const nextHosting = e.target.value;
+                          const prefills =
+                            formModal?.mode === "add" && nextHosting
+                              ? resolvePlatformPrefills("website_hosting", { master, customer, items })
+                              : {};
+                          setSetupDraft((p) => ({
+                            ...p,
+                            hostingOwnership: nextHosting,
+                            ...(nextHosting ? { hostingEmail: p.hostingEmail || prefills.hostingEmail || "" } : {}),
+                          }));
+                        }}
                         className={inputCls}
                       >
                         <option value="">Select One</option>
@@ -2375,11 +2751,12 @@ export default function ClientSetupWorkspacePanel({
                             Hosting Link / Panel URL
                           </span>
                           <SmartSuggestInput
-                            kind="url"
+                            kinds={getFieldKinds("hostingUrl")}
                             value={setupDraft.hostingUrl || ""}
                             onChange={(val) =>
                               setSetupDraft((p) => ({ ...p, hostingUrl: val }))
                             }
+                            onSelectSuggestion={(item) => handleSuggestionEntitySelect(item, "setup")}
                             suggestions={clientSuggestionPool}
                             placeholder="https://vercel.com/... or cPanel URL"
                           />
@@ -2389,11 +2766,12 @@ export default function ClientSetupWorkspacePanel({
                             Registered Email / Account
                           </span>
                           <SmartSuggestInput
-                            kind="email"
+                            kinds={getFieldKinds("hostingEmail")}
                             value={setupDraft.hostingEmail || ""}
                             onChange={(val) =>
                               setSetupDraft((p) => ({ ...p, hostingEmail: val }))
                             }
+                            onSelectSuggestion={(item) => handleSuggestionEntitySelect(item, "setup")}
                             suggestions={clientSuggestionPool}
                             placeholder="Which email/account owns this hosting"
                           />
@@ -2456,6 +2834,7 @@ export default function ClientSetupWorkspacePanel({
                           </span>
                           <input
                             type="text"
+                            {...NO_BROWSER_AUTOFILL_PROPS}
                             value={setupDraft.hostingNote || ""}
                             onChange={(e) =>
                               setSetupDraft((p) => ({ ...p, hostingNote: e.target.value }))
@@ -2479,9 +2858,11 @@ export default function ClientSetupWorkspacePanel({
                   <label className="block">
                     <span className="mb-1 block text-[13px] font-semibold text-slate-800">Username / Email / Phone</span>
                     <SmartSuggestInput
+                      kinds={getFieldKinds("username")}
                       name="client_platform_user_field"
                       value={credsDraft.username}
                       onChange={(val) => setCredsDraft((p) => ({ ...p, username: val }))}
+                      onSelectSuggestion={(item) => handleSuggestionEntitySelect(item, "setup")}
                       suggestions={clientSuggestionPool}
                       placeholder="Login username or email"
                     />
@@ -2512,18 +2893,20 @@ export default function ClientSetupWorkspacePanel({
                   </label>
                   <label className="block">
                     <span className="mb-1 block text-[13px] font-semibold text-slate-800">Login URL</span>
-                    <input
-                      type="text"
+                    <SmartSuggestInput
+                      kinds={getFieldKinds("loginUrl")}
+                      name="client_platform_login_url_field"
                       value={credsDraft.loginUrl}
-                      onChange={(e) => setCredsDraft((p) => ({ ...p, loginUrl: e.target.value }))}
+                      onChange={(val) => setCredsDraft((p) => ({ ...p, loginUrl: val }))}
+                      suggestions={clientSuggestionPool}
                       placeholder="https://..."
-                      className={inputCls}
                     />
                   </label>
                   <label className="block">
                     <span className="mb-1 block text-[13px] font-semibold text-slate-800">Recovery / 2FA / Note</span>
                     <input
                       type="text"
+                      {...NO_BROWSER_AUTOFILL_PROPS}
                       value={credsDraft.note}
                       onChange={(e) => setCredsDraft((p) => ({ ...p, note: e.target.value }))}
                       placeholder="Backup codes, 2FA phone"
@@ -2580,11 +2963,12 @@ export default function ClientSetupWorkspacePanel({
                           </select>
                         ) : (
                           <SmartSuggestInput
-                            kind={inferKindFromKey(field.key)}
+                            kinds={getFieldKinds(field.key)}
                             multiline={Boolean(field.multiline)}
                             maxLength={field.maxLength}
                             value={val}
                             onChange={(nextVal) => setSetupDraft((p) => ({ ...p, [field.key]: nextVal }))}
+                            onSelectSuggestion={(item) => handleSuggestionEntitySelect(item, "setup")}
                             suggestions={clientSuggestionPool}
                             universalValues={UNIVERSAL_FIELD_SUGGESTIONS[field.key] || []}
                             placeholder={field.placeholder}
@@ -2729,10 +3113,11 @@ export default function ClientSetupWorkspacePanel({
                             </div>
                           ) : (
                             <SmartSuggestInput
-                              kind={field.kind || inferKindFromKey(field.key)}
+                              kinds={getFieldKinds(field.key, field.kind || "text")}
                               multiline={Boolean(field.multiline)}
                               value={masterDraft[field.key] || ""}
                               onChange={(val) => setMasterDraft((p) => ({ ...p, [field.key]: val }))}
+                              onSelectSuggestion={(item) => handleSuggestionEntitySelect(item, "master")}
                               suggestions={clientSuggestionPool}
                               placeholder={field.placeholder}
                             />
