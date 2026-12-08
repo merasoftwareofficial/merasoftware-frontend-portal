@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { toast } from 'sonner';
 import createAccountWithRole from '../helpers/createAccountWithRole';
 import imageTobase64 from '../helpers/imageTobase64';
-import loginIcons from "../assest/signin.gif";
+import loginIcons from "../assets/signin.gif";
 import { FaEye, FaEyeSlash } from "react-icons/fa";
 import PhoneInput from './PhoneInput';
 

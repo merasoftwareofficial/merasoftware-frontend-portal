@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import { FaEye, FaEyeSlash } from 'react-icons/fa'
-import loginIcons from '../assest/signin.gif'
+import loginIcons from '../assets/signin.gif'
 import imageTobase64 from '../helpers/imageTobase64'
 import { toast } from 'sonner'
 import createAccountWithRole from '../helpers/createAccountWithRole';
