@@ -26,17 +26,24 @@ const PaymentAlert = ({
   const navigate = useNavigate();
 
   if (paymentDueAlert) {
+    const hasPaymentDue = Number(paymentDueAlert.amountDue || 0) > 0;
     const isDanger = paymentDueAlert.kind === 'overdue' || paymentDueAlert.isPaused || paymentDueAlert.deactivationDaysRemaining !== null;
     const amountText = `\u20B9${Number(paymentDueAlert.amountDue || 0).toLocaleString('en-IN')}`;
     const label = paymentDueAlert.orderName || 'your plan';
     let title;
     let body;
-    let ctaLabel = 'Pay Now';
+    let ctaLabel = hasPaymentDue ? 'Pay Now' : null;
 
-    if (paymentDueAlert.deactivationDaysRemaining !== null && paymentDueAlert.deactivationDaysRemaining !== undefined) {
-      const d = Number(paymentDueAlert.deactivationDaysRemaining);
-      title = `Deactivating in ${d} day${d === 1 ? '' : 's'} — ${label}`;
-      body = `Payment of ${amountText} is overdue. Pay now to keep your plan active.`;
+    if (paymentDueAlert.kind === 'expiring_soon') {
+      const d = Math.max(0, Number(paymentDueAlert.daysRemaining || 0));
+      title = d === 0 ? `Plan Expires Today — ${label}` : `Plan Expiring in ${d} day${d === 1 ? '' : 's'} — ${label}`;
+      body = `Your plan is scheduled to expire on ${formatShortDate(paymentDueAlert.expiryDate)}.`;
+    } else if (paymentDueAlert.deactivationDaysRemaining !== null && paymentDueAlert.deactivationDaysRemaining !== undefined) {
+      const d = Math.max(0, Number(paymentDueAlert.deactivationDaysRemaining));
+      title = d === 0 ? `Deactivating Today — ${label}` : `Deactivating in ${d} day${d === 1 ? '' : 's'} — ${label}`;
+      body = hasPaymentDue
+        ? `Payment of ${amountText} is overdue. Pay now to keep your plan active.`
+        : 'Complete your pending uploads or work to keep your project active.';
     } else if (paymentDueAlert.isPaused) {
       title = `Plan Paused — Payment Overdue (${label})`;
       body = `Your payment due date has passed. Pay ${amountText} to reactivate your plan immediately.`;
@@ -87,9 +94,11 @@ const PaymentAlert = ({
               <p className="mt-1 text-sm text-[var(--text-secondary)]">{body}</p>
             </div>
           </div>
-          <GlassButton variant="primary" onClick={handlePayDue} className="shrink-0 self-start sm:self-center">
-            {ctaLabel}
-          </GlassButton>
+          {(ctaLabel || onClick) && (
+            <GlassButton variant="primary" onClick={handlePayDue} className="shrink-0 self-start sm:self-center">
+              {ctaLabel || 'View Details'}
+            </GlassButton>
+          )}
         </div>
       </Surface>
     );
