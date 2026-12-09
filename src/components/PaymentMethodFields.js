@@ -12,6 +12,7 @@ const PaymentMethodFields = ({
   entry,
   onChange,
   methods,
+  hideMethodSelect = false,
   disabled = false,
   fieldClassName = "block",
   labelClassName = "text-sm font-semibold text-slate-700",
@@ -25,20 +26,22 @@ const PaymentMethodFields = ({
 
   return (
     <>
-      <label className={fieldClassName}>
-        <span className={labelClassName}>Payment method</span>
-        <select
-          value={entry.method}
-          // A reference typed for one method is never valid for another, so switching clears it.
-          onChange={(event) => onChange({ ...entry, method: event.target.value, reference: "" })}
-          disabled={disabled}
-          className={inputClassName}
-        >
-          {options.map((option) => (
-            <option key={option.value} value={option.value}>{option.label}</option>
-          ))}
-        </select>
-      </label>
+      {!hideMethodSelect ? (
+        <label className={fieldClassName}>
+          <span className={labelClassName}>Payment method</span>
+          <select
+            value={entry.method}
+            // A reference typed for one method is never valid for another, so switching clears it.
+            onChange={(event) => onChange({ ...entry, method: event.target.value, reference: "" })}
+            disabled={disabled}
+            className={inputClassName}
+          >
+            {options.map((option) => (
+              <option key={option.value} value={option.value}>{option.label}</option>
+            ))}
+          </select>
+        </label>
+      ) : null}
 
       {entry.method === "upi" ? (
         <label className={fieldClassName}>

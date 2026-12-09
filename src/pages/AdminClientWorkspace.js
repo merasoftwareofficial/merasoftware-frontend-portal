@@ -501,13 +501,13 @@ const AdminClientWorkspace = () => {
   const [cancelPreview, setCancelPreview] = useState(null);
   const [cancelPreviewLoading, setCancelPreviewLoading] = useState(false);
   const [cancelReason, setCancelReason] = useState("");
-  const [cancelReferenceIds, setCancelReferenceIds] = useState({});
+  const [cancelSourceEntries, setCancelSourceEntries] = useState({});
   // The refund figure the admin will actually give — seeded from the system's suggestion
   // when the preview loads, then editable.
   const [cancelRefundAmount, setCancelRefundAmount] = useState("");
   // How the refund divides across payment methods: source (default) / wallet_first / manual.
   const [cancelRefundMode, setCancelRefundMode] = useState("source");
-  const [cancelManualLegs, setCancelManualLegs] = useState({});
+  const [cancelManualEntries, setCancelManualEntries] = useState([]);
   const [cancelRefundReason, setCancelRefundReason] = useState("");
   // Linked services the admin chose to cancel with the project, and each one's reference ids.
   const [cancelServiceIds, setCancelServiceIds] = useState([]);
@@ -823,10 +823,10 @@ const AdminClientWorkspace = () => {
     setCancelPreview(null);
     setCancelPreviewLoading(false);
     setCancelReason("");
-    setCancelReferenceIds({});
+    setCancelSourceEntries({});
     setCancelRefundAmount("");
     setCancelRefundMode("source");
-    setCancelManualLegs({});
+    setCancelManualEntries([]);
     setCancelRefundReason("");
     setCancelServiceIds([]);
     setCancelServiceRefs({});
@@ -843,10 +843,10 @@ const AdminClientWorkspace = () => {
     // Clear every per-cancellation choice, not just the first ones added — opening this for a
     // second project must never inherit the previous one's selected services or split mode.
     setCancelReason("");
-    setCancelReferenceIds({});
+    setCancelSourceEntries({});
     setCancelRefundAmount("");
     setCancelRefundMode("source");
-    setCancelManualLegs({});
+    setCancelManualEntries([]);
     setCancelRefundReason("");
     setCancelServiceIds([]);
     setCancelServiceRefs({});
@@ -880,16 +880,46 @@ const AdminClientWorkspace = () => {
     setCancelError("");
 
     try {
+      const activeEntries =
+        cancelRefundMode === "manual"
+          ? cancelManualEntries.filter((entry) => Math.round(Number(entry.amount || 0)) > 0)
+          : cancelPayoutLegs.map((leg) => cancelSourceEntries[leg.method] || createPaymentEntry(leg.method));
+
+      const referenceIdsPayload = {};
+      const paymentDetailsPayload = {};
+      activeEntries.forEach((entry) => {
+        if (entry.method === "wallet") return;
+        if (entry.method === "cash") {
+          const note = String(entry.reference || "").trim();
+          if (note) referenceIdsPayload.cash = note;
+          return;
+        }
+        const paymentReq = toPaymentRequest(entry);
+        referenceIdsPayload[entry.method] = paymentReq.reference;
+        if (paymentReq.paymentDetails && Object.keys(paymentReq.paymentDetails).length > 0) {
+          paymentDetailsPayload[entry.method] = paymentReq.paymentDetails;
+        }
+      });
+
+      const manualLegsPayload =
+        cancelRefundMode === "manual"
+          ? activeEntries.reduce((acc, entry) => {
+              acc[entry.method] = Math.round(Number(entry.amount || 0));
+              return acc;
+            }, {})
+          : null;
+
       const response = await fetch(`${SummaryApi.cancelProjectOrder.url}/${orderId}/cancel`, {
         method: SummaryApi.cancelProjectOrder.method,
         credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           reason: cancelReason,
-          referenceIds: cancelReferenceIds,
+          referenceIds: referenceIdsPayload,
+          paymentDetailsByMethod: paymentDetailsPayload,
           refundAmount: cancelRefundAmount === "" ? null : Number(cancelRefundAmount),
           refundMode: cancelRefundMode,
-          manualLegs: cancelRefundMode === "manual" ? cancelManualLegs : null,
+          manualLegs: manualLegsPayload,
           refundReason: cancelRefundReason,
           serviceIds: cancelServiceIds,
           serviceRefundOptions: cancelServiceIds.reduce((acc, id) => {
@@ -928,6 +958,22 @@ const AdminClientWorkspace = () => {
     Number.isFinite(cancelRefundValue) &&
     cancelRefundValue >= 0 &&
     cancelRefundValue <= Number(cancelPreview?.refundable || 0);
+  const seedManualEntriesIfEmpty = (refundTotalValue) => {
+    setCancelManualEntries((prev) => {
+      if (prev.length > 0) return prev;
+      const defaultMethod = cancelPreview?.legs?.[0]?.method || "upi";
+      const validDefault = PAYMENT_METHOD_OPTIONS.some((o) => o.value === defaultMethod)
+        ? defaultMethod
+        : "upi";
+      return [
+        {
+          ...createPaymentEntry(validDefault),
+          amount: Number.isFinite(refundTotalValue) && refundTotalValue >= 0 ? String(refundTotalValue) : "",
+        },
+      ];
+    });
+  };
+
   // Mirrors helpers/orderRefundService.js's buildPayoutLegs so the modal shows exactly what the
   // server will pay out per method. The server re-derives and re-validates all of this — this
   // copy exists only so the admin sees the result before committing.
@@ -937,10 +983,10 @@ const AdminClientWorkspace = () => {
     if (!legs.length || !(total > 0) || !cancelAmountValid) return [];
 
     if (mode === "manual") {
-      return PAYMENT_METHOD_OPTIONS.map((option) => ({
-        method: option.value,
-        amount: Math.round(Number(cancelManualLegs[option.value] || 0)),
-        original: Number(legs.find((leg) => leg.method === option.value)?.amount || 0),
+      return cancelManualEntries.map((entry) => ({
+        method: entry.method,
+        amount: Math.round(Number(entry.amount || 0)),
+        original: Number(legs.find((leg) => leg.method === entry.method)?.amount || 0),
       }));
     }
 
@@ -1001,14 +1047,19 @@ const AdminClientWorkspace = () => {
   );
   const allCancelServiceRefsFilled = cancelServicesNeedingRefs.every((svc) =>
     (svc.legs || [])
-      .filter((leg) => leg.method !== "wallet")
+      .filter((leg) => leg.method !== "wallet" && leg.method !== "cash")
       .every((leg) => String(cancelServiceRefs[svc.orderId]?.[leg.method] || "").trim())
   );
-  // Only legs actually being paid out need a reference id.
+  // Only non-wallet, non-cash legs with amount > 0 need method-specific evidence.
   const cancelExternalLegs = cancelPayoutLegs.filter((leg) => leg.method !== "wallet");
-  const allCancelReferencesFilled = cancelExternalLegs.every((leg) =>
-    String(cancelReferenceIds[leg.method] || "").trim()
-  );
+  const allCancelReferencesFilled =
+    cancelRefundMode === "manual"
+      ? cancelManualEntries
+          .filter((entry) => Math.round(Number(entry.amount || 0)) > 0)
+          .every((entry) => !getPaymentEntryError(entry))
+      : cancelExternalLegs.every(
+          (leg) => !getPaymentEntryError(cancelSourceEntries[leg.method] || createPaymentEntry(leg.method))
+        );
 
   // Same idea as Add Lead's focusAfterSource — the field after the legs is computed live off
   // form state, never a fixed position, since which fields even exist depends on the mode and
@@ -2176,6 +2227,7 @@ const AdminClientWorkspace = () => {
                             : (currentIndex - 1 + CANCEL_REFUND_MODE_OPTIONS.length) % CANCEL_REFUND_MODE_OPTIONS.length;
                           const nextMode = CANCEL_REFUND_MODE_OPTIONS[nextIndex].key;
                           setCancelRefundMode(nextMode);
+                          if (nextMode === "manual") seedManualEntriesIfEmpty(cancelRefundValue);
                           cancelModeButtonRefs.current[nextIndex]?.focus();
                         }}
                       >
@@ -2188,6 +2240,7 @@ const AdminClientWorkspace = () => {
                             aria-checked={cancelRefundMode === option.key}
                             onClick={() => {
                               setCancelRefundMode(option.key);
+                              if (option.key === "manual") seedManualEntriesIfEmpty(cancelRefundValue);
                               focusAfterMode(option.key);
                             }}
                             title={option.hint}
@@ -2209,12 +2262,14 @@ const AdminClientWorkspace = () => {
                             : "Choose how much to refund through each method (cash, UPI, bank transfer, cheque, or wallet)."}
                       </p>
                       <div className="mt-4 space-y-3">
-                        {(() => {
-                          let externalLegIndex = -1;
-                          return cancelPayoutLegs.map((leg) => {
-                            const isExternal = leg.method !== "wallet";
-                            if (isExternal) externalLegIndex += 1;
-                            const legRefIndex = externalLegIndex;
+                        {cancelRefundMode !== "manual" ? (
+                          cancelPayoutLegs.map((leg) => {
+                            const entry = cancelSourceEntries[leg.method] || createPaymentEntry(leg.method);
+                            const setEntry = (nextEntry) =>
+                              setCancelSourceEntries((prev) => ({
+                                ...prev,
+                                [leg.method]: nextEntry,
+                              }));
                             return (
                               <div key={leg.method} className="border-t border-slate-200 pt-3 first:border-t-0 first:pt-0">
                                 <div className="flex items-center justify-between">
@@ -2225,87 +2280,144 @@ const AdminClientWorkspace = () => {
                                     {displayINRCurrency(leg.amount)}
                                   </span>
                                 </div>
-                                {!isExternal ? (
+                                {leg.method === "wallet" ? (
                                   <p className="mt-1 text-sm text-emerald-600">
                                     Credited to the wallet automatically.
                                   </p>
-                                ) : (
+                                ) : leg.method === "cash" ? (
                                   <div className="mt-2">
                                     <p className="text-sm text-slate-500">
-                                      Send this amount yourself, then enter the reference id.
+                                      Pay this amount in cash.
                                     </p>
                                     <input
-                                      ref={(el) => { cancelLegRefs.current[legRefIndex] = el; }}
                                       type="text"
-                                      value={cancelReferenceIds[leg.method] || ""}
-                                      onChange={(event) =>
-                                        setCancelReferenceIds((prev) => ({
-                                          ...prev,
-                                          [leg.method]: event.target.value,
-                                        }))
-                                      }
-                                      onKeyDown={(event) => {
-                                        if (event.key !== "Enter") return;
-                                        event.preventDefault();
-                                        const nextRef = cancelLegRefs.current[legRefIndex + 1];
-                                        if (nextRef) {
-                                          nextRef.focus();
-                                        } else {
-                                          focusAfterAllLegs(cancelRefundMode);
-                                        }
-                                      }}
-                                      placeholder="Reference / UTR id"
-                                      className="mt-2 w-full rounded-xl border border-slate-200 px-3 py-2 text-base text-slate-900 outline-none focus:border-emerald-500"
+                                      value={entry.reference}
+                                      onChange={(event) => setEntry({ ...entry, reference: event.target.value })}
+                                      placeholder="Note / receipt (optional)"
+                                      className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-emerald-500"
+                                    />
+                                  </div>
+                                ) : (
+                                  <div className="mt-2 space-y-2.5">
+                                    <PaymentMethodFields
+                                      entry={entry}
+                                      onChange={setEntry}
+                                      hideMethodSelect
+                                      disabled={Boolean(cancellingOrderId)}
+                                      inputClassName="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-emerald-500"
                                     />
                                   </div>
                                 )}
                               </div>
                             );
-                          });
-                        })()}
-                        {cancelRefundMode === "manual" ? (
-                          <div className="space-y-2 border-t border-slate-200 pt-3">
-                            {PAYMENT_METHOD_OPTIONS.map((option, manualIndex) => (
-                              <div key={`manual-${option.value}`} className="flex items-center justify-between gap-3">
-                                <span className="text-sm font-semibold text-slate-700">
-                                  {getPaymentMethodText(option.value)}
-                                </span>
-                                <input
-                                  ref={(el) => { cancelManualLegRefs.current[manualIndex] = el; }}
-                                  type="number"
-                                  min="0"
-                                  max={cancelRefundValue || undefined}
-                                  value={cancelManualLegs[option.value] ?? ""}
-                                  onChange={(event) =>
-                                    setCancelManualLegs((prev) => ({
-                                      ...prev,
-                                      [option.value]: event.target.value,
-                                    }))
-                                  }
-                                  onKeyDown={(event) => {
-                                    if (event.key !== "Enter") return;
-                                    event.preventDefault();
-                                    const nextRef = cancelManualLegRefs.current[manualIndex + 1];
-                                    if (nextRef) {
-                                      nextRef.focus();
-                                    } else if (cancelExternalLegs.length > 0) {
-                                      cancelLegRefs.current[0]?.focus();
-                                    } else {
-                                      focusAfterAllLegs(cancelRefundMode);
-                                    }
-                                  }}
-                                  placeholder="0"
-                                  className="w-32 rounded-xl border border-slate-200 px-3 py-2 text-base text-slate-900 outline-none focus:border-emerald-500"
-                                />
-                              </div>
-                            ))}
+                          })
+                        ) : (
+                          <div className="space-y-3">
+                            {cancelManualEntries.map((entry, manualIndex) => {
+                              const usedElsewhere = cancelManualEntries
+                                .filter((_, idx) => idx !== manualIndex)
+                                .map((row) => row.method);
+                              const availableMethods = PAYMENT_METHOD_OPTIONS
+                                .map((o) => o.value)
+                                .filter((method) => method === entry.method || !usedElsewhere.includes(method));
+                              const updateRow = (patch) =>
+                                setCancelManualEntries((prev) =>
+                                  prev.map((row, idx) => (idx === manualIndex ? { ...row, ...patch } : row))
+                                );
+                              return (
+                                <div
+                                  key={`manual-row-${manualIndex}`}
+                                  className="space-y-2.5 rounded-xl border border-slate-200 bg-white p-3"
+                                >
+                                  <div className="flex items-center justify-between gap-2">
+                                    <span className="text-xs font-bold uppercase tracking-wide text-slate-400">
+                                      Method {manualIndex + 1}
+                                    </span>
+                                    {cancelManualEntries.length > 1 ? (
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setCancelManualEntries((prev) =>
+                                            prev.filter((_, idx) => idx !== manualIndex)
+                                          )
+                                        }
+                                        className="text-xs font-semibold text-rose-600 hover:text-rose-700"
+                                      >
+                                        Remove
+                                      </button>
+                                    ) : null}
+                                  </div>
+                                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                                    <label className="block">
+                                      <span className="text-sm font-semibold text-slate-700">Amount (₹)</span>
+                                      <input
+                                        ref={(el) => { cancelManualLegRefs.current[manualIndex] = el; }}
+                                        type="number"
+                                        min="0"
+                                        max={cancelRefundValue || undefined}
+                                        value={entry.amount}
+                                        onChange={(event) => updateRow({ amount: event.target.value })}
+                                        placeholder="0"
+                                        className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-900 outline-none focus:border-emerald-500"
+                                      />
+                                    </label>
+                                    <PaymentMethodFields
+                                      entry={entry}
+                                      onChange={(nextEntry) => updateRow(nextEntry)}
+                                      methods={availableMethods}
+                                      disabled={Boolean(cancellingOrderId)}
+                                      inputClassName="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-emerald-500"
+                                    />
+                                  </div>
+                                  {entry.method === "wallet" ? (
+                                    <p className="text-sm text-emerald-600">
+                                      Credited to the wallet automatically.
+                                    </p>
+                                  ) : entry.method === "cash" ? (
+                                    <label className="block">
+                                      <span className="text-sm font-semibold text-slate-700">
+                                        Note <span className="font-normal text-slate-400">(optional)</span>
+                                      </span>
+                                      <input
+                                        type="text"
+                                        value={entry.reference}
+                                        onChange={(event) => updateRow({ reference: event.target.value })}
+                                        placeholder="e.g. Handed over at office"
+                                        className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-emerald-500"
+                                      />
+                                    </label>
+                                  ) : null}
+                                </div>
+                              );
+                            })}
+                            {cancelManualEntries.length < PAYMENT_METHOD_OPTIONS.length ? (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const used = new Set(cancelManualEntries.map((row) => row.method));
+                                  const nextMethod =
+                                    PAYMENT_METHOD_OPTIONS.find((o) => !used.has(o.value))?.value || "cash";
+                                  const remaining = Math.max(0, (cancelRefundValue || 0) - cancelSplitTotal);
+                                  setCancelManualEntries((prev) => [
+                                    ...prev,
+                                    {
+                                      ...createPaymentEntry(nextMethod),
+                                      amount: remaining > 0 ? String(remaining) : "",
+                                    },
+                                  ]);
+                                }}
+                                className="inline-flex items-center gap-1.5 rounded-xl border border-dashed border-emerald-400 bg-emerald-50/50 px-3 py-2 text-sm font-semibold text-emerald-700 transition hover:bg-emerald-50"
+                              >
+                                + Add another method
+                              </button>
+                            ) : null}
                             {!cancelSplitValid ? (
                               <p className="text-sm font-semibold text-rose-600">
                                 The parts must add up to {displayINRCurrency(cancelRefundValue || 0)}.
                               </p>
                             ) : null}
                           </div>
-                        ) : null}
+                        )}
 
                         {cancelNeedsRefundReason ? (
                           <div className="border-t border-slate-200 pt-3">
@@ -2396,7 +2508,7 @@ const AdminClientWorkspace = () => {
                       >
                         {cancelPreview.services.map((svc, serviceIndex) => {
                           const chosen = cancelServiceIds.includes(svc.orderId);
-                          const externalLegs = (svc.legs || []).filter((leg) => leg.method !== "wallet");
+                          const externalLegs = (svc.legs || []).filter((leg) => leg.method !== "wallet" && leg.method !== "cash");
                           return (
                             <div key={svc.orderId} className="border-t border-slate-200 pt-3 first:border-t-0 first:pt-0">
                               <label className="flex items-start gap-3">
