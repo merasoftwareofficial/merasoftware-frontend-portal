@@ -66,7 +66,12 @@ import { getItemSummary, getOrderCategoryLabel, getOrderDisplayName } from "../h
 import { isPlanItem } from "../helpers/orderType";
 import { getPaymentMethodText, isFreeInvoice, isComplimentaryInvoice, COMPLIMENTARY_INVOICE_LABEL } from "../helpers/invoicePresentation";
 import PaymentMethodFields from "../components/PaymentMethodFields";
-import { createPaymentEntry, getPaymentEntryError, toPaymentRequest } from "../helpers/paymentMethodRules";
+import {
+  PAYMENT_METHOD_OPTIONS,
+  createPaymentEntry,
+  getPaymentEntryError,
+  toPaymentRequest,
+} from "../helpers/paymentMethodRules";
 
 const CANCEL_REFUND_MODE_OPTIONS = [
   { key: "source", label: "To source", hint: "Same proportion it was paid" },
@@ -932,10 +937,10 @@ const AdminClientWorkspace = () => {
     if (!legs.length || !(total > 0) || !cancelAmountValid) return [];
 
     if (mode === "manual") {
-      return legs.map((leg) => ({
-        method: leg.method,
-        amount: Math.round(Number(cancelManualLegs[leg.method] || 0)),
-        original: leg.amount,
+      return PAYMENT_METHOD_OPTIONS.map((option) => ({
+        method: option.value,
+        amount: Math.round(Number(cancelManualLegs[option.value] || 0)),
+        original: Number(legs.find((leg) => leg.method === option.value)?.amount || 0),
       }));
     }
 
@@ -970,8 +975,10 @@ const AdminClientWorkspace = () => {
   // The same three rules the server enforces, checked here so the button locks instead of the
   // request failing: no leg over its original, parts add up, and a wallet top-up needs a reason.
   const cancelSplitTotal = cancelSplitFor(cancelRefundMode).reduce((sum, leg) => sum + leg.amount, 0);
-  const cancelSplitOverLeg = cancelSplitFor(cancelRefundMode).some(
-    (leg) => leg.amount > Number(leg.original || 0) || leg.amount < 0
+  const cancelSplitOverLeg = cancelSplitFor(cancelRefundMode).some((leg) =>
+    cancelRefundMode === "manual"
+      ? leg.amount < 0
+      : leg.amount > Number(leg.original || 0) || leg.amount < 0
   );
   const cancelSplitValid =
     !cancelAmountValid || (!cancelSplitOverLeg && cancelSplitTotal === cancelRefundValue);
@@ -2199,7 +2206,7 @@ const AdminClientWorkspace = () => {
                           ? "Money goes back the way it came in, in the same proportion it was paid."
                           : cancelRefundMode === "wallet_first"
                             ? "The wallet is filled first, up to what it originally paid."
-                            : "Set each method's share yourself. No method can get back more than it paid."}
+                            : "Choose how much to refund through each method (cash, UPI, bank transfer, cheque, or wallet)."}
                       </p>
                       <div className="mt-4 space-y-3">
                         {(() => {
@@ -2258,24 +2265,21 @@ const AdminClientWorkspace = () => {
                         })()}
                         {cancelRefundMode === "manual" ? (
                           <div className="space-y-2 border-t border-slate-200 pt-3">
-                            {(cancelPreview.legs || []).map((leg, manualIndex) => (
-                              <div key={`manual-${leg.method}`} className="flex items-center justify-between gap-3">
+                            {PAYMENT_METHOD_OPTIONS.map((option, manualIndex) => (
+                              <div key={`manual-${option.value}`} className="flex items-center justify-between gap-3">
                                 <span className="text-sm font-semibold text-slate-700">
-                                  {getPaymentMethodText(leg.method)}
-                                  <span className="ml-2 font-normal text-slate-400">
-                                    max {displayINRCurrency(leg.amount)}
-                                  </span>
+                                  {getPaymentMethodText(option.value)}
                                 </span>
                                 <input
                                   ref={(el) => { cancelManualLegRefs.current[manualIndex] = el; }}
                                   type="number"
                                   min="0"
-                                  max={leg.amount}
-                                  value={cancelManualLegs[leg.method] ?? ""}
+                                  max={cancelRefundValue || undefined}
+                                  value={cancelManualLegs[option.value] ?? ""}
                                   onChange={(event) =>
                                     setCancelManualLegs((prev) => ({
                                       ...prev,
-                                      [leg.method]: event.target.value,
+                                      [option.value]: event.target.value,
                                     }))
                                   }
                                   onKeyDown={(event) => {
@@ -2290,14 +2294,14 @@ const AdminClientWorkspace = () => {
                                       focusAfterAllLegs(cancelRefundMode);
                                     }
                                   }}
+                                  placeholder="0"
                                   className="w-32 rounded-xl border border-slate-200 px-3 py-2 text-base text-slate-900 outline-none focus:border-emerald-500"
                                 />
                               </div>
                             ))}
                             {!cancelSplitValid ? (
                               <p className="text-sm font-semibold text-rose-600">
-                                The parts must add up to {displayINRCurrency(cancelRefundValue || 0)}, and no
-                                method can get back more than it paid.
+                                The parts must add up to {displayINRCurrency(cancelRefundValue || 0)}.
                               </p>
                             ) : null}
                           </div>
