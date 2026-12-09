@@ -111,6 +111,121 @@ const getWorkspaceItemName = (item) => getOrderDisplayName(item, "N/A");
 const getProjectCategory = (order) =>
   order?.projectSnapshot?.category || order?.productId?.category;
 
+// SSOT with backend offerPaymentPolicy.js & salesPackages.js: package.paymentRule (when mode !== "current")
+// overrides offer.paymentPolicy; otherwise offer.paymentPolicy applies.
+const resolveEffectivePaymentPolicy = (pkg, offer) => {
+  const pkgRule = pkg?.paymentRule;
+  if (pkgRule && pkgRule.mode && pkgRule.mode !== "current") {
+    return {
+      mode: pkgRule.mode,
+      dueDays: Number(pkgRule.dueDays || 0),
+      minimumAdvance:
+        pkgRule.mode === "advance" && Number(pkgRule.advanceValue) > 0
+          ? { type: pkgRule.advanceType || "fixed", value: Number(pkgRule.advanceValue) }
+          : null,
+    };
+  }
+  const offerPolicy = offer?.paymentPolicy;
+  if (offerPolicy && offerPolicy.mode && offerPolicy.mode !== "current") {
+    return {
+      mode: offerPolicy.mode,
+      dueDays: Number(offerPolicy.dueDays || 0),
+      minimumAdvance: offerPolicy.mode === "advance" ? offerPolicy.minimumAdvance || null : null,
+    };
+  }
+  return null;
+};
+
+const computeMinimumAdvance = (rule, totalAmount) => {
+  if (!rule || !(Number(totalAmount) > 0)) return null;
+  const totalPaise = Math.round(Number(totalAmount) * 100);
+  const paise =
+    rule.type === "percentage"
+      ? Math.ceil((totalPaise * Number(rule.value)) / 100)
+      : Math.round(Number(rule.value) * 100);
+  return paise > 0 && paise <= totalPaise ? paise / 100 : null;
+};
+
+const resolveOrderMinimumAdvance = (order, totalAmount) => {
+  if (!order || order.isServicePlan || order.isPartialPayment || Number(order.paidAmount || 0) > 0) return null;
+  if (order.paymentPolicy?.mode !== "advance") return null;
+  return computeMinimumAdvance(order.paymentPolicy.minimumAdvance, totalAmount);
+};
+
+const parseAndValidateAdvanceInput = (rawValue, minAdvance, totalAmount) => {
+  if (minAdvance == null) return { amount: undefined, error: "" };
+  const raw = rawValue !== "" && rawValue != null ? Number(rawValue) : minAdvance;
+  const rounded = Math.round(raw * 100) / 100;
+  if (
+    !Number.isFinite(raw) ||
+    Math.abs(raw * 100 - Math.round(raw * 100)) > 0.00001 ||
+    rounded < minAdvance ||
+    rounded > Number(totalAmount)
+  ) {
+    return {
+      amount: null,
+      error: `Advance payment must be between ₹${minAdvance} and ₹${Number(totalAmount)}.`,
+    };
+  }
+  return { amount: rounded, error: "" };
+};
+
+const AdvancePaymentFields = ({
+  idPrefix,
+  minAdvance,
+  totalAmount,
+  advanceAmount,
+  onAdvanceAmountChange,
+  installmentCount,
+  onInstallmentCountChange,
+  disabled = false,
+}) => {
+  if (minAdvance == null) return null;
+  const { amount: resolved } = parseAndValidateAdvanceInput(advanceAmount, minAdvance, totalAmount);
+  const isSplit = resolved != null && resolved < Number(totalAmount);
+  return (
+    <div className="sm:col-span-2 rounded-2xl border border-emerald-200 bg-emerald-50/60 p-3.5 space-y-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <label htmlFor={`${idPrefix}-advance-amount`} className="text-xs font-semibold uppercase tracking-wide text-emerald-900">
+          Advance payment (Min ₹{Number(minAdvance).toLocaleString("en-IN")})
+        </label>
+        <span className="text-xs text-emerald-700">Max ₹{Number(totalAmount).toLocaleString("en-IN")}</span>
+      </div>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <input
+          id={`${idPrefix}-advance-amount`}
+          type="number"
+          min={minAdvance}
+          max={totalAmount}
+          step="0.01"
+          disabled={disabled}
+          value={advanceAmount}
+          onChange={(event) => onAdvanceAmountChange(event.target.value)}
+          className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-emerald-400"
+          placeholder={`Min ${minAdvance}`}
+        />
+        {isSplit ? (
+          <select
+            aria-label="Number of Installments"
+            disabled={disabled}
+            value={installmentCount}
+            onChange={(event) => onInstallmentCountChange(event.target.value)}
+            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-emerald-400"
+          >
+            <option value="2">2 Installments (Advance + Balance)</option>
+            <option value="3">3 Installments (Advance + 2 Parts)</option>
+          </select>
+        ) : null}
+      </div>
+      <p className="text-xs text-emerald-800">
+        {isSplit
+          ? `Recording ₹${resolved.toLocaleString("en-IN")} now; remaining ₹${Math.max(0, Math.round((Number(totalAmount) - resolved) * 100) / 100).toLocaleString("en-IN")} splits into installments.`
+          : "Recording full amount now."}
+      </p>
+    </div>
+  );
+};
+
 // Bucketing for the count tiles and the row sort order. These group by the engine's stable
 // `code`, never by the displayed wording, so a label change cannot silently empty a bucket.
 //
@@ -3384,6 +3499,8 @@ const PaymentOrderHistorySubpage = ({ customerId, orderId, onBack, embedded = fa
   };
 
   const [actionPaymentDate, setActionPaymentDate] = useState("");
+  const [actionAdvanceAmount, setActionAdvanceAmount] = useState("");
+  const [actionInstallmentCount, setActionInstallmentCount] = useState("2");
 
   const openAction = (type, record) => {
     setActionTarget({ type, record });
@@ -3394,6 +3511,8 @@ const PaymentOrderHistorySubpage = ({ customerId, orderId, onBack, embedded = fa
     setPaymentNote("");
     setRejectionReason("");
     setActionPaymentDate("");
+    setActionInstallmentCount("2");
+    setActionAdvanceAmount(type === "projectApproval" && orderMinAdvance != null ? String(orderMinAdvance) : "");
   };
 
   const closeAction = () => {
@@ -3428,6 +3547,14 @@ const PaymentOrderHistorySubpage = ({ customerId, orderId, onBack, embedded = fa
         })()
       : undefined;
     if (recordsPayment && actionPaymentDate && paymentDateIso === null) return;
+    const advanceCheck =
+      type === "projectApproval" && decision === "record" && orderMinAdvance != null
+        ? parseAndValidateAdvanceInput(actionAdvanceAmount, orderMinAdvance, totalAmount)
+        : { amount: undefined, error: "" };
+    if (advanceCheck.error) {
+      toast.error(advanceCheck.error);
+      return;
+    }
 
     try {
       setActionSubmitting(true);
@@ -3488,6 +3615,9 @@ const PaymentOrderHistorySubpage = ({ customerId, orderId, onBack, embedded = fa
                   paymentDetails: payment.paymentDetails,
                   notes: paymentNote.trim(),
                   ...(paymentDateIso ? { paymentDate: paymentDateIso } : {}),
+                  ...(advanceCheck.amount !== undefined
+                    ? { advanceAmount: advanceCheck.amount, installmentCount: Number(actionInstallmentCount) }
+                    : {}),
                 }
               : { mode: "reject", rejectionReason: rejectionReason.trim() }
           ),
@@ -3512,6 +3642,7 @@ const PaymentOrderHistorySubpage = ({ customerId, orderId, onBack, embedded = fa
   const totalAmount = Number(order?.totalAmount ?? order?.price ?? 0);
   const paidAmount = Number(order?.paidAmount ?? 0);
   const remainingAmount = Math.max(0, totalAmount - paidAmount);
+  const orderMinAdvance = resolveOrderMinimumAdvance(order, totalAmount);
   const installmentProgress = order?.isPartialPayment && Array.isArray(order?.installments)
     ? `Installment ${order?.currentInstallment || 1} of ${order.installments.length}`
     : null;
@@ -3874,6 +4005,18 @@ const PaymentOrderHistorySubpage = ({ customerId, orderId, onBack, embedded = fa
 
                 {actionTarget.type !== "transaction" ? (
                   <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    {actionTarget.type === "projectApproval" && orderMinAdvance != null ? (
+                      <AdvancePaymentFields
+                        idPrefix="action-approval"
+                        minAdvance={orderMinAdvance}
+                        totalAmount={totalAmount}
+                        advanceAmount={actionAdvanceAmount}
+                        onAdvanceAmountChange={setActionAdvanceAmount}
+                        installmentCount={actionInstallmentCount}
+                        onInstallmentCountChange={setActionInstallmentCount}
+                        disabled={actionSubmitting}
+                      />
+                    ) : null}
                     <PaymentMethodFields
                       entry={paymentEntry}
                       onChange={setPaymentEntry}
@@ -4474,17 +4617,12 @@ const CreateProjectForClientForm = ({ clientName, customerId, onCancel, onCreate
   const isFree = hasSellingPrice && Number(sellingPrice) === 0;
 
   // Package/Offer minimum advance rule (SSOT with backend offerPaymentPolicy.js).
-  const minimumAdvanceRule = !isMonthly && !isFree && selectedOffer?.paymentPolicy?.mode === "advance"
-    ? selectedOffer.paymentPolicy.minimumAdvance || null
-    : null;
-  const minimumAdvance = (() => {
-    if (!minimumAdvanceRule || !(Number(sellingPrice) > 0)) return null;
-    const totalPaise = Math.round(Number(sellingPrice) * 100);
-    const paise = minimumAdvanceRule.type === "percentage"
-      ? Math.ceil(totalPaise * Number(minimumAdvanceRule.value) / 100)
-      : Math.round(Number(minimumAdvanceRule.value) * 100);
-    return paise > 0 && paise <= totalPaise ? paise / 100 : null;
-  })();
+  const effectivePaymentPolicy = resolveEffectivePaymentPolicy(selectedPackage, selectedOffer);
+  const minimumAdvanceRule =
+    !isMonthly && !isFree && effectivePaymentPolicy?.mode === "advance"
+      ? effectivePaymentPolicy.minimumAdvance || null
+      : null;
+  const minimumAdvance = computeMinimumAdvance(minimumAdvanceRule, Number(sellingPrice));
   useEffect(() => {
     if (minimumAdvance != null) setAdvanceAmount(String(minimumAdvance));
     else setAdvanceAmount("");
@@ -4529,9 +4667,7 @@ const CreateProjectForClientForm = ({ clientName, customerId, onCancel, onCreate
     d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
     return d.toISOString().slice(0, 10);
   };
-  const effectiveDueDays = selectedOffer?.paymentPolicy && selectedOffer.paymentPolicy.mode !== "current"
-    ? Number(selectedOffer.paymentPolicy.dueDays || 0)
-    : 0;
+  const effectiveDueDays = effectivePaymentPolicy ? Number(effectivePaymentPolicy.dueDays || 0) : 0;
   useEffect(() => { setDueDateTouched(false); }, [packageId, offerSlug]);
   useEffect(() => {
     if (dueDateTouched) return;
@@ -4619,7 +4755,7 @@ const CreateProjectForClientForm = ({ clientName, customerId, onCancel, onCreate
       sellingPrice: Number(sellingPrice),
       featureIds: selectedFeatureIds,
       featureQuantities,
-      paymentType: isFree ? "full" : paymentType,
+      paymentType: isFree ? "full" : usingAdvanceSplit ? "partial" : paymentType,
       installmentCount: !isFree && (paymentType === "partial" || usingAdvanceSplit) ? installmentCount : null,
       advanceAmount: minimumAdvance != null ? resolvedAdvanceAmount : undefined,
       monthlyChoice: isMonthly && monthlyChoice ? { billingCycle: monthlyChoice.billingCycle, tenureMonths: monthlyChoice.tenureMonths } : undefined,
@@ -5629,16 +5765,33 @@ const WorkspaceDetailSubpage = ({
   // not waved through here with "Approve without Payment" / a duplicate "Record Payment" write.
   const hasPendingTransaction = orderTransactions.some((txn) => txn.status === "pending");
   const isPendingApproval = item?.orderVisibility === "pending-approval" && !hasPendingTransaction;
+  const approvalTotalAmount = Number(item?.totalAmount ?? item?.price ?? 0);
+  const approvalMinAdvance = resolveOrderMinimumAdvance(item, approvalTotalAmount);
   const [approvalMode, setApprovalMode] = useState(null); // null | "record"
   const [approvalEntry, setApprovalEntry] = useState(() => createPaymentEntry());
   const [approvalNotes, setApprovalNotes] = useState("");
   const [approvalPaymentDate, setApprovalPaymentDate] = useState("");
+  const [approvalAdvanceAmount, setApprovalAdvanceAmount] = useState("");
+  const [approvalInstallmentCount, setApprovalInstallmentCount] = useState("2");
   const [approvalSubmitting, setApprovalSubmitting] = useState(false);
+
+  useEffect(() => {
+    setApprovalAdvanceAmount(approvalMinAdvance != null ? String(approvalMinAdvance) : "");
+    setApprovalInstallmentCount("2");
+  }, [item?._id, approvalMinAdvance]);
 
   const submitApproval = async (mode) => {
     const entryError = mode === "approve_with_payment" ? getPaymentEntryError(approvalEntry) : "";
     if (entryError) {
       toast.error(entryError);
+      return;
+    }
+    const approvalAdvanceCheck =
+      mode === "approve_with_payment" && approvalMinAdvance != null
+        ? parseAndValidateAdvanceInput(approvalAdvanceAmount, approvalMinAdvance, approvalTotalAmount)
+        : { amount: undefined, error: "" };
+    if (approvalAdvanceCheck.error) {
+      toast.error(approvalAdvanceCheck.error);
       return;
     }
     if (mode === "approve_with_payment" && approvalPaymentDate) {
@@ -5662,6 +5815,9 @@ const WorkspaceDetailSubpage = ({
           paymentDetails: mode === "approve_with_payment" ? payment.paymentDetails : undefined,
           notes: mode === "approve_with_payment" ? approvalNotes : undefined,
           paymentDate: mode === "approve_with_payment" && approvalPaymentDate ? new Date(approvalPaymentDate).toISOString() : undefined,
+          ...(mode === "approve_with_payment" && approvalAdvanceCheck.amount !== undefined
+            ? { advanceAmount: approvalAdvanceCheck.amount, installmentCount: Number(approvalInstallmentCount) }
+            : {}),
         }),
       });
       const result = await response.json();
@@ -6446,6 +6602,18 @@ const WorkspaceDetailSubpage = ({
               {approvalMode === "record" ? (
                 <div className="mt-4 rounded-2xl border border-emerald-200 bg-white p-4">
                   <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                    {approvalMinAdvance != null ? (
+                      <AdvancePaymentFields
+                        idPrefix="banner-approval"
+                        minAdvance={approvalMinAdvance}
+                        totalAmount={approvalTotalAmount}
+                        advanceAmount={approvalAdvanceAmount}
+                        onAdvanceAmountChange={setApprovalAdvanceAmount}
+                        installmentCount={approvalInstallmentCount}
+                        onInstallmentCountChange={setApprovalInstallmentCount}
+                        disabled={approvalSubmitting}
+                      />
+                    ) : null}
                     <PaymentMethodFields
                       entry={approvalEntry}
                       onChange={setApprovalEntry}
