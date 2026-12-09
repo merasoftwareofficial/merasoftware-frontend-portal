@@ -17,6 +17,7 @@ import UpdatingSign from "../components/admin/UpdatingSign";
 import isAccountEmail from "../helpers/accountEmail";
 import { clientBehaviourOptions, DEFAULT_CLIENT_BEHAVIOUR, DEFAULT_LEAD_STATUS, leadStatusLabel, leadStatusOptions, leadStatusStyle, offerStageOptions } from "../helpers/leadStatuses";
 import LeadProposals from "../components/admin/LeadProposals";
+import LeadRichMessageEditor from "../components/admin/LeadRichMessageEditor";
 import ProposalSentBadge from "../components/admin/ProposalSentBadge";
 import OfferSubscribedBadge from "../components/admin/OfferSubscribedBadge";
 import WhatsAppPhoneBadge from "../components/admin/WhatsAppPhoneBadge";
@@ -54,6 +55,9 @@ const AdminLeadDetailPage = () => {
   const [tplNotice, setTplNotice] = useState("");
 
   const [systemMessageOptions, setSystemMessageOptions] = useState([]);
+  const [clientOrders, setClientOrders] = useState([]);
+  const [selectedOrderId, setSelectedOrderId] = useState("");
+  const [customVarValues, setCustomVarValues] = useState({});
   const msgSourceModeRef = useRef(msgSourceMode);
   msgSourceModeRef.current = msgSourceMode;
 
@@ -82,6 +86,9 @@ const AdminLeadDetailPage = () => {
         const json = await res.json().catch(() => null);
         if (!cancelled && res.ok && Array.isArray(json?.data)) {
           setSystemMessageOptions(json.data);
+          const nextOrders = Array.isArray(json?.clientOrders) ? json.clientOrders : [];
+          setClientOrders(nextOrders);
+          setSelectedOrderId(curr => (nextOrders.some(o => o.id === curr) ? curr : (nextOrders[0]?.id || "")));
           setSelectedSysKey(curr => {
             const nextKey = json.data.some(o => o.id === curr) ? curr : (json.data[0]?.id || "");
             if (msgSourceModeRef.current === "system" && nextKey) {
@@ -304,7 +311,29 @@ const AdminLeadDetailPage = () => {
     }
   };
 
-  const handleInlineSend = async () => {
+  const selectedClientOrder = useMemo(
+    () => clientOrders.find(o => o.id === selectedOrderId) || clientOrders[0] || null,
+    [clientOrders, selectedOrderId],
+  );
+
+  const missingVars = useMemo(() => {
+    const tokens = [];
+    const seen = new Set();
+    const re = /\{\{\s*(\w+)\s*\}\}/g;
+    let m;
+    while ((m = re.exec(msgText)) !== null) {
+      const k = m[1];
+      if (k === "name" || seen.has(k)) continue;
+      seen.add(k);
+      const orderVals = selectedClientOrder?.values || {};
+      const safeDefaults = new Set(["package", "packageName", "plan", "planName", "project", "portalLink", "link"]);
+      const hasOrderVal = Boolean(String(orderVals[k] ?? "").trim());
+      if (!hasOrderVal && !safeDefaults.has(k)) tokens.push(k);
+    }
+    return tokens;
+  }, [msgText, selectedClientOrder]);
+
+  const handleInlineSend = async (skipMissing = false) => {
     if (!msgText.trim()) {
       toast.error("Please write a message first");
       return;
@@ -325,6 +354,9 @@ const AdminLeadDetailPage = () => {
           subject: msgSubject,
           text: msgText,
           event: msgSourceMode === "system" ? selectedSysKey : "lead.message",
+          ...(selectedClientOrder ? { orderId: selectedClientOrder.id } : {}),
+          ...(Object.keys(customVarValues).length ? { customValues: customVarValues } : {}),
+          ...(skipMissing ? { skipMissing: true } : {}),
         }),
       });
       const result = await response.json().catch(() => null);
@@ -1044,26 +1076,75 @@ const AdminLeadDetailPage = () => {
                   </div>
                 ) : null}
 
+                {clientOrders.length > 0 ? (
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-slate-600">Project / Plan (for variables)</label>
+                    <select
+                      aria-label="Project or Plan for variables"
+                      value={selectedClientOrder?.id || ""}
+                      onChange={(e) => { setSelectedOrderId(e.target.value); setCustomVarValues({}); }}
+                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-slate-400 focus:outline-none"
+                    >
+                      {clientOrders.map((ord) => (
+                        <option key={ord.id} value={ord.id}>{ord.label}</option>
+                      ))}
+                    </select>
+                  </div>
+                ) : null}
+
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-600">Message</label>
-                  <textarea
-                    rows={4}
+                  <LeadRichMessageEditor
                     value={msgText}
-                    onChange={(e) => { setMsgText(e.target.value); setTplNotice(""); }}
+                    onChange={(next) => { setMsgText(next); setTplNotice(""); }}
+                    disabled={messageBusy || !actionsOpen}
                     placeholder="Type a custom message or select a saved template above..."
-                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-slate-400 focus:outline-none"
                   />
                 </div>
 
-                <button
-                  type="button"
-                  onClick={handleInlineSend}
-                  disabled={messageBusy || !actionsOpen || Boolean(lead?.contactBlock) || !msgText.trim()}
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  <Send size={15} />
-                  {messageBusy ? "Sending…" : "Send Message"}
-                </button>
+                {missingVars.length > 0 ? (
+                  <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-3">
+                    <p className="text-xs font-semibold text-amber-900">
+                      Fill missing details (or send without them):
+                    </p>
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      {missingVars.map((k) => (
+                        <label key={k} className="block">
+                          <span className="mb-0.5 block text-[11px] font-medium text-amber-800">{`{{${k}}}`}</span>
+                          <input
+                            type="text"
+                            value={customVarValues[k] || ""}
+                            onChange={(e) => setCustomVarValues((curr) => ({ ...curr, [k]: e.target.value }))}
+                            placeholder={`Enter ${k}...`}
+                            className="w-full rounded-lg border border-amber-300 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:border-amber-500 focus:outline-none"
+                          />
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
+
+                <div className="flex flex-col gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleInlineSend(false)}
+                    disabled={messageBusy || !actionsOpen || Boolean(lead?.contactBlock) || !msgText.trim()}
+                    className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <Send size={15} />
+                    {messageBusy ? "Sending…" : "Send Message"}
+                  </button>
+                  {missingVars.some((k) => !String(customVarValues[k] || "").trim()) ? (
+                    <button
+                      type="button"
+                      onClick={() => handleInlineSend(true)}
+                      disabled={messageBusy || !actionsOpen || Boolean(lead?.contactBlock) || !msgText.trim()}
+                      className="inline-flex w-full items-center justify-center rounded-2xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      Skip missing variables &amp; send
+                    </button>
+                  ) : null}
+                </div>
               </div>
             </div>
 
