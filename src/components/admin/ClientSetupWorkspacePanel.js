@@ -6,6 +6,7 @@ import {
   Eye,
   EyeOff,
   Globe,
+  GripVertical,
   KeyRound,
   Layers,
   Link2,
@@ -1294,11 +1295,34 @@ export default function ClientSetupWorkspacePanel({
   const [newFieldDraft, setNewFieldDraft] = useState({ label: "", type: "text", placeholder: "" });
   const [addingCategory, setAddingCategory] = useState(false);
   const [newCategoryTitle, setNewCategoryTitle] = useState("");
+  const [draggedField, setDraggedField] = useState(null);
+  const [dropTarget, setDropTarget] = useState(null);
+  const newCategoryInputRef = useRef(null);
+  const newFieldContainerRef = useRef(null);
+  const newFieldNameInputRef = useRef(null);
   const [platformFieldLabels, setPlatformFieldLabels] = useState({});
   const [savingFieldLabels, setSavingFieldLabels] = useState(false);
   const [editingPlatformLabels, setEditingPlatformLabels] = useState(false);
   const [platformLabelsDraft, setPlatformLabelsDraft] = useState({});
   const [savingPlatformLabels, setSavingPlatformLabels] = useState(false);
+
+  useEffect(() => {
+    if (!addingCategory) return;
+    const raf = requestAnimationFrame(() => {
+      newCategoryInputRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      newCategoryInputRef.current?.focus();
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [addingCategory]);
+
+  useEffect(() => {
+    if (!addingFieldInSecId) return;
+    const raf = requestAnimationFrame(() => {
+      newFieldContainerRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      newFieldNameInputRef.current?.focus();
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [addingFieldInSecId]);
 
   const effectiveSections = useMemo(
     () => normalizeBusinessProfileSections(customSections, fieldLabels),
@@ -1850,6 +1874,40 @@ export default function ClientSetupWorkspacePanel({
         sec.id === secId ? { ...sec, fields: (sec.fields || []).filter((f) => f.key !== fieldKey) } : sec
       )
     );
+  };
+
+  const moveFieldInDraft = (fromSecId, fieldKey, toSecId, targetFieldKey = null) => {
+    if (!fromSecId || !fieldKey || !toSecId) return;
+    if (fromSecId === toSecId && fieldKey === targetFieldKey) return;
+    setSectionsDraft((prev) => {
+      let moved = null;
+      const without = prev.map((sec) => {
+        if (sec.id !== fromSecId) return sec;
+        const nextFields = [];
+        (sec.fields || []).forEach((f) => {
+          if (f.key === fieldKey) {
+            moved = f;
+          } else {
+            nextFields.push(f);
+          }
+        });
+        return { ...sec, fields: nextFields };
+      });
+      if (!moved) return prev;
+      return without.map((sec) => {
+        if (sec.id !== toSecId) return sec;
+        const fields = [...(sec.fields || [])];
+        if (targetFieldKey) {
+          const idx = fields.findIndex((f) => f.key === targetFieldKey);
+          if (idx !== -1) {
+            fields.splice(idx, 0, moved);
+            return { ...sec, fields };
+          }
+        }
+        fields.push(moved);
+        return { ...sec, fields };
+      });
+    });
   };
 
   const handleSavePlatformFieldLabels = async () => {
@@ -3082,6 +3140,8 @@ export default function ClientSetupWorkspacePanel({
                         setAddingCategory(false);
                         setNewCategoryTitle("");
                         setNewFieldDraft({ label: "", type: "text", placeholder: "" });
+                        setDraggedField(null);
+                        setDropTarget(null);
                         setMasterModal({ editing: false, editingLabels: true });
                       }}
                       className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-1.5 text-[13px] font-semibold text-slate-800 hover:bg-slate-50"
@@ -3146,10 +3206,17 @@ export default function ClientSetupWorkspacePanel({
                   {addingCategory ? (
                     <div className="flex flex-wrap items-center gap-2 rounded-xl border border-emerald-300 bg-emerald-50/70 p-3">
                       <input
+                        ref={newCategoryInputRef}
                         type="text"
                         {...NO_BROWSER_AUTOFILL_PROPS}
                         value={newCategoryTitle}
                         onChange={(e) => setNewCategoryTitle(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            handleAddCategoryToDraft();
+                          }
+                        }}
                         placeholder="New category name (e.g. Social Media & Links)"
                         className={`${inputCls} flex-1`}
                       />
@@ -3174,8 +3241,32 @@ export default function ClientSetupWorkspacePanel({
                     </div>
                   ) : null}
 
-                  {sectionsDraft.map((sec) => (
-                    <div key={sec.id} className="rounded-xl border border-slate-300 bg-slate-50/60 p-4">
+                  {sectionsDraft.map((sec) => {
+                    const isSecDropTarget =
+                      draggedField && dropTarget?.secId === sec.id && !dropTarget?.fieldKey;
+                    return (
+                    <div
+                      key={sec.id}
+                      onDragOver={(e) => {
+                        if (!draggedField) return;
+                        e.preventDefault();
+                        if (dropTarget?.secId !== sec.id || dropTarget?.fieldKey !== null) {
+                          setDropTarget({ secId: sec.id, fieldKey: null });
+                        }
+                      }}
+                      onDrop={(e) => {
+                        if (!draggedField) return;
+                        e.preventDefault();
+                        moveFieldInDraft(draggedField.secId, draggedField.fieldKey, sec.id, null);
+                        setDraggedField(null);
+                        setDropTarget(null);
+                      }}
+                      className={`rounded-xl border p-4 transition ${
+                        isSecDropTarget
+                          ? "border-indigo-500 bg-indigo-50/40 ring-2 ring-indigo-200"
+                          : "border-slate-300 bg-slate-50/60"
+                      }`}
+                    >
                       <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2.5">
                         <input
                           type="text"
@@ -3221,11 +3312,56 @@ export default function ClientSetupWorkspacePanel({
                             : field.multiline
                               ? "textarea"
                               : "text";
+                          const isDragging =
+                            draggedField?.secId === sec.id && draggedField?.fieldKey === field.key;
+                          const isFieldDropTarget =
+                            draggedField &&
+                            !(draggedField.secId === sec.id && draggedField.fieldKey === field.key) &&
+                            dropTarget?.secId === sec.id &&
+                            dropTarget?.fieldKey === field.key;
                           return (
                             <div
                               key={field.key}
-                              className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white p-2.5"
+                              onDragOver={(e) => {
+                                if (!draggedField) return;
+                                e.preventDefault();
+                                e.stopPropagation();
+                                if (dropTarget?.secId !== sec.id || dropTarget?.fieldKey !== field.key) {
+                                  setDropTarget({ secId: sec.id, fieldKey: field.key });
+                                }
+                              }}
+                              onDrop={(e) => {
+                                if (!draggedField) return;
+                                e.preventDefault();
+                                e.stopPropagation();
+                                moveFieldInDraft(draggedField.secId, draggedField.fieldKey, sec.id, field.key);
+                                setDraggedField(null);
+                                setDropTarget(null);
+                              }}
+                              className={`flex flex-wrap items-center gap-2 rounded-xl border bg-white p-2.5 transition ${
+                                isDragging
+                                  ? "border-indigo-400 opacity-50"
+                                  : isFieldDropTarget
+                                    ? "border-indigo-500 ring-2 ring-indigo-200"
+                                    : "border-slate-200"
+                              }`}
                             >
+                              <div
+                                draggable
+                                title="Drag to reorder or move to another category"
+                                onDragStart={(e) => {
+                                  e.dataTransfer.effectAllowed = "move";
+                                  e.dataTransfer.setData("text/plain", field.key);
+                                  setDraggedField({ secId: sec.id, fieldKey: field.key });
+                                }}
+                                onDragEnd={() => {
+                                  setDraggedField(null);
+                                  setDropTarget(null);
+                                }}
+                                className="mt-4 inline-flex h-[34px] w-7 shrink-0 cursor-grab items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 active:cursor-grabbing"
+                              >
+                                <GripVertical size={16} />
+                              </div>
                               <div className="min-w-[180px] flex-1">
                                 {field.defaultLabel ? (
                                   <span className="mb-0.5 block text-[11px] font-medium text-slate-400">
@@ -3354,16 +3490,26 @@ export default function ClientSetupWorkspacePanel({
                         ) : null}
 
                         {addingFieldInSecId === sec.id ? (
-                          <div className="mt-2 flex flex-wrap items-end gap-2 rounded-xl border border-indigo-300 bg-indigo-50/70 p-3">
+                          <div
+                            ref={newFieldContainerRef}
+                            className="mt-2 flex flex-wrap items-end gap-2 rounded-xl border border-indigo-300 bg-indigo-50/70 p-3"
+                          >
                             <div className="min-w-[180px] flex-1">
                               <span className="mb-1 block text-[11px] font-semibold text-indigo-950">
                                 New Field Name
                               </span>
                               <input
+                                ref={newFieldNameInputRef}
                                 type="text"
                                 {...NO_BROWSER_AUTOFILL_PROPS}
                                 value={newFieldDraft.label}
                                 onChange={(e) => setNewFieldDraft((p) => ({ ...p, label: e.target.value }))}
+                                onKeyDown={(e) => {
+                                  if (e.key === "Enter") {
+                                    e.preventDefault();
+                                    handleAddFieldToDraft(sec.id);
+                                  }
+                                }}
                                 placeholder="e.g. Aadhaar Number, Anniversary Date"
                                 className={inputCls}
                               />
@@ -3394,6 +3540,12 @@ export default function ClientSetupWorkspacePanel({
                                   {...NO_BROWSER_AUTOFILL_PROPS}
                                   value={newFieldDraft.placeholder}
                                   onChange={(e) => setNewFieldDraft((p) => ({ ...p, placeholder: e.target.value }))}
+                                  onKeyDown={(e) => {
+                                    if (e.key === "Enter") {
+                                      e.preventDefault();
+                                      handleAddFieldToDraft(sec.id);
+                                    }
+                                  }}
                                   placeholder="e.g. Enter 12-digit number"
                                   className={inputCls}
                                 />
@@ -3421,7 +3573,8 @@ export default function ClientSetupWorkspacePanel({
                         ) : null}
                       </div>
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
                 <div className="flex shrink-0 items-center justify-end gap-2 border-t border-slate-300 bg-slate-50/70 px-6 py-4">
                   <button
