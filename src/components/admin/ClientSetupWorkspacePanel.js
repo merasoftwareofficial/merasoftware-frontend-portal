@@ -1291,7 +1291,7 @@ export default function ClientSetupWorkspacePanel({
   const [customSections, setCustomSections] = useState(null);
   const [sectionsDraft, setSectionsDraft] = useState([]);
   const [addingFieldInSecId, setAddingFieldInSecId] = useState(null);
-  const [newFieldDraft, setNewFieldDraft] = useState({ label: "", type: "text" });
+  const [newFieldDraft, setNewFieldDraft] = useState({ label: "", type: "text", placeholder: "" });
   const [addingCategory, setAddingCategory] = useState(false);
   const [newCategoryTitle, setNewCategoryTitle] = useState("");
   const [platformFieldLabels, setPlatformFieldLabels] = useState({});
@@ -1808,7 +1808,7 @@ export default function ClientSetupWorkspacePanel({
     setNewCategoryTitle("");
     setAddingCategory(false);
     setAddingFieldInSecId(newId);
-    setNewFieldDraft({ label: "", type: "text" });
+    setNewFieldDraft({ label: "", type: "text", placeholder: "" });
   };
 
   const handleDeleteCategoryFromDraft = (secId) => {
@@ -1831,6 +1831,7 @@ export default function ClientSetupWorkspacePanel({
       key,
       label,
       type: fType,
+      placeholder: fType === "date" ? "" : String(newFieldDraft.placeholder || "").trim(),
       multiline: fType === "textarea",
       wide: fType === "textarea" || fType === "location",
       isLink: fType === "location",
@@ -1839,7 +1840,7 @@ export default function ClientSetupWorkspacePanel({
     setSectionsDraft((prev) =>
       prev.map((sec) => (sec.id === secId ? { ...sec, fields: [...(sec.fields || []), newField] } : sec))
     );
-    setNewFieldDraft({ label: "", type: "text" });
+    setNewFieldDraft({ label: "", type: "text", placeholder: "" });
     setAddingFieldInSecId(null);
   };
 
@@ -3080,7 +3081,7 @@ export default function ClientSetupWorkspacePanel({
                         setAddingFieldInSecId(null);
                         setAddingCategory(false);
                         setNewCategoryTitle("");
-                        setNewFieldDraft({ label: "", type: "text" });
+                        setNewFieldDraft({ label: "", type: "text", placeholder: "" });
                         setMasterModal({ editing: false, editingLabels: true });
                       }}
                       className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-1.5 text-[13px] font-semibold text-slate-800 hover:bg-slate-50"
@@ -3194,7 +3195,7 @@ export default function ClientSetupWorkspacePanel({
                             type="button"
                             onClick={() => {
                               setAddingFieldInSecId(sec.id);
-                              setNewFieldDraft({ label: "", type: "text" });
+                              setNewFieldDraft({ label: "", type: "text", placeholder: "" });
                             }}
                             className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-[12px] font-semibold text-slate-800 hover:bg-slate-100"
                           >
@@ -3312,6 +3313,36 @@ export default function ClientSetupWorkspacePanel({
                               >
                                 <Trash2 size={14} />
                               </button>
+
+                              {field.type !== "businessHours" && currentType !== "date" ? (
+                                <div className="w-full pt-1">
+                                  <span className="mb-0.5 block text-[11px] font-medium text-slate-400">
+                                    Placeholder Text{field.defaultPlaceholder ? ` (Default: ${field.defaultPlaceholder})` : ""}
+                                  </span>
+                                  <input
+                                    type="text"
+                                    {...NO_BROWSER_AUTOFILL_PROPS}
+                                    value={field.placeholder ?? ""}
+                                    onChange={(e) => {
+                                      const val = e.target.value;
+                                      setSectionsDraft((prev) =>
+                                        prev.map((s) =>
+                                          s.id === sec.id
+                                            ? {
+                                                ...s,
+                                                fields: s.fields.map((f) =>
+                                                  f.key === field.key ? { ...f, placeholder: val } : f
+                                                ),
+                                              }
+                                            : s
+                                        )
+                                      );
+                                    }}
+                                    placeholder={field.defaultPlaceholder || "Enter placeholder hint (optional)"}
+                                    className="w-full rounded-lg border border-slate-200 bg-slate-50/70 px-2.5 py-1.5 text-[12px] text-slate-700 placeholder:text-slate-400 focus:border-slate-500 focus:bg-white focus:outline-none"
+                                  />
+                                </div>
+                              ) : null}
                             </div>
                           );
                         })}
@@ -3353,6 +3384,21 @@ export default function ClientSetupWorkspacePanel({
                                 ))}
                               </select>
                             </div>
+                            {newFieldDraft.type !== "date" ? (
+                              <div className="min-w-[180px] flex-1">
+                                <span className="mb-1 block text-[11px] font-semibold text-indigo-950">
+                                  Placeholder Text (optional)
+                                </span>
+                                <input
+                                  type="text"
+                                  {...NO_BROWSER_AUTOFILL_PROPS}
+                                  value={newFieldDraft.placeholder}
+                                  onChange={(e) => setNewFieldDraft((p) => ({ ...p, placeholder: e.target.value }))}
+                                  placeholder="e.g. Enter 12-digit number"
+                                  className={inputCls}
+                                />
+                              </div>
+                            ) : null}
                             <button
                               type="button"
                               onClick={() => handleAddFieldToDraft(sec.id)}
@@ -3365,7 +3411,7 @@ export default function ClientSetupWorkspacePanel({
                               type="button"
                               onClick={() => {
                                 setAddingFieldInSecId(null);
-                                setNewFieldDraft({ label: "", type: "text" });
+                                setNewFieldDraft({ label: "", type: "text", placeholder: "" });
                               }}
                               className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-[13px] font-semibold text-slate-700 hover:bg-slate-50"
                             >

@@ -76,6 +76,7 @@ export function cloneMasterSections(fieldLabels = {}) {
       return {
         ...f,
         defaultLabel: f.label,
+        defaultPlaceholder: f.placeholder || "",
         label: customLabel || f.label,
       };
     }),
@@ -110,6 +111,8 @@ export function normalizeBusinessProfileSections(rawSections, fieldLabels = {}) 
               ...f,
               key,
               defaultLabel: base.label,
+              defaultPlaceholder: base.placeholder || "",
+              placeholder: f?.placeholder !== undefined ? String(f.placeholder).trim() : base.placeholder || "",
               label,
             };
           }
@@ -118,6 +121,7 @@ export function normalizeBusinessProfileSections(rawSections, fieldLabels = {}) 
             key,
             label,
             type: fType,
+            placeholder: String(f?.placeholder || "").trim(),
             multiline: fType === "textarea",
             wide: fType === "textarea" || fType === "location" || Boolean(f?.wide),
             isLink: fType === "location" || Boolean(f?.isLink),
