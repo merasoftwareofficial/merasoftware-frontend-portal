@@ -28,9 +28,13 @@ import SummaryApi from "../../common";
 import AdminWorkspaceList from "./AdminWorkspaceList";
 import {
   MASTER_SECTIONS,
-  BUSINESS_PROFILE_KEYS,
+  CUSTOM_FIELD_TYPES,
+  cloneMasterSections,
+  normalizeBusinessProfileSections,
+  makeProfileKey,
   inputCls,
   BusinessHoursPicker,
+  LocationPickerInput,
   getFieldLabel,
   getPlatformFieldLabel,
 } from "./businessProfileSchema";
@@ -139,13 +143,6 @@ const DOMAIN_PARTNERS = [
   { name: "Google Domains / Squarespace", loginUrl: "https://account.squarespace.com", needsUsername: false },
   { name: "Other", loginUrl: "", needsUsername: true },
 ];
-
-const MASTER_FIELD_META = MASTER_SECTIONS.reduce((acc, sec) => {
-  sec.fields.forEach((f) => {
-    acc[f.key] = f;
-  });
-  return acc;
-}, {});
 
 function detectPlatformKey(platformName = "") {
   const lower = String(platformName).trim().toLowerCase();
@@ -592,7 +589,7 @@ function applyEntityToSetupDraft(entity, platformKey, prev) {
   return next;
 }
 
-function buildClientKnowledge(master, masterDraft, items, customer, liveDraft = null) {
+function buildClientKnowledge(master, masterDraft, items, customer, liveDraft = null, sections = MASTER_SECTIONS) {
   const seen = new Set();
   const pool = [];
   const entitiesById = {};
@@ -649,7 +646,7 @@ function buildClientKnowledge(master, masterDraft, items, customer, liveDraft = 
   // 1. Live unsaved Business Profile draft + saved Business Profile
   [masterDraft, master].forEach((sourceObj) => {
     if (!sourceObj) return;
-    MASTER_SECTIONS.forEach((sec) => {
+    (Array.isArray(sections) ? sections : MASTER_SECTIONS).forEach((sec) => {
       sec.fields.forEach((f) => {
         if (f.key === "businessHours") return;
         const val = sourceObj[f.key];
@@ -1289,14 +1286,37 @@ export default function ClientSetupWorkspacePanel({
   const [masterDraft, setMasterDraft] = useState(() => buildDefaultMaster(customer));
   const [savingMaster, setSavingMaster] = useState(false);
 
-  // Global Custom Field Labels (Business Profile + Platform Setup Fields)
+  // Global Custom Field Labels & Dynamic Schema (Business Profile + Platform Setup Fields)
   const [fieldLabels, setFieldLabels] = useState({});
+  const [customSections, setCustomSections] = useState(null);
+  const [sectionsDraft, setSectionsDraft] = useState([]);
+  const [addingFieldInSecId, setAddingFieldInSecId] = useState(null);
+  const [newFieldDraft, setNewFieldDraft] = useState({ label: "", type: "text" });
+  const [addingCategory, setAddingCategory] = useState(false);
+  const [newCategoryTitle, setNewCategoryTitle] = useState("");
   const [platformFieldLabels, setPlatformFieldLabels] = useState({});
-  const [fieldLabelsDraft, setFieldLabelsDraft] = useState({});
   const [savingFieldLabels, setSavingFieldLabels] = useState(false);
   const [editingPlatformLabels, setEditingPlatformLabels] = useState(false);
   const [platformLabelsDraft, setPlatformLabelsDraft] = useState({});
   const [savingPlatformLabels, setSavingPlatformLabels] = useState(false);
+
+  const effectiveSections = useMemo(
+    () => normalizeBusinessProfileSections(customSections, fieldLabels),
+    [customSections, fieldLabels]
+  );
+  const effectiveProfileKeys = useMemo(
+    () => effectiveSections.flatMap((sec) => sec.fields.map((f) => f.key)),
+    [effectiveSections]
+  );
+  const effectiveFieldMeta = useMemo(() => {
+    const acc = {};
+    effectiveSections.forEach((sec) => {
+      sec.fields.forEach((f) => {
+        acc[f.key] = f;
+      });
+    });
+    return acc;
+  }, [effectiveSections]);
 
   // Share Business Profile Intake Link state
   const [shareLinkModal, setShareLinkModal] = useState(false);
@@ -1356,6 +1376,9 @@ export default function ClientSetupWorkspacePanel({
             ? labelsRes.data.businessProfileFieldLabels
             : {}
         );
+        if (Array.isArray(labelsRes.data.businessProfileSchema) && labelsRes.data.businessProfileSchema.length > 0) {
+          setCustomSections(labelsRes.data.businessProfileSchema);
+        }
         setPlatformFieldLabels(
           labelsRes.data.platformFieldLabels && typeof labelsRes.data.platformFieldLabels === "object"
             ? labelsRes.data.platformFieldLabels
@@ -1454,9 +1477,10 @@ export default function ClientSetupWorkspacePanel({
         masterModal?.editing ? masterDraft : null,
         items,
         customer,
-        formModal ? { credsDraft, setupDraft } : null
+        formModal ? { credsDraft, setupDraft } : null,
+        effectiveSections
       ),
-    [master, masterModal, masterDraft, items, customer, formModal, credsDraft, setupDraft]
+    [master, masterModal, masterDraft, items, customer, formModal, credsDraft, setupDraft, effectiveSections]
   );
 
   const handleSuggestionEntitySelect = useCallback(
@@ -1728,20 +1752,103 @@ export default function ClientSetupWorkspacePanel({
 
   const handleSaveBusinessFieldLabels = async (e) => {
     e.preventDefault();
+    const cleaned = sectionsDraft
+      .map((sec) => ({
+        ...sec,
+        title: String(sec.title || "").trim() || "Untitled Category",
+        fields: (sec.fields || [])
+          .map((f) => ({
+            ...f,
+            label: String(f.label || "").trim() || f.defaultLabel || "Untitled Field",
+          }))
+          .filter((f) => Boolean(f.key)),
+      }));
+
+    const nextFieldLabels = {};
+    cleaned.forEach((sec) => {
+      sec.fields.forEach((f) => {
+        if (!f.isCustom && f.defaultLabel && f.label !== f.defaultLabel) {
+          nextFieldLabels[f.key] = f.label;
+        }
+      });
+    });
+
     try {
       setSavingFieldLabels(true);
+      setCustomSections(cleaned);
       const res = await apiJson(SummaryApi.adminBusinessProfileFieldLabels.url, {
         method: "PUT",
-        body: JSON.stringify({ businessProfileFieldLabels: fieldLabelsDraft }),
+        body: JSON.stringify({
+          businessProfileFieldLabels: nextFieldLabels,
+          businessProfileSchema: cleaned,
+        }),
       });
-      setFieldLabels(res?.data?.businessProfileFieldLabels || {});
+      setFieldLabels(res?.data?.businessProfileFieldLabels || nextFieldLabels);
+      if (Array.isArray(res?.data?.businessProfileSchema) && res.data.businessProfileSchema.length > 0) {
+        setCustomSections(res.data.businessProfileSchema);
+      }
       setMasterModal({ editing: false, editingLabels: false });
-      toast.success("Business Profile field names saved globally");
+      toast.success("Business Profile fields & categories updated");
     } catch (err) {
-      toast.error(err.message || "Failed to save field names");
+      toast.error(err.message || "Failed to save field configuration");
     } finally {
       setSavingFieldLabels(false);
     }
+  };
+
+  const handleAddCategoryToDraft = () => {
+    const title = String(newCategoryTitle || "").trim();
+    if (!title) {
+      toast.error("Please enter a category name");
+      return;
+    }
+    const existingIds = new Set(sectionsDraft.map((s) => s.id));
+    const newId = makeProfileKey(title, existingIds, "cat");
+    setSectionsDraft((prev) => [...prev, { id: newId, title, fields: [] }]);
+    setNewCategoryTitle("");
+    setAddingCategory(false);
+    setAddingFieldInSecId(newId);
+    setNewFieldDraft({ label: "", type: "text" });
+  };
+
+  const handleDeleteCategoryFromDraft = (secId) => {
+    setSectionsDraft((prev) => prev.filter((s) => s.id !== secId));
+    if (addingFieldInSecId === secId) {
+      setAddingFieldInSecId(null);
+    }
+  };
+
+  const handleAddFieldToDraft = (secId) => {
+    const label = String(newFieldDraft.label || "").trim();
+    if (!label) {
+      toast.error("Please enter a field name");
+      return;
+    }
+    const existingKeys = new Set(sectionsDraft.flatMap((s) => (s.fields || []).map((f) => f.key)));
+    const key = makeProfileKey(label, existingKeys, "custom");
+    const fType = newFieldDraft.type || "text";
+    const newField = {
+      key,
+      label,
+      type: fType,
+      multiline: fType === "textarea",
+      wide: fType === "textarea" || fType === "location",
+      isLink: fType === "location",
+      isCustom: true,
+    };
+    setSectionsDraft((prev) =>
+      prev.map((sec) => (sec.id === secId ? { ...sec, fields: [...(sec.fields || []), newField] } : sec))
+    );
+    setNewFieldDraft({ label: "", type: "text" });
+    setAddingFieldInSecId(null);
+  };
+
+  const handleDeleteFieldFromDraft = (secId, fieldKey) => {
+    setSectionsDraft((prev) =>
+      prev.map((sec) =>
+        sec.id === secId ? { ...sec, fields: (sec.fields || []).filter((f) => f.key !== fieldKey) } : sec
+      )
+    );
   };
 
   const handleSavePlatformFieldLabels = async () => {
@@ -2192,7 +2299,7 @@ export default function ClientSetupWorkspacePanel({
                   </div>
                   <div className="rounded-xl border border-slate-300 bg-slate-50/40 px-4">
                     {viewMeta.sharedKeys.map((key) => {
-                      const fMeta = MASTER_FIELD_META[key];
+                      const fMeta = effectiveFieldMeta[key];
                       if (!fMeta) return null;
                       return (
                         <DocumentFieldLine
@@ -2964,13 +3071,22 @@ export default function ClientSetupWorkspacePanel({
                     <button
                       type="button"
                       onClick={() => {
-                        setFieldLabelsDraft({ ...fieldLabels });
+                        setSectionsDraft(
+                          effectiveSections.map((sec) => ({
+                            ...sec,
+                            fields: (sec.fields || []).map((f) => ({ ...f })),
+                          }))
+                        );
+                        setAddingFieldInSecId(null);
+                        setAddingCategory(false);
+                        setNewCategoryTitle("");
+                        setNewFieldDraft({ label: "", type: "text" });
                         setMasterModal({ editing: false, editingLabels: true });
                       }}
                       className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-1.5 text-[13px] font-semibold text-slate-800 hover:bg-slate-50"
                     >
                       <Pencil size={14} />
-                      Edit Field Names
+                      Customize Fields
                     </button>
                     <button
                       type="button"
@@ -2999,36 +3115,264 @@ export default function ClientSetupWorkspacePanel({
               <form onSubmit={handleSaveBusinessFieldLabels} autoComplete="off" data-form-type="other" className="flex min-h-0 flex-1 flex-col">
                 <div className="flex-1 space-y-4 overflow-y-auto px-6 py-4">
                   <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-indigo-200 bg-indigo-50/70 px-4 py-2.5 text-[13px] text-indigo-950">
-                    <span>Rename any field label below. Changes save globally for all clients and public forms.</span>
-                    <button
-                      type="button"
-                      onClick={() => setFieldLabelsDraft({})}
-                      className="font-semibold text-indigo-700 hover:underline"
-                    >
-                      Reset All to Default
-                    </button>
+                    <span>Add, rename, or delete fields and categories. Changes apply across Business Profile & forms.</span>
+                    <div className="flex flex-wrap items-center gap-3">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAddingCategory(true);
+                          setNewCategoryTitle("");
+                        }}
+                        className="inline-flex items-center gap-1 rounded-lg bg-slate-900 px-2.5 py-1 text-[12px] font-semibold text-white hover:bg-slate-800"
+                      >
+                        <Plus size={13} />
+                        Add Category
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSectionsDraft(cloneMasterSections());
+                          setAddingFieldInSecId(null);
+                          setAddingCategory(false);
+                        }}
+                        className="font-semibold text-indigo-700 hover:underline"
+                      >
+                        Reset All to Default
+                      </button>
+                    </div>
                   </div>
-                  {MASTER_SECTIONS.map((sec) => (
+
+                  {addingCategory ? (
+                    <div className="flex flex-wrap items-center gap-2 rounded-xl border border-emerald-300 bg-emerald-50/70 p-3">
+                      <input
+                        type="text"
+                        {...NO_BROWSER_AUTOFILL_PROPS}
+                        value={newCategoryTitle}
+                        onChange={(e) => setNewCategoryTitle(e.target.value)}
+                        placeholder="New category name (e.g. Social Media & Links)"
+                        className={`${inputCls} flex-1`}
+                      />
+                      <button
+                        type="button"
+                        onClick={handleAddCategoryToDraft}
+                        className="inline-flex items-center gap-1 rounded-xl bg-emerald-700 px-3.5 py-2 text-[13px] font-semibold text-white hover:bg-emerald-800"
+                      >
+                        <Plus size={14} />
+                        Create
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAddingCategory(false);
+                          setNewCategoryTitle("");
+                        }}
+                        className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-[13px] font-semibold text-slate-700 hover:bg-slate-50"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  ) : null}
+
+                  {sectionsDraft.map((sec) => (
                     <div key={sec.id} className="rounded-xl border border-slate-300 bg-slate-50/60 p-4">
-                      <h4 className="mb-3 text-sm font-bold text-slate-800">{sec.title}</h4>
-                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                        {sec.fields.map((field) => (
-                          <label key={field.key} className="block">
-                            <span className="mb-1 block text-[12px] font-medium text-slate-500">
-                              Default: {field.label}
-                            </span>
-                            <input
-                              type="text"
-                              {...NO_BROWSER_AUTOFILL_PROPS}
-                              value={fieldLabelsDraft[field.key] ?? ""}
-                              onChange={(e) =>
-                                setFieldLabelsDraft((p) => ({ ...p, [field.key]: e.target.value }))
-                              }
-                              placeholder={field.label}
-                              className={inputCls}
-                            />
-                          </label>
-                        ))}
+                      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2.5">
+                        <input
+                          type="text"
+                          {...NO_BROWSER_AUTOFILL_PROPS}
+                          value={sec.title}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setSectionsDraft((prev) =>
+                              prev.map((s) => (s.id === sec.id ? { ...s, title: val } : s))
+                            );
+                          }}
+                          placeholder="Category Name"
+                          className="min-w-[180px] flex-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-bold text-slate-800 focus:border-slate-700 focus:outline-none"
+                        />
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setAddingFieldInSecId(sec.id);
+                              setNewFieldDraft({ label: "", type: "text" });
+                            }}
+                            className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-[12px] font-semibold text-slate-800 hover:bg-slate-100"
+                          >
+                            <Plus size={13} />
+                            Add Field
+                          </button>
+                          <button
+                            type="button"
+                            title="Delete Category"
+                            onClick={() => handleDeleteCategoryFromDraft(sec.id)}
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-rose-200 bg-white text-rose-600 hover:bg-rose-50"
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="space-y-2">
+                        {(sec.fields || []).map((field) => {
+                          const isSpecialType = field.type === "businessHours" || field.type === "dbOption";
+                          const currentType = ["text", "number", "date", "textarea", "location"].includes(field.type)
+                            ? field.type
+                            : field.multiline
+                              ? "textarea"
+                              : "text";
+                          return (
+                            <div
+                              key={field.key}
+                              className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white p-2.5"
+                            >
+                              <div className="min-w-[180px] flex-1">
+                                {field.defaultLabel ? (
+                                  <span className="mb-0.5 block text-[11px] font-medium text-slate-400">
+                                    Default: {field.defaultLabel}
+                                  </span>
+                                ) : (
+                                  <span className="mb-0.5 block text-[11px] font-medium text-indigo-600">
+                                    Custom Field
+                                  </span>
+                                )}
+                                <input
+                                  type="text"
+                                  {...NO_BROWSER_AUTOFILL_PROPS}
+                                  value={field.label ?? ""}
+                                  onChange={(e) => {
+                                    const val = e.target.value;
+                                    setSectionsDraft((prev) =>
+                                      prev.map((s) =>
+                                        s.id === sec.id
+                                          ? {
+                                              ...s,
+                                              fields: s.fields.map((f) =>
+                                                f.key === field.key ? { ...f, label: val } : f
+                                              ),
+                                            }
+                                          : s
+                                      )
+                                    );
+                                  }}
+                                  placeholder={field.defaultLabel || "Field Name"}
+                                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-[13px] font-medium text-slate-900 focus:border-slate-700 focus:outline-none"
+                                />
+                              </div>
+
+                              <div className="w-40">
+                                <span className="mb-0.5 block text-[11px] font-medium text-slate-400">
+                                  Input Type
+                                </span>
+                                {isSpecialType ? (
+                                  <span className="inline-flex h-[34px] w-full items-center rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-[12px] font-semibold text-slate-600">
+                                    {field.type === "businessHours" ? "Weekly Hours" : "Category Select"}
+                                  </span>
+                                ) : (
+                                  <select
+                                    value={currentType}
+                                    onChange={(e) => {
+                                      const nextType = e.target.value;
+                                      setSectionsDraft((prev) =>
+                                        prev.map((s) =>
+                                          s.id === sec.id
+                                            ? {
+                                                ...s,
+                                                fields: s.fields.map((f) =>
+                                                  f.key === field.key
+                                                    ? {
+                                                        ...f,
+                                                        type: nextType,
+                                                        multiline: nextType === "textarea",
+                                                        wide: nextType === "textarea" || nextType === "location" ? true : f.wide,
+                                                        isLink: nextType === "location" ? true : f.isLink,
+                                                      }
+                                                    : f
+                                                ),
+                                              }
+                                            : s
+                                        )
+                                      );
+                                    }}
+                                    className="h-[34px] w-full rounded-lg border border-slate-300 bg-white px-2 text-[12px] font-semibold text-slate-800 focus:border-slate-700 focus:outline-none"
+                                  >
+                                    {CUSTOM_FIELD_TYPES.map((t) => (
+                                      <option key={t.value} value={t.value}>
+                                        {t.label}
+                                      </option>
+                                    ))}
+                                  </select>
+                                )}
+                              </div>
+
+                              <button
+                                type="button"
+                                title="Delete Field"
+                                onClick={() => handleDeleteFieldFromDraft(sec.id, field.key)}
+                                className="mt-4 inline-flex h-[34px] w-[34px] items-center justify-center rounded-lg border border-rose-200 bg-white text-rose-600 hover:bg-rose-50"
+                              >
+                                <Trash2 size={14} />
+                              </button>
+                            </div>
+                          );
+                        })}
+
+                        {(sec.fields || []).length === 0 && addingFieldInSecId !== sec.id ? (
+                          <p className="rounded-lg border border-dashed border-slate-300 bg-white/70 px-3 py-2 text-center text-[12px] text-slate-500">
+                            No fields in this category yet. Click &quot;+ Add Field&quot; above.
+                          </p>
+                        ) : null}
+
+                        {addingFieldInSecId === sec.id ? (
+                          <div className="mt-2 flex flex-wrap items-end gap-2 rounded-xl border border-indigo-300 bg-indigo-50/70 p-3">
+                            <div className="min-w-[180px] flex-1">
+                              <span className="mb-1 block text-[11px] font-semibold text-indigo-950">
+                                New Field Name
+                              </span>
+                              <input
+                                type="text"
+                                {...NO_BROWSER_AUTOFILL_PROPS}
+                                value={newFieldDraft.label}
+                                onChange={(e) => setNewFieldDraft((p) => ({ ...p, label: e.target.value }))}
+                                placeholder="e.g. Aadhaar Number, Anniversary Date"
+                                className={inputCls}
+                              />
+                            </div>
+                            <div className="w-40">
+                              <span className="mb-1 block text-[11px] font-semibold text-indigo-950">
+                                Field Type
+                              </span>
+                              <select
+                                value={newFieldDraft.type}
+                                onChange={(e) => setNewFieldDraft((p) => ({ ...p, type: e.target.value }))}
+                                className={inputCls}
+                              >
+                                {CUSTOM_FIELD_TYPES.map((t) => (
+                                  <option key={t.value} value={t.value}>
+                                    {t.label}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => handleAddFieldToDraft(sec.id)}
+                              className="inline-flex items-center gap-1 rounded-xl bg-slate-900 px-3.5 py-2 text-[13px] font-semibold text-white hover:bg-slate-800"
+                            >
+                              <Plus size={14} />
+                              Add
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setAddingFieldInSecId(null);
+                                setNewFieldDraft({ label: "", type: "text" });
+                              }}
+                              className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-[13px] font-semibold text-slate-700 hover:bg-slate-50"
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        ) : null}
                       </div>
                     </div>
                   ))}
@@ -3047,20 +3391,22 @@ export default function ClientSetupWorkspacePanel({
                     className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-[13px] font-semibold text-white hover:bg-slate-800 disabled:opacity-60"
                   >
                     {savingFieldLabels ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
-                    {savingFieldLabels ? "Saving…" : "Save Field Names"}
+                    {savingFieldLabels ? "Saving…" : "Save Changes"}
                   </button>
                 </div>
               </form>
             ) : !masterModal.editing ? (
               <div className="flex-1 space-y-5 overflow-y-auto px-6 py-4">
-                {MASTER_SECTIONS.map((sec) => (
+                {effectiveSections
+                  .filter((sec) => sec.fields.length > 0)
+                  .map((sec) => (
                   <div key={sec.id}>
                     <h4 className="mb-1.5 text-sm font-bold text-slate-800">{sec.title}</h4>
                     <div className="rounded-xl border border-slate-300 bg-slate-50/40 px-4">
                       {sec.fields.map((f) => (
                         <DocumentFieldLine
                           key={f.key}
-                          label={getFieldLabel(f, fieldLabels)}
+                          label={f.label || getFieldLabel(f, fieldLabels)}
                           value={master[f.key]}
                           isLink={f.isLink}
                         />
@@ -3075,13 +3421,15 @@ export default function ClientSetupWorkspacePanel({
             ) : (
               <form onSubmit={handleSaveMaster} autoComplete="off" data-form-type="other" className="flex min-h-0 flex-1 flex-col">
                 <div className="flex-1 space-y-4 overflow-y-auto px-6 py-4">
-                {MASTER_SECTIONS.map((sec) => (
+                {effectiveSections
+                  .filter((sec) => sec.fields.length > 0)
+                  .map((sec) => (
                   <div key={sec.id} className="rounded-xl border border-slate-300 bg-slate-50/60 p-4">
                     <h4 className="mb-3 text-sm font-bold text-slate-800">{sec.title}</h4>
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                       {sec.fields.map((field) => (
                         <div key={field.key} className={`block ${field.wide ? "sm:col-span-2" : ""}`}>
-                          <span className="mb-1 block text-[13px] font-semibold text-slate-800">{getFieldLabel(field, fieldLabels)}</span>
+                          <span className="mb-1 block text-[13px] font-semibold text-slate-800">{field.label || getFieldLabel(field, fieldLabels)}</span>
                           {field.type === "businessHours" ? (
                             <BusinessHoursPicker
                               value={masterDraft[field.key] || ""}
@@ -3103,7 +3451,7 @@ export default function ClientSetupWorkspacePanel({
                                 onChange={(e) => setMasterDraft((p) => ({ ...p, [field.key]: e.target.value }))}
                                 className={inputCls}
                               />
-                              {(() => {
+                              {field.key === "dob" ? (() => {
                                 const dobCandidate = clientSuggestionPool.find(
                                   (s) => s.kind === "dob" && toIsoDob(s.value) && toIsoDob(s.value) !== masterDraft[field.key]
                                 );
@@ -3119,12 +3467,27 @@ export default function ClientSetupWorkspacePanel({
                                     Use {dobCandidate.value}
                                   </button>
                                 );
-                              })()}
+                              })() : null}
                             </div>
+                          ) : field.type === "location" ? (
+                            <LocationPickerInput
+                              value={masterDraft[field.key] || ""}
+                              onChange={(val) => setMasterDraft((p) => ({ ...p, [field.key]: val }))}
+                              placeholder={field.placeholder}
+                            />
+                          ) : field.type === "number" ? (
+                            <input
+                              type="number"
+                              {...NO_BROWSER_AUTOFILL_PROPS}
+                              value={masterDraft[field.key] || ""}
+                              onChange={(e) => setMasterDraft((p) => ({ ...p, [field.key]: e.target.value }))}
+                              placeholder={field.placeholder || "Enter number"}
+                              className={inputCls}
+                            />
                           ) : (
                             <SmartSuggestInput
                               kinds={getFieldKinds(field.key, field.kind || "text")}
-                              multiline={Boolean(field.multiline)}
+                              multiline={Boolean(field.multiline || field.type === "textarea")}
                               value={masterDraft[field.key] || ""}
                               onChange={(val) => setMasterDraft((p) => ({ ...p, [field.key]: val }))}
                               onSelectSuggestion={(item) => handleSuggestionEntitySelect(item, "master")}
@@ -3359,14 +3722,14 @@ export default function ClientSetupWorkspacePanel({
 
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-[13px] font-semibold text-slate-700">
-                  Selected Fields: {shareSelectedFields.length} / {BUSINESS_PROFILE_KEYS.length}
+                  Selected Fields: {shareSelectedFields.length} / {effectiveProfileKeys.length}
                 </span>
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     onClick={() =>
                       setShareSelectedFields(
-                        BUSINESS_PROFILE_KEYS.filter((k) => !String(master[k] || "").trim())
+                        effectiveProfileKeys.filter((k) => !String(master[k] || "").trim())
                       )
                     }
                     className="rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1 text-[12px] font-semibold text-slate-700 hover:bg-slate-100"
@@ -3375,7 +3738,7 @@ export default function ClientSetupWorkspacePanel({
                   </button>
                   <button
                     type="button"
-                    onClick={() => setShareSelectedFields([...BUSINESS_PROFILE_KEYS])}
+                    onClick={() => setShareSelectedFields([...effectiveProfileKeys])}
                     className="rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1 text-[12px] font-semibold text-slate-700 hover:bg-slate-100"
                   >
                     Select All
@@ -3390,7 +3753,9 @@ export default function ClientSetupWorkspacePanel({
                 </div>
               </div>
 
-              {MASTER_SECTIONS.map((sec) => {
+              {effectiveSections
+                .filter((sec) => sec.fields.length > 0)
+                .map((sec) => {
                 const secKeys = sec.fields.map((f) => f.key);
                 const allSecSelected = secKeys.every((k) => shareSelectedFields.includes(k));
                 return (

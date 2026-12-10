@@ -3,9 +3,10 @@ import { useParams } from "react-router-dom";
 import { Building2, CheckCircle2, AlertCircle, Loader2, Save } from "lucide-react";
 import SummaryApi from "../common";
 import {
-  MASTER_SECTIONS,
+  normalizeBusinessProfileSections,
   inputCls,
   BusinessHoursPicker,
+  LocationPickerInput,
   getFieldLabel,
 } from "../components/admin/businessProfileSchema";
 
@@ -20,6 +21,7 @@ export default function PublicBusinessProfileFormPage() {
   const [selectedFields, setSelectedFields] = useState([]);
   const [categoryOptions, setCategoryOptions] = useState([]);
   const [fieldLabels, setFieldLabels] = useState({});
+  const [sections, setSections] = useState(null);
   const [formValues, setFormValues] = useState({});
   const [customCategoryMode, setCustomCategoryMode] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -53,6 +55,7 @@ export default function PublicBusinessProfileFormPage() {
         setSelectedFields(Array.isArray(data.selectedFields) ? data.selectedFields : []);
         setCategoryOptions(cats);
         setFieldLabels(data.fieldLabels && typeof data.fieldLabels === "object" ? data.fieldLabels : {});
+        setSections(Array.isArray(data.sections) ? data.sections : null);
         setFormValues(initial);
         if (initial.category && !cats.some((c) => c.toLowerCase() === String(initial.category).toLowerCase())) {
           setCustomCategoryMode(true);
@@ -71,11 +74,13 @@ export default function PublicBusinessProfileFormPage() {
 
   const visibleSections = useMemo(() => {
     const allowed = new Set(selectedFields);
-    return MASTER_SECTIONS.map((sec) => ({
-      ...sec,
-      fields: sec.fields.filter((f) => allowed.has(f.key)),
-    })).filter((sec) => sec.fields.length > 0);
-  }, [selectedFields]);
+    return normalizeBusinessProfileSections(sections, fieldLabels)
+      .map((sec) => ({
+        ...sec,
+        fields: sec.fields.filter((f) => allowed.has(f.key)),
+      }))
+      .filter((sec) => sec.fields.length > 0);
+  }, [selectedFields, sections, fieldLabels]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -188,7 +193,7 @@ export default function PublicBusinessProfileFormPage() {
                   {sec.fields.map((field) => (
                     <div key={field.key} className={field.wide ? "sm:col-span-2" : ""}>
                       <label className="mb-1 block text-[13px] font-semibold text-slate-800">
-                        {getFieldLabel(field, fieldLabels)}
+                        {field.label || getFieldLabel(field, fieldLabels)}
                       </label>
 
                       {field.type === "businessHours" ? (
@@ -237,7 +242,21 @@ export default function PublicBusinessProfileFormPage() {
                           onChange={(e) => setFormValues((p) => ({ ...p, [field.key]: e.target.value }))}
                           className={inputCls}
                         />
-                      ) : field.multiline ? (
+                      ) : field.type === "location" ? (
+                        <LocationPickerInput
+                          value={formValues[field.key] || ""}
+                          onChange={(val) => setFormValues((p) => ({ ...p, [field.key]: val }))}
+                          placeholder={field.placeholder}
+                        />
+                      ) : field.type === "number" ? (
+                        <input
+                          type="number"
+                          value={formValues[field.key] || ""}
+                          onChange={(e) => setFormValues((p) => ({ ...p, [field.key]: e.target.value }))}
+                          placeholder={field.placeholder || "Enter number"}
+                          className={inputCls}
+                        />
+                      ) : field.multiline || field.type === "textarea" ? (
                         <textarea
                           rows={3}
                           value={formValues[field.key] || ""}

@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from "react";
+import { ExternalLink, Loader2, MapPin } from "lucide-react";
 
 export const inputCls =
   "w-full rounded-xl border border-slate-400 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-[13px] placeholder:text-slate-400 focus:border-slate-700 focus:outline-none";
@@ -38,7 +39,7 @@ export const MASTER_SECTIONS = [
       { key: "city", label: "City", placeholder: "e.g. Ludhiana", kind: "text" },
       { key: "state", label: "State", placeholder: "e.g. Punjab", kind: "text" },
       { key: "pincode", label: "Pincode", placeholder: "141001", kind: "text" },
-      { key: "mapsLocationLink", label: "Current Location / Google Maps Pin Link", placeholder: "https://maps.app.goo.gl/...", isLink: true, wide: true, kind: "url" },
+      { key: "mapsLocationLink", label: "Current Location / Google Maps Pin Link", type: "location", placeholder: "https://maps.app.goo.gl/...", isLink: true, wide: true, kind: "url" },
       { key: "serviceAreas", label: "Service Areas / Target Cities", placeholder: "Cities or areas served", wide: true, kind: "text" },
     ],
   },
@@ -57,6 +58,92 @@ export const MASTER_SECTIONS = [
 ];
 
 export const BUSINESS_PROFILE_KEYS = MASTER_SECTIONS.flatMap((sec) => sec.fields.map((f) => f.key));
+
+export const CUSTOM_FIELD_TYPES = [
+  { value: "text", label: "Text Only" },
+  { value: "number", label: "Number Only" },
+  { value: "date", label: "Date (Calendar)" },
+  { value: "textarea", label: "Long Text" },
+  { value: "location", label: "Location (Google Maps)" },
+];
+
+export function cloneMasterSections(fieldLabels = {}) {
+  return MASTER_SECTIONS.map((sec) => ({
+    id: sec.id,
+    title: sec.title,
+    fields: sec.fields.map((f) => {
+      const customLabel = String(fieldLabels?.[f.key] || "").trim();
+      return {
+        ...f,
+        defaultLabel: f.label,
+        label: customLabel || f.label,
+      };
+    }),
+  }));
+}
+
+export function normalizeBusinessProfileSections(rawSections, fieldLabels = {}) {
+  if (!Array.isArray(rawSections) || rawSections.length === 0) {
+    return cloneMasterSections(fieldLabels);
+  }
+  const builtInMap = {};
+  MASTER_SECTIONS.forEach((sec) => {
+    sec.fields.forEach((f) => {
+      builtInMap[f.key] = f;
+    });
+  });
+
+  const clean = rawSections
+    .map((sec) => {
+      const id = String(sec?.id || "").trim();
+      const title = String(sec?.title || "").trim();
+      if (!id || !title) return null;
+      const fields = (Array.isArray(sec?.fields) ? sec.fields : [])
+        .map((f) => {
+          const key = String(f?.key || "").trim();
+          const label = String(f?.label || "").trim();
+          if (!key || !label) return null;
+          const base = builtInMap[key];
+          if (base) {
+            return {
+              ...base,
+              ...f,
+              key,
+              defaultLabel: base.label,
+              label,
+            };
+          }
+          const fType = ["text", "number", "date", "textarea", "location"].includes(f?.type) ? f.type : "text";
+          return {
+            key,
+            label,
+            type: fType,
+            multiline: fType === "textarea",
+            wide: fType === "textarea" || fType === "location" || Boolean(f?.wide),
+            isLink: fType === "location" || Boolean(f?.isLink),
+            isCustom: true,
+          };
+        })
+        .filter(Boolean);
+      return { id, title, fields };
+    })
+    .filter(Boolean);
+
+  return clean.length > 0 ? clean : cloneMasterSections(fieldLabels);
+}
+
+export function makeProfileKey(label, existingKeys = new Set(), prefix = "field") {
+  const slug = String(label || "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "")
+    .slice(0, 24);
+  const base = slug ? `${prefix}_${slug}` : `${prefix}_item`;
+  if (!existingKeys.has(base)) return base;
+  let idx = 2;
+  while (existingKeys.has(`${base}_${idx}`)) idx += 1;
+  return `${base}_${idx}`;
+}
 
 export function getFieldLabel(field, fieldLabels = {}) {
   if (!field) return "";
@@ -348,6 +435,94 @@ export function BusinessHoursPicker({ value, onChange }) {
           className={inputCls}
         />
       </div>
+    </div>
+  );
+}
+
+function normalizeLocationValue(raw) {
+  const val = String(raw || "").trim();
+  if (!val) return "";
+  const coordMatch = val.match(/^(-?\d{1,2}(?:\.\d+)?)\s*,\s*(-?\d{1,3}(?:\.\d+)?)$/);
+  if (coordMatch) {
+    return `https://www.google.com/maps?q=${coordMatch[1]},${coordMatch[2]}`;
+  }
+  return val;
+}
+
+export function LocationPickerInput({ value = "", onChange, placeholder = "https://maps.app.goo.gl/..." }) {
+  const [locating, setLocating] = useState(false);
+  const [locError, setLocError] = useState("");
+
+  const handleUseCurrentLocation = () => {
+    setLocError("");
+    if (typeof navigator === "undefined" || !navigator.geolocation) {
+      setLocError("Location is not supported in this browser. Please paste a Google Maps link.");
+      return;
+    }
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const lat = Number(pos.coords.latitude).toFixed(6);
+        const lng = Number(pos.coords.longitude).toFixed(6);
+        onChange(`https://www.google.com/maps?q=${lat},${lng}`);
+        setLocating(false);
+      },
+      (err) => {
+        setLocating(false);
+        if (err?.code === 1) {
+          setLocError("Location permission denied. Please allow location access or paste a Google Maps link.");
+        } else if (err?.code === 3) {
+          setLocError("Location request timed out. Please try again or paste a Google Maps link.");
+        } else {
+          setLocError("Could not detect current location. Please paste a Google Maps link.");
+        }
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+    );
+  };
+
+  const trimmed = String(value || "").trim();
+  const hasUrl = /^https?:\/\//i.test(trimmed);
+
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <input
+          type="text"
+          value={value}
+          onChange={(e) => {
+            setLocError("");
+            onChange(e.target.value);
+          }}
+          onBlur={(e) => {
+            const normalized = normalizeLocationValue(e.target.value);
+            if (normalized !== e.target.value) onChange(normalized);
+          }}
+          placeholder={placeholder}
+          className={`${inputCls} min-w-[200px] flex-1`}
+        />
+        <button
+          type="button"
+          onClick={handleUseCurrentLocation}
+          disabled={locating}
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-[13px] font-semibold text-white hover:bg-slate-800 disabled:opacity-60"
+        >
+          {locating ? <Loader2 size={14} className="animate-spin" /> : <MapPin size={14} />}
+          {locating ? "Getting Location…" : "Use Current Location"}
+        </button>
+        <a
+          href={hasUrl ? trimmed : "https://www.google.com/maps"}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-[13px] font-semibold text-slate-700 hover:bg-slate-50"
+        >
+          <ExternalLink size={13} />
+          {hasUrl ? "View on Map" : "Open Maps"}
+        </a>
+      </div>
+      {locError ? (
+        <p className="text-[12px] font-medium text-rose-600">{locError}</p>
+      ) : null}
     </div>
   );
 }
