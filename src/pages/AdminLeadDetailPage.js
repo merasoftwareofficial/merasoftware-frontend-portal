@@ -386,6 +386,7 @@ const AdminLeadDetailPage = () => {
   const [followUpOffer, setFollowUpOffer] = useState("");
   const [timelineTab, setTimelineTab] = useState("all");
   const [followUpSaving, setFollowUpSaving] = useState(false);
+  const [offerSubSaving, setOfferSubSaving] = useState(false);
   const [converting, setConverting] = useState(false);
   const [showConvertConfirm, setShowConvertConfirm] = useState(false);
   const [showUpgradeConfirm, setShowUpgradeConfirm] = useState(false);
@@ -531,6 +532,32 @@ const AdminLeadDetailPage = () => {
       await fetchLead();
     } catch (error) { toast.error(error.message); }
     finally { setStoppingCountdown(false); }
+  };
+
+  const handleToggleOfferSubscription = async () => {
+    if (!actionsOpen || offerSubSaving) return;
+    const nextSubscribed = !Boolean(lead?.offerSubscribedAt);
+    try {
+      setOfferSubSaving(true);
+      const response = await fetch(`${SummaryApi.updateLead.url}/${leadId}`, {
+        method: SummaryApi.updateLead.method,
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "setOfferSubscription", subscribed: nextSubscribed }),
+      });
+      const result = await response.json();
+      if (!result.success) {
+        toast.error(result.message || "Failed to update offer subscription");
+        return;
+      }
+      toast.success(nextSubscribed ? "Added to Offer Subscription" : "Removed from Offer Subscription");
+      await fetchLead();
+    } catch (error) {
+      console.error("Error updating offer subscription:", error);
+      toast.error("Error updating offer subscription");
+    } finally {
+      setOfferSubSaving(false);
+    }
   };
 
   const handleAddFollowUp = async (event) => {
@@ -831,6 +858,31 @@ const AdminLeadDetailPage = () => {
                 <div className="mt-4 border-t border-slate-100 pt-4">
                   <h4 className="text-xs font-bold uppercase tracking-wide text-slate-500">Notes</h4>
                   <p className="mt-2 whitespace-pre-wrap text-sm text-slate-700">{lead.notes}</p>
+                </div>
+              ) : null}
+              {shownLead ? (
+                <div className="mt-4 border-t border-slate-100 pt-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <h4 className="text-xs font-bold uppercase tracking-wide text-slate-500">Offer Subscription</h4>
+                      <p className="mt-0.5 text-xs text-slate-500">
+                        {shownLead.offerSubscribedAt ? "Subscribed to offer campaigns." : "Not in offer subscription."}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={!actionsOpen || offerSubSaving}
+                      onClick={handleToggleOfferSubscription}
+                      className={[
+                        "rounded-xl px-3 py-1.5 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-50",
+                        shownLead.offerSubscribedAt
+                          ? "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                          : "bg-teal-600 text-white hover:bg-teal-700",
+                      ].join(" ")}
+                    >
+                      {offerSubSaving ? "Saving..." : shownLead.offerSubscribedAt ? "Remove" : "Add to Offer Subscription"}
+                    </button>
+                  </div>
                 </div>
               ) : null}
               {isConverted ? (

@@ -13,17 +13,18 @@ const LEAD_STATUS_DISPLAY = {
   NotNow: { label: "Not Now", style: "bg-amber-100 text-amber-800 border-amber-200", tone: "pending" },
   Negative: { label: "Negative", style: "bg-red-100 text-red-800 border-red-200", tone: "error" },
   Unhappy: { label: "Unhappy", style: "bg-rose-100 text-rose-800 border-rose-200", tone: "error" },
+  Unsubscribed: { label: "Unsubscribed", style: "bg-zinc-200 text-zinc-700 border-zinc-300", tone: "neutral" },
   Dead: { label: "Dead", style: "bg-slate-200 text-slate-700 border-slate-300", tone: "neutral" },
   Wrong: { label: "Wrong", style: "bg-zinc-200 text-zinc-700 border-zinc-300", tone: "neutral" },
   Won: { label: "Matured", style: "bg-emerald-100 text-emerald-800 border-emerald-200", tone: "success" },
   [PROPOSAL_SENT]: { label: PROPOSAL_SENT, style: "bg-amber-100 text-amber-800 border-amber-200", tone: "pending" },
 };
 
-export const LEAD_STATUSES = ["Inquiry", "Contacted", "Positive", "Reservation", "OfferSubscription", "Active", "Lazy", "Tough", "NotNow", "Negative", "Unhappy", "Dead", "Wrong", "Won"];
+export const LEAD_STATUSES = ["Inquiry", "Contacted", "Positive", "Reservation", "OfferSubscription", "Active", "Lazy", "Tough", "NotNow", "Negative", "Unhappy", "Unsubscribed", "Dead", "Wrong", "Won"];
 // Won is set only by a lead becoming a client, Inquiry only by WhatsApp Auto Reply, and Reservation only while the
 // person's offer reservation runs: none of them is chosen.
 // Active, Lazy and Tough are only shown on stored leads and old follow-ups (Active is now Positive).
-export const SELECTABLE_LEAD_STATUSES = ["Contacted", "Positive", "NotNow", "Negative", "Unhappy", "Dead", "Wrong"];
+export const SELECTABLE_LEAD_STATUSES = ["Contacted", "Positive", "OfferSubscription", "NotNow", "Negative", "Unhappy", "Unsubscribed", "Dead", "Wrong"];
 export const DEFAULT_LEAD_STATUS = "Contacted";
 
 export const leadStatusLabel = (status) => LEAD_STATUS_DISPLAY[status]?.label || status || DEFAULT_LEAD_STATUS;
@@ -34,7 +35,7 @@ const toOption = (status) => ({ value: status, label: leadStatusLabel(status), c
 
 // A client's general behaviour: whether they may be marketed to (backend CLIENT_BEHAVIOURS). No saved value means Neutral.
 export const DEFAULT_CLIENT_BEHAVIOUR = "Contacted";
-export const CLIENT_BEHAVIOUR_OPTIONS = ["Contacted", "NotNow", "Negative", "Unhappy", "Dead"].map(toOption);
+export const CLIENT_BEHAVIOUR_OPTIONS = ["Contacted", "NotNow", "Negative", "Unhappy", "Unsubscribed", "Dead"].map(toOption);
 export const CLIENT_BEHAVIOUR_FILTERS = CLIENT_BEHAVIOUR_OPTIONS;
 /** The behaviours to choose from, plus the current one when it can't be chosen (an older value such as Positive). */
 export const clientBehaviourOptions = (current) => [
