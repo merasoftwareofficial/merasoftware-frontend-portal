@@ -425,10 +425,24 @@ const AdminLeadDetailPage = () => {
       // Live reads must not overwrite an in-progress follow-up selection. "Initial" is also the first
       // current answer after kept data, which corrects the kept stage unless the admin already chose one.
       if (initial && !badgeChosen.current) setFollowUpBadge(data?.convertedToUserId ? data.clientBehaviour || DEFAULT_CLIENT_BEHAVIOUR : data?.status || DEFAULT_LEAD_STATUS);
-    }, { cache: LEAD_CACHE });
+    }, { cache: LEAD_CACHE, eventId: leadId });
   const shownLead = expired ? null : lead || leadPreview;
   // Kept data can be read at once, but nothing is acted on until it is confirmed current.
   const actionsOpen = Boolean(lead) && confirmed && !expired;
+  // If an unrelated communication event marked the initial read stale mid-flight, recover once automatically
+  // so Send Message and lead actions never stay permanently locked until manual refresh.
+  const confirmRetryRef = useRef({ leadId: null, count: 0 });
+  useEffect(() => {
+    if (confirmRetryRef.current.leadId !== leadId) confirmRetryRef.current = { leadId, count: 0 };
+    if (confirmed) { confirmRetryRef.current.count = 0; return undefined; }
+    if (!lead || loading || updating || refreshError || expired) return undefined;
+    if (confirmRetryRef.current.count >= 2) return undefined;
+    const timer = window.setTimeout(() => {
+      confirmRetryRef.current.count += 1;
+      void fetchLead(true);
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [leadId, lead, confirmed, loading, updating, refreshError, expired, fetchLead]);
   // A client's phone and email are their account's (getLeadDetail.js sends lead.client); the lead holds a copy.
   const contactPhone = lead?.client?.phone || lead?.phone;
   const contactEmail = lead?.client?.email || lead?.email;
@@ -1097,7 +1111,7 @@ const AdminLeadDetailPage = () => {
                   <LeadRichMessageEditor
                     value={msgText}
                     onChange={(next) => { setMsgText(next); setTplNotice(""); }}
-                    disabled={messageBusy || !actionsOpen}
+                    disabled={messageBusy}
                     placeholder="Type a custom message or select a saved template above..."
                   />
                 </div>

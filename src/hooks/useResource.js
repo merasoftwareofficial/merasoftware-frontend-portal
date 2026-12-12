@@ -49,7 +49,7 @@ export function useResource(url, onData, { revision, paginated = false, eventId,
     const run = async () => {
       if (!background && !current.loaded) setLoading(true);
       setRefreshing((current.loaded || current.cached) && !append); setLoadingMore(append);
-      if (cache && !append) setConfirmed(false);
+      if (cache && !append && !current.loaded) setConfirmed(false);
       try {
         do {
           current.again = false;
@@ -78,7 +78,7 @@ export function useResource(url, onData, { revision, paginated = false, eventId,
             if (state.current !== current || current.controller.signal.aborted || getResourceScope() !== scope) return;
             if (cache) storeCache(key, data, cache, cacheRead);
             callback.current?.(data, !current.loaded);
-            setSnapshot({ key, data }); setConfirmed(!cacheRead?.stale && !current.again); setExpired(false);
+            setSnapshot({ key, data }); setConfirmed(current.loaded || (!cacheRead?.stale && !current.again)); setExpired(false);
             current.result = data; current.depth = depth; current.updatedAt = Date.now();
             if (paginated) paginationWindow.current = { key, depth };
             current.loaded = true; setHasLoaded(true); setError(''); setLoading(false);

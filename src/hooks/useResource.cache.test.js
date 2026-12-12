@@ -219,7 +219,30 @@ test('background refresh on confirmedOnly order details keeps visible screen and
   expect(container.textContent).toContain('updated');
 });
 
+test('background refresh on already-confirmed LEAD_CACHE keeps confirmed true', async () => {
+  function LeadView() {
+    const { data, confirmed, refresh } = useResource('/api/admin/leads/lead-1', undefined, { cache: LEAD_CACHE, eventId: 'lead-1' });
+    return (
+      <div>
+        <span>{`${data?.value || 'none'}:${confirmed ? 'confirmed' : 'unconfirmed'}`}</span>
+        <button onClick={() => refresh(true)}>Refresh</button>
+      </div>
+    );
+  }
+  await act(async () => root.render(<LeadView />));
+  await act(async () => reply(requests[0], 'lead-v1'));
+  expect(container.querySelector('span').textContent).toBe('lead-v1:confirmed');
+
+  // Background refresh (even if a communication event happens mid-flight) must not re-lock the screen.
+  await act(async () => container.querySelector('button').click());
+  expect(container.querySelector('span').textContent).toBe('lead-v1:confirmed');
+  noteChanges([{ domain: 'communication' }]);
+  await act(async () => reply(requests[1], 'lead-v2'));
+  expect(container.querySelector('span').textContent).toBe('lead-v2:confirmed');
+});
+
 test('rapid route transition keeps live feed connected so cached order details open without loading', async () => {
+
   const OriginalEventSource = global.EventSource;
   const sources = [];
   class FakeEventSource {
