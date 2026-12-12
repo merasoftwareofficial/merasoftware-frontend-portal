@@ -63,7 +63,7 @@ const AdminLeadDetailPage = () => {
 
   useEffect(() => {
     let cancelled = false;
-    (async () => {
+    const loadTemplates = async () => {
       try {
         const res = await fetch(`${SummaryApi.messageLibrary.url}?kind=template&audience=client`, { credentials: "include" });
         const json = await res.json().catch(() => null);
@@ -73,9 +73,15 @@ const AdminLeadDetailPage = () => {
       } catch {
         // Keep empty list if offline
       }
-    })();
-    return () => { cancelled = true; };
-  }, []);
+    };
+    void loadTemplates();
+    const onFocus = () => { void loadTemplates(); };
+    window.addEventListener("focus", onFocus);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("focus", onFocus);
+    };
+  }, [leadId]);
 
   useEffect(() => {
     if (!leadId) return;
