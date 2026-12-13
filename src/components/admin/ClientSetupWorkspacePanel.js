@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  ArrowLeft,
   Building2,
   Copy,
   ExternalLink,
@@ -1297,6 +1298,9 @@ export default function ClientSetupWorkspacePanel({
   const [newCategoryTitle, setNewCategoryTitle] = useState("");
   const [draggedField, setDraggedField] = useState(null);
   const [dropTarget, setDropTarget] = useState(null);
+  const [draggedCategoryId, setDraggedCategoryId] = useState(null);
+  const [dropCategoryId, setDropCategoryId] = useState(null);
+  const [unsavedMasterConfirm, setUnsavedMasterConfirm] = useState(null); // 'labels' | 'master' | null
   const newCategoryInputRef = useRef(null);
   const newFieldContainerRef = useRef(null);
   const newFieldNameInputRef = useRef(null);
@@ -1341,6 +1345,29 @@ export default function ClientSetupWorkspacePanel({
     });
     return acc;
   }, [effectiveSections]);
+
+  const isLabelsDirty = useMemo(() => {
+    if (!masterModal?.editingLabels) return false;
+    return JSON.stringify(sectionsDraft) !== JSON.stringify(effectiveSections);
+  }, [masterModal, sectionsDraft, effectiveSections]);
+
+  const isMasterDirty = useMemo(() => {
+    if (!masterModal?.editing) return false;
+    return JSON.stringify(masterDraft) !== JSON.stringify(master);
+  }, [masterModal, masterDraft, master]);
+
+  useEffect(() => {
+    if (!unsavedMasterConfirm) return;
+    const onKey = (event) => {
+      if (event.key === "Escape" && !savingMaster && !savingFieldLabels) {
+        event.preventDefault();
+        event.stopPropagation();
+        setUnsavedMasterConfirm(null);
+      }
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [unsavedMasterConfirm, savingMaster, savingFieldLabels]);
 
   // Share Business Profile Intake Link state
   const [shareLinkModal, setShareLinkModal] = useState(false);
@@ -1755,7 +1782,7 @@ export default function ClientSetupWorkspacePanel({
   };
 
   const handleSaveMaster = async (e) => {
-    e.preventDefault();
+    e?.preventDefault?.();
     try {
       setSavingMaster(true);
       const res = await apiJson(
@@ -1765,7 +1792,8 @@ export default function ClientSetupWorkspacePanel({
       const saved = { ...buildDefaultMaster(customer), ...(res.data || masterDraft) };
       setMaster(saved);
       setMasterDraft(saved);
-      setMasterModal({ editing: false });
+      setUnsavedMasterConfirm(null);
+      setMasterModal({ editing: false, editingLabels: false });
       toast.success("Business Profile saved");
     } catch (err) {
       toast.error(err.message || "Failed to save Business Profile");
@@ -1775,7 +1803,7 @@ export default function ClientSetupWorkspacePanel({
   };
 
   const handleSaveBusinessFieldLabels = async (e) => {
-    e.preventDefault();
+    e?.preventDefault?.();
     const cleaned = sectionsDraft
       .map((sec) => ({
         ...sec,
@@ -1811,6 +1839,7 @@ export default function ClientSetupWorkspacePanel({
       if (Array.isArray(res?.data?.businessProfileSchema) && res.data.businessProfileSchema.length > 0) {
         setCustomSections(res.data.businessProfileSchema);
       }
+      setUnsavedMasterConfirm(null);
       setMasterModal({ editing: false, editingLabels: false });
       toast.success("Business Profile fields & categories updated");
     } catch (err) {
@@ -1818,6 +1847,43 @@ export default function ClientSetupWorkspacePanel({
     } finally {
       setSavingFieldLabels(false);
     }
+  };
+
+  const handleAttemptCloseMasterModal = () => {
+    if (masterModal?.editingLabels) {
+      if (isLabelsDirty) {
+        setUnsavedMasterConfirm("labels");
+        return;
+      }
+      setMasterModal({ editing: false, editingLabels: false });
+      return;
+    }
+    if (masterModal?.editing) {
+      if (isMasterDirty) {
+        setUnsavedMasterConfirm("master");
+        return;
+      }
+      setMasterModal({ editing: false, editingLabels: false });
+      return;
+    }
+    setMasterModal(null);
+  };
+
+  const handleDiscardMasterChanges = () => {
+    if (unsavedMasterConfirm === "labels") {
+      setSectionsDraft(
+        effectiveSections.map((sec) => ({
+          ...sec,
+          fields: (sec.fields || []).map((f) => ({ ...f })),
+        }))
+      );
+      setAddingFieldInSecId(null);
+      setAddingCategory(false);
+    } else if (unsavedMasterConfirm === "master") {
+      setMasterDraft({ ...master });
+    }
+    setUnsavedMasterConfirm(null);
+    setMasterModal({ editing: false, editingLabels: false });
   };
 
   const handleAddCategoryToDraft = () => {
@@ -1907,6 +1973,19 @@ export default function ClientSetupWorkspacePanel({
         fields.push(moved);
         return { ...sec, fields };
       });
+    });
+  };
+
+  const moveCategoryInDraft = (fromSecId, toSecId) => {
+    if (!fromSecId || !toSecId || fromSecId === toSecId) return;
+    setSectionsDraft((prev) => {
+      const fromIdx = prev.findIndex((s) => s.id === fromSecId);
+      const toIdx = prev.findIndex((s) => s.id === toSecId);
+      if (fromIdx === -1 || toIdx === -1) return prev;
+      const next = [...prev];
+      const [moved] = next.splice(fromIdx, 1);
+      next.splice(toIdx, 0, moved);
+      return next;
     });
   };
 
@@ -3118,13 +3197,13 @@ export default function ClientSetupWorkspacePanel({
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 px-4 py-6">
           <div className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-[1.5rem] border border-slate-300 bg-white shadow-2xl">
             <div className="flex shrink-0 items-start justify-between gap-3 border-b border-slate-300 px-6 py-4">
-              <div>
+              <div className="min-w-0 flex-1 pr-2">
                 <h3 className="text-lg font-bold text-slate-900">Business Profile</h3>
-                <p className="text-[13px] text-slate-600">
+                <p className="max-w-md text-[13px] text-slate-600">
                   Fill your client&apos;s common business details once here. They will automatically appear in every platform&apos;s setup view.
                 </p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex shrink-0 items-center gap-2">
                 {!masterModal.editing && !masterModal.editingLabels ? (
                   <>
                     <button
@@ -3142,9 +3221,11 @@ export default function ClientSetupWorkspacePanel({
                         setNewFieldDraft({ label: "", type: "text", placeholder: "" });
                         setDraggedField(null);
                         setDropTarget(null);
+                        setDraggedCategoryId(null);
+                        setDropCategoryId(null);
                         setMasterModal({ editing: false, editingLabels: true });
                       }}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-1.5 text-[13px] font-semibold text-slate-800 hover:bg-slate-50"
+                      className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-300 bg-white px-3.5 py-1.5 text-[13px] font-semibold text-slate-800 hover:bg-slate-50"
                     >
                       <Pencil size={14} />
                       Customize Fields
@@ -3155,20 +3236,31 @@ export default function ClientSetupWorkspacePanel({
                         setMasterDraft({ ...master });
                         setMasterModal({ editing: true, editingLabels: false });
                       }}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-1.5 text-[13px] font-semibold text-white hover:bg-slate-800"
+                      className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-slate-900 px-3.5 py-1.5 text-[13px] font-semibold text-white hover:bg-slate-800"
                     >
                       <Pencil size={14} />
                       Edit
                     </button>
                   </>
                 ) : null}
-                <button
-                  type="button"
-                  onClick={() => setMasterModal(null)}
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-slate-300 text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-                >
-                  <X size={16} />
-                </button>
+                {masterModal.editing || masterModal.editingLabels ? (
+                  <button
+                    type="button"
+                    onClick={handleAttemptCloseMasterModal}
+                    className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-[13px] font-semibold text-slate-800 hover:bg-slate-100"
+                  >
+                    <ArrowLeft size={14} />
+                    Back
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setMasterModal(null)}
+                    className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-slate-300 text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                  >
+                    <X size={16} />
+                  </button>
+                )}
               </div>
             </div>
 
@@ -3242,12 +3334,22 @@ export default function ClientSetupWorkspacePanel({
                   ) : null}
 
                   {sectionsDraft.map((sec) => {
+                    const isCatDragging = draggedCategoryId === sec.id;
+                    const isCatDropTarget =
+                      draggedCategoryId && draggedCategoryId !== sec.id && dropCategoryId === sec.id;
                     const isSecDropTarget =
                       draggedField && dropTarget?.secId === sec.id && !dropTarget?.fieldKey;
                     return (
                     <div
                       key={sec.id}
                       onDragOver={(e) => {
+                        if (draggedCategoryId) {
+                          e.preventDefault();
+                          if (dropCategoryId !== sec.id) {
+                            setDropCategoryId(sec.id);
+                          }
+                          return;
+                        }
                         if (!draggedField) return;
                         e.preventDefault();
                         if (dropTarget?.secId !== sec.id || dropTarget?.fieldKey !== null) {
@@ -3255,6 +3357,13 @@ export default function ClientSetupWorkspacePanel({
                         }
                       }}
                       onDrop={(e) => {
+                        if (draggedCategoryId) {
+                          e.preventDefault();
+                          moveCategoryInDraft(draggedCategoryId, sec.id);
+                          setDraggedCategoryId(null);
+                          setDropCategoryId(null);
+                          return;
+                        }
                         if (!draggedField) return;
                         e.preventDefault();
                         moveFieldInDraft(draggedField.secId, draggedField.fieldKey, sec.id, null);
@@ -3262,12 +3371,33 @@ export default function ClientSetupWorkspacePanel({
                         setDropTarget(null);
                       }}
                       className={`rounded-xl border p-4 transition ${
-                        isSecDropTarget
-                          ? "border-indigo-500 bg-indigo-50/40 ring-2 ring-indigo-200"
-                          : "border-slate-300 bg-slate-50/60"
+                        isCatDragging
+                          ? "border-indigo-400 bg-slate-50/60 opacity-50"
+                          : isCatDropTarget || isSecDropTarget
+                            ? "border-indigo-500 bg-indigo-50/40 ring-2 ring-indigo-200"
+                            : "border-slate-300 bg-slate-50/60"
                       }`}
                     >
                       <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2.5">
+                        <div
+                          draggable
+                          title="Drag to reorder category"
+                          onDragStart={(e) => {
+                            e.stopPropagation();
+                            e.dataTransfer.effectAllowed = "move";
+                            e.dataTransfer.setData("text/plain", sec.id);
+                            setDraggedField(null);
+                            setDropTarget(null);
+                            setDraggedCategoryId(sec.id);
+                          }}
+                          onDragEnd={() => {
+                            setDraggedCategoryId(null);
+                            setDropCategoryId(null);
+                          }}
+                          className="inline-flex h-8 w-7 shrink-0 cursor-grab items-center justify-center rounded-lg text-slate-400 hover:bg-slate-200/70 hover:text-slate-700 active:cursor-grabbing"
+                        >
+                          <GripVertical size={16} />
+                        </div>
                         <input
                           type="text"
                           {...NO_BROWSER_AUTOFILL_PROPS}
@@ -3350,8 +3480,11 @@ export default function ClientSetupWorkspacePanel({
                                 draggable
                                 title="Drag to reorder or move to another category"
                                 onDragStart={(e) => {
+                                  e.stopPropagation();
                                   e.dataTransfer.effectAllowed = "move";
                                   e.dataTransfer.setData("text/plain", field.key);
+                                  setDraggedCategoryId(null);
+                                  setDropCategoryId(null);
                                   setDraggedField({ secId: sec.id, fieldKey: field.key });
                                 }}
                                 onDragEnd={() => {
@@ -3579,10 +3712,11 @@ export default function ClientSetupWorkspacePanel({
                 <div className="flex shrink-0 items-center justify-end gap-2 border-t border-slate-300 bg-slate-50/70 px-6 py-4">
                   <button
                     type="button"
-                    onClick={() => setMasterModal({ editing: false, editingLabels: false })}
-                    className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-[13px] font-semibold text-slate-800 hover:bg-slate-50"
+                    onClick={handleAttemptCloseMasterModal}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-2 text-[13px] font-semibold text-slate-800 hover:bg-slate-50"
                   >
-                    Cancel
+                    <ArrowLeft size={14} />
+                    Back
                   </button>
                   <button
                     type="submit"
@@ -3705,10 +3839,11 @@ export default function ClientSetupWorkspacePanel({
                 <div className="flex shrink-0 items-center justify-end gap-2 border-t border-slate-300 bg-slate-50/70 px-6 py-4">
                   <button
                     type="button"
-                    onClick={() => setMasterModal({ editing: false })}
-                    className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-[13px] font-semibold text-slate-800 hover:bg-slate-50"
+                    onClick={handleAttemptCloseMasterModal}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-2 text-[13px] font-semibold text-slate-800 hover:bg-slate-50"
                   >
-                    Cancel
+                    <ArrowLeft size={14} />
+                    Back
                   </button>
                   <button
                     type="submit"
@@ -3721,6 +3856,76 @@ export default function ClientSetupWorkspacePanel({
                 </div>
               </form>
             )}
+          </div>
+        </div>
+      ) : null}
+
+      {/* UNSAVED CHANGES POPUP (Business Profile Edit / Customize Fields) */}
+      {unsavedMasterConfirm ? (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/60 px-4 backdrop-blur-[2px]"
+          role="dialog"
+          aria-modal="true"
+          onClick={() => {
+            if (!savingMaster && !savingFieldLabels) setUnsavedMasterConfirm(null);
+          }}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl border border-slate-300 bg-white p-5 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <h4 className="text-base font-bold text-slate-900">Unsaved changes</h4>
+              <button
+                type="button"
+                disabled={savingMaster || savingFieldLabels}
+                onClick={() => setUnsavedMasterConfirm(null)}
+                aria-label="Keep editing"
+                className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-100 hover:text-slate-900 disabled:opacity-50"
+              >
+                <X size={14} />
+              </button>
+            </div>
+            <p className="mt-2 text-[13px] text-slate-600">
+              {unsavedMasterConfirm === "labels"
+                ? "You have unsaved changes in Customize Fields. Would you like to save them before going back?"
+                : "You have unsaved changes in Business Profile. Would you like to save them before going back?"}
+            </p>
+            <div className="mt-5 flex flex-wrap items-center justify-end gap-2">
+              <button
+                type="button"
+                disabled={savingMaster || savingFieldLabels}
+                onClick={() => setUnsavedMasterConfirm(null)}
+                className="rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-[13px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+              >
+                Keep Editing
+              </button>
+              <button
+                type="button"
+                disabled={savingMaster || savingFieldLabels}
+                onClick={handleDiscardMasterChanges}
+                className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-[13px] font-semibold text-rose-700 hover:bg-rose-100 disabled:opacity-50"
+              >
+                Discard
+              </button>
+              <button
+                type="button"
+                disabled={savingMaster || savingFieldLabels}
+                onClick={() =>
+                  unsavedMasterConfirm === "labels"
+                    ? handleSaveBusinessFieldLabels()
+                    : handleSaveMaster()
+                }
+                className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-[13px] font-semibold text-white hover:bg-slate-800 disabled:opacity-60"
+              >
+                {savingMaster || savingFieldLabels ? (
+                  <Loader2 size={14} className="animate-spin" />
+                ) : (
+                  <Save size={14} />
+                )}
+                {savingMaster || savingFieldLabels ? "Saving…" : "Save Changes"}
+              </button>
+            </div>
           </div>
         </div>
       ) : null}
