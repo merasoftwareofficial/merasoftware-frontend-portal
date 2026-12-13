@@ -184,10 +184,23 @@ const CheckoutScreen = ({ planId }) => {
   };
 
   // Summary → pay: an agreed payment offer, the wallet alone, or the UPI step for the remainder.
-  // Opening the UPI step sends nothing, so it never shows the payment loader.
+  // Opening the UPI step records a non-blocking abandoned-checkout entry (5-min server rule) without showing the payment loader.
   const pay = () => {
     if (!deferred && split.upi > 0) {
       if (processing || !priced.ready) return;
+      if (SummaryApi.packageStartRequest?.url) {
+        fetch(SummaryApi.packageStartRequest.url, {
+          method: SummaryApi.packageStartRequest.method || 'post',
+          credentials: 'include',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            itemType: 'plan',
+            planId,
+            choice: planChoiceBody(plan, choice),
+            kind: 'buy',
+          }),
+        }).catch(() => {});
+      }
       setNotice('');
       setUpi({ txnId: newTransactionId(), reference: '' });
       setStep('upi');
