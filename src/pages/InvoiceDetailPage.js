@@ -381,14 +381,20 @@ const InvoiceDetailPage = () => {
                 )
               ) : (
                 invoice.status !== 'cancelled' && !isStatement && amountDueNow > 0 && (
-                  <GlassButton
-                    variant="primary"
-                    size="lg"
-                    onClick={() => { setShowPayment(true); setShowQR(false); }}
-                    className="w-full"
-                  >
-                    Pay Now
-                  </GlassButton>
+                  invoice.hasPendingPayment ? (
+                    <div className="w-full rounded-xl border border-amber-300/60 bg-amber-50/70 px-4 py-3 text-center text-sm font-medium text-amber-800">
+                      Payment submitted — awaiting verification
+                    </div>
+                  ) : (
+                    <GlassButton
+                      variant="primary"
+                      size="lg"
+                      onClick={() => { setShowPayment(true); setShowQR(false); }}
+                      className="w-full"
+                    >
+                      Pay Now
+                    </GlassButton>
+                  )
                 )
               )}
             </div>

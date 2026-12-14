@@ -70,6 +70,9 @@ export const getInvoiceStatusText = (invoice) => {
     // A statement states, it does not demand. Neutral, and worded as a summary.
     return { label: 'Summary', tone: 'neutral' };
   }
+  if (invoice?.hasPendingPayment && ['unpaid', 'partially_paid', 'overdue'].includes(invoice?.status)) {
+    return { label: 'Checking your payment', tone: 'pending' };
+  }
   return INVOICE_STATUS_TEXT[invoice?.status] || INVOICE_STATUS_TEXT.unpaid;
 };
 

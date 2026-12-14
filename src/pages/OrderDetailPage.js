@@ -353,7 +353,9 @@ const OrderDetailPage = () => {
                                 ? (invoice.status === 'paid' && invoice.paidDate ? `Paid on ${formatDate(invoice.paidDate)}` : 'Everything charged on this order')
                                 : invoice.status === 'paid'
                                   ? `Paid on ${formatDate(invoice.paidDate)}`
-                                  : `Due on ${formatDate(invoice.dueDate)}`}
+                                  : invoice.hasPendingPayment
+                                    ? 'Payment submitted · awaiting verification'
+                                    : `Due on ${formatDate(invoice.dueDate)}`}
                             </p>
                           </div>
                           <div className="flex items-center gap-2">
