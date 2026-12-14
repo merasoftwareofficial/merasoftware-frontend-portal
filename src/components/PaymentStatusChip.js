@@ -1,14 +1,22 @@
 import React from 'react';
-import { CheckCircle, AlertCircle, Clock, PieChart } from 'lucide-react';
+import { CheckCircle, AlertCircle, Clock, PieChart, XCircle } from 'lucide-react';
 import Badge from './Badge';
 import { isPlanItem } from '../helpers/orderType';
 
 const getPaymentStatus = (order) => {
-  if (isPlanItem(order)) {
-    if (order?.autoRenewalStatus === 'paused') {
-      return { label: 'Overdue', tone: 'error', icon: AlertCircle };
-    }
-    return { label: 'Paid', tone: 'success', icon: CheckCircle };
+  const stateCode = order?.orderState?.code;
+
+  if (stateCode === 'cancelled' || order?.orderVisibility === 'cancelled') {
+    return { label: 'Cancelled', tone: 'neutral', icon: XCircle };
+  }
+  if (stateCode === 'rejected' || order?.orderVisibility === 'payment-rejected') {
+    return { label: 'Rejected', tone: 'error', icon: AlertCircle };
+  }
+  if (order?.hasPendingPayment || stateCode === 'pending_approval') {
+    return { label: 'Approval Pending', tone: 'pending', icon: Clock };
+  }
+  if (order?.paymentDueAlert?.kind === 'overdue' || (isPlanItem(order) && order?.autoRenewalStatus === 'paused')) {
+    return { label: 'Overdue', tone: 'error', icon: AlertCircle };
   }
 
   if (order?.isPartialPayment && Array.isArray(order?.installments) && order.installments.length > 0) {
@@ -18,11 +26,11 @@ const getPaymentStatus = (order) => {
     const hasPaid = order.installments.some((installment) => installment?.paid);
     if (hasPaid) return { label: 'Partial', tone: 'pending', icon: PieChart };
 
-    return { label: 'Pending', tone: 'neutral', icon: Clock };
+    return { label: 'Payment Due', tone: 'pending', icon: Clock };
   }
 
-  if ((order?.remainingAmount || 0) > 0) {
-    return { label: 'Pending', tone: 'neutral', icon: Clock };
+  if ((order?.remainingAmount || 0) > 0 || order?.hasUnpaidInvoice || stateCode === 'payment_due') {
+    return { label: 'Payment Due', tone: 'pending', icon: Clock };
   }
 
   return { label: 'Paid', tone: 'success', icon: CheckCircle };
