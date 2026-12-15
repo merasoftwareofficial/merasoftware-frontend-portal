@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { ChevronDown, HelpCircle } from "lucide-react";
+import { ChevronDown, HelpCircle, Wallet } from "lucide-react";
 
 import ThemeSwitch from "./ThemeSwitch";
 import BrandLogo from "./BrandLogo";
@@ -15,7 +15,7 @@ import { useTheme } from "../context/ThemeContext";
  * Rendered full-width at the very top of both portals, above the sidebar
  * (height h-16 = 64px, which is why the sidebars sit at top-16).
  */
-const PortalHeader = ({ user, dashboardTo = "/dashboard", onLogout, showProfileLink = true, showThemeSwitch = false, links = [] }) => {
+const PortalHeader = ({ user, dashboardTo = "/dashboard", onLogout, showProfileLink = true, showThemeSwitch = false, walletBalance, links = [] }) => {
   const menuRef = useRef(null);
   const location = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -109,6 +109,17 @@ const PortalHeader = ({ user, dashboardTo = "/dashboard", onLogout, showProfileL
               </Link>
             ))}
           </nav>
+        ) : null}
+
+        {showThemeSwitch && user ? (
+          <Link
+            to="/wallet"
+            aria-label="Wallet balance"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--glass-border)] bg-[var(--glass-bg)] px-2.5 py-1.5 text-xs font-bold text-[var(--text-primary)] transition hover:bg-[var(--glass-bg-hover)] sm:px-3 sm:text-sm"
+          >
+            <Wallet size={14} className="shrink-0 text-[var(--accent-soft-fg)]" aria-hidden="true" />
+            <span>₹{Number(walletBalance ?? 0).toLocaleString("en-IN")}</span>
+          </Link>
         ) : null}
 
         {showThemeSwitch ? <ThemeSwitch /> : null}

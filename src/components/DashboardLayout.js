@@ -34,7 +34,9 @@ const DashboardLayout = ({ children, user, walletBalance, cartCount, isLoading, 
   
   // Get user from Redux store as backup
   const reduxUser = useSelector(state => state?.user?.user);
+  const reduxWalletBalance = useSelector(state => state?.user?.walletBalance);
   const currentUser = user || reduxUser;
+  const currentWalletBalance = walletBalance ?? reduxWalletBalance ?? currentUser?.walletBalance;
   
   // State for logout confirmation popup
   const [showLogoutConfirmation, setShowLogoutConfirmation] = useState(false);
@@ -85,7 +87,7 @@ const DashboardLayout = ({ children, user, walletBalance, cartCount, isLoading, 
     { to: '/dashboard', label: 'Dashboard', icon: Home, active: currentPath === '/dashboard' },
     { to: '/projects-and-plans', label: 'Projects', icon: FileText, active: projectsAndPlansActive },
     { to: '/start-new-project', label: 'Explore', icon: ShoppingCart, active: currentPath.startsWith('/start-new-project') },
-    { to: '/games', label: 'Games', icon: Gamepad2, active: gamesActive },
+    { to: '/order', label: 'Orders', icon: ShoppingBag, active: currentPath.startsWith('/order') },
   ];
 
   // Handle logout confirmation
@@ -260,6 +262,7 @@ const DashboardLayout = ({ children, user, walletBalance, cartCount, isLoading, 
         dashboardTo="/dashboard"
         onLogout={handleLogoutClick}
         showThemeSwitch
+        walletBalance={currentWalletBalance}
         links={[...quickLinks, ...secondaryLinks].map(({ to, label }) => ({ to, label }))}
       />
       <div className="flex min-h-full items-stretch bg-[var(--shell-bg)]">
