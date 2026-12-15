@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
-import { Building2, CheckCircle2, AlertCircle, Loader2, Save } from "lucide-react";
+import { Building2, CheckCircle2, AlertCircle, Loader2, Save, KeyRound, Eye, EyeOff } from "lucide-react";
 import SummaryApi from "../common";
 import {
   normalizeBusinessProfileSections,
@@ -9,6 +9,7 @@ import {
   LocationPickerInput,
   getFieldLabel,
 } from "../components/admin/businessProfileSchema";
+import { DOMAIN_PARTNERS, getSelectablePlatformSections } from "../components/admin/platformSchema";
 
 export default function PublicBusinessProfileFormPage() {
   const { token } = useParams();
@@ -19,10 +20,18 @@ export default function PublicBusinessProfileFormPage() {
   const [submitStats, setSubmitStats] = useState(null);
   const [clientName, setClientName] = useState("");
   const [selectedFields, setSelectedFields] = useState([]);
+  const [selectedPlatforms, setSelectedPlatforms] = useState([]);
   const [categoryOptions, setCategoryOptions] = useState([]);
+  const [hostingOptions, setHostingOptions] = useState([]);
+  const [domainPartnerOptions, setDomainPartnerOptions] = useState([]);
   const [fieldLabels, setFieldLabels] = useState({});
+  const [platformFieldLabels, setPlatformFieldLabels] = useState({});
   const [sections, setSections] = useState(null);
   const [formValues, setFormValues] = useState({});
+  const [platformValues, setPlatformValues] = useState({});
+  const [visiblePasswords, setVisiblePasswords] = useState({});
+  const [sameAsDomain, setSameAsDomain] = useState(false);
+  const [customHostingMode, setCustomHostingMode] = useState(false);
   const [customCategoryMode, setCustomCategoryMode] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
@@ -50,15 +59,36 @@ export default function PublicBusinessProfileFormPage() {
           return;
         }
         const cats = Array.isArray(data.categoryOptions) ? data.categoryOptions : [];
+        const hOpts = Array.isArray(data.hostingOptions) ? data.hostingOptions : [];
         const initial = data.currentValues && typeof data.currentValues === "object" ? data.currentValues : {};
+        const platformsList = Array.isArray(data.selectedPlatforms) ? data.selectedPlatforms : [];
+        const initPlatformVals = {};
+        platformsList.forEach((p) => {
+          initPlatformVals[p.platformKey] =
+            p.currentValues && typeof p.currentValues === "object" ? { ...p.currentValues } : {};
+        });
         setClientName(data.clientName || "Client");
         setSelectedFields(Array.isArray(data.selectedFields) ? data.selectedFields : []);
+        setSelectedPlatforms(platformsList);
         setCategoryOptions(cats);
+        setHostingOptions(hOpts);
+        setDomainPartnerOptions(Array.isArray(data.domainPartnerOptions) ? data.domainPartnerOptions : []);
         setFieldLabels(data.fieldLabels && typeof data.fieldLabels === "object" ? data.fieldLabels : {});
+        setPlatformFieldLabels(
+          data.platformFieldLabels && typeof data.platformFieldLabels === "object" ? data.platformFieldLabels : {}
+        );
         setSections(Array.isArray(data.sections) ? data.sections : null);
         setFormValues(initial);
+        setPlatformValues(initPlatformVals);
         if (initial.category && !cats.some((c) => c.toLowerCase() === String(initial.category).toLowerCase())) {
           setCustomCategoryMode(true);
+        }
+        const websiteInit = initPlatformVals.website_hosting || {};
+        if (
+          websiteInit["setup.hostingProvider"] &&
+          !hOpts.some((h) => h.toLowerCase() === String(websiteInit["setup.hostingProvider"]).toLowerCase())
+        ) {
+          setCustomHostingMode(true);
         }
       } catch (err) {
         if (active) setErrorMsg(err.message || "Could not load form");
@@ -90,7 +120,7 @@ export default function PublicBusinessProfileFormPage() {
       const res = await fetch(`${SummaryApi.publicBusinessProfileForm.url}/${encodeURIComponent(token)}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ values: formValues }),
+        body: JSON.stringify({ values: formValues, platformValues }),
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok || json.success === false) {
@@ -278,6 +308,235 @@ export default function PublicBusinessProfileFormPage() {
                 </div>
               </div>
             ))}
+
+            {selectedPlatforms.map((plat) => {
+              const pVals = platformValues[plat.platformKey] || {};
+              const ctx = plat.prefillContext || {};
+              const allowedSet = new Set(plat.selectedFields || []);
+              const effectiveSetup = { ...ctx };
+              Object.entries(pVals).forEach(([k, v]) => {
+                if (k.startsWith("setup.")) effectiveSetup[k.slice(6)] = v;
+              });
+              const pSections = getSelectablePlatformSections({
+                platformKey: plat.platformKey,
+                customName: plat.platformName,
+                setupDraft: effectiveSetup,
+                platformFieldLabels,
+              })
+                .map((s) => ({
+                  ...s,
+                  fields: s.fields.filter((f) => allowedSet.has(f.key)),
+                }))
+                .filter((s) => s.fields.length > 0);
+
+              if (pSections.length === 0) return null;
+              const hasBothDomainAndHosting =
+                plat.platformKey === "website_hosting" &&
+                pSections.some((s) => s.id === "domain") &&
+                pSections.some((s) => s.id === "hosting");
+
+              const updatePlatField = (fk, val) =>
+                setPlatformValues((prev) => ({
+                  ...prev,
+                  [plat.platformKey]: { ...(prev[plat.platformKey] || {}), [fk]: val },
+                }));
+
+              return (
+                <div key={plat.platformKey} className="space-y-3 rounded-xl border border-indigo-200 bg-indigo-50/40 p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-indigo-200/70 pb-2">
+                    <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900">
+                      <KeyRound size={15} className="text-indigo-600" />
+                      {plat.platformName}
+                    </h2>
+                    {plat.platformKey === "website_hosting" && (ctx.domainPartner || ctx.hostingProvider) ? (
+                      <div className="flex flex-wrap gap-1.5">
+                        {ctx.domainPartner ? (
+                          <span className="rounded-full bg-white px-2.5 py-0.5 text-[11px] font-semibold text-slate-700 border border-slate-200">
+                            Domain: {ctx.domainPartner}
+                          </span>
+                        ) : null}
+                        {ctx.hostingProvider ? (
+                          <span className="rounded-full bg-white px-2.5 py-0.5 text-[11px] font-semibold text-slate-700 border border-slate-200">
+                            Hosting: {ctx.hostingProvider}
+                          </span>
+                        ) : null}
+                      </div>
+                    ) : null}
+                  </div>
+
+                  {pSections.map((subSec) => (
+                    <div key={subSec.id} className="rounded-xl border border-slate-200 bg-white p-3.5">
+                      <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-[13px] font-bold text-slate-800">{subSec.title}</span>
+                        {hasBothDomainAndHosting && subSec.id === "hosting" ? (
+                          <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-[12px] font-semibold text-indigo-900">
+                            <input
+                              type="checkbox"
+                              checked={sameAsDomain}
+                              onChange={(e) => {
+                                const checked = e.target.checked;
+                                setSameAsDomain(checked);
+                                if (checked) {
+                                  const dEmail = pVals["setup.domainEmail"] || "";
+                                  const dUser = pVals["cred.username"] || dEmail;
+                                  const dPass = pVals["cred.password"] || "";
+                                  const dPartner = pVals["setup.domainPartnerChoice"] || ctx.domainPartner || "";
+                                  setPlatformValues((prev) => ({
+                                    ...prev,
+                                    [plat.platformKey]: {
+                                      ...(prev[plat.platformKey] || {}),
+                                      ...(dEmail ? { "setup.hostingEmail": dEmail } : {}),
+                                      ...(dUser ? { "setup.hostingUsername": dUser } : {}),
+                                      ...(dPass ? { "setup.hostingPassword": dPass } : {}),
+                                      ...(!pVals["setup.hostingProvider"] && dPartner
+                                        ? { "setup.hostingProvider": dPartner }
+                                        : {}),
+                                    },
+                                  }));
+                                }
+                              }}
+                              className="h-3.5 w-3.5 rounded border-indigo-400 accent-indigo-700"
+                            />
+                            Same as Domain credentials
+                          </label>
+                        ) : null}
+                      </div>
+
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        {subSec.fields.map((field) => {
+                          const passKey = `${plat.platformKey}:${field.key}`;
+                          const showPass = Boolean(visiblePasswords[passKey]);
+                          const hasSavedPass =
+                            (field.key === "cred.password" && plat.passwordFlags?.hasPassword) ||
+                            (field.key === "setup.hostingPassword" && plat.passwordFlags?.hasHostingPassword);
+
+                          return (
+                            <div key={field.key} className={field.wide ? "sm:col-span-2" : ""}>
+                              <label className="mb-1 block text-[13px] font-semibold text-slate-800">
+                                {field.label}
+                              </label>
+                              {field.type === "domainPartner" ? (
+                                <div className="space-y-2">
+                                  <select
+                                    value={pVals[field.key] || ""}
+                                    onChange={(e) => {
+                                      const val = e.target.value;
+                                      const meta = DOMAIN_PARTNERS.find((d) => d.name === val);
+                                      setPlatformValues((prev) => ({
+                                        ...prev,
+                                        [plat.platformKey]: {
+                                          ...(prev[plat.platformKey] || {}),
+                                          [field.key]: val,
+                                          ...(meta?.loginUrl && !pVals["cred.loginUrl"]
+                                            ? { "cred.loginUrl": meta.loginUrl }
+                                            : {}),
+                                        },
+                                      }));
+                                    }}
+                                    className={inputCls}
+                                  >
+                                    <option value="">Select Domain Partner</option>
+                                    {domainPartnerOptions.map((opt) => (
+                                      <option key={opt} value={opt}>
+                                        {opt}
+                                      </option>
+                                    ))}
+                                    <option value="Other">Other</option>
+                                  </select>
+                                  {pVals[field.key] === "Other" ? (
+                                    <input
+                                      type="text"
+                                      value={pVals["setup.domainPartnerCustom"] || ""}
+                                      onChange={(e) => updatePlatField("setup.domainPartnerCustom", e.target.value)}
+                                      placeholder="Enter domain partner name"
+                                      className={inputCls}
+                                    />
+                                  ) : null}
+                                </div>
+                              ) : field.type === "hostingProvider" ? (
+                                <div className="space-y-2">
+                                  <select
+                                    value={customHostingMode ? "__other__" : pVals[field.key] || ""}
+                                    onChange={(e) => {
+                                      const val = e.target.value;
+                                      if (val === "__other__") {
+                                        setCustomHostingMode(true);
+                                        updatePlatField(field.key, "");
+                                      } else {
+                                        setCustomHostingMode(false);
+                                        updatePlatField(field.key, val);
+                                      }
+                                    }}
+                                    className={inputCls}
+                                  >
+                                    <option value="">Select Hosting Provider</option>
+                                    {hostingOptions.map((opt) => (
+                                      <option key={opt} value={opt}>
+                                        {opt}
+                                      </option>
+                                    ))}
+                                    <option value="__other__">Other (Type manually)</option>
+                                  </select>
+                                  {customHostingMode ? (
+                                    <input
+                                      type="text"
+                                      value={pVals[field.key] || ""}
+                                      onChange={(e) => updatePlatField(field.key, e.target.value)}
+                                      placeholder="Enter hosting provider name"
+                                      className={inputCls}
+                                    />
+                                  ) : null}
+                                </div>
+                              ) : field.type === "password" ? (
+                                <div className="relative">
+                                  <input
+                                    type="text"
+                                    autoComplete="off"
+                                    data-lpignore="true"
+                                    style={!showPass ? { WebkitTextSecurity: "disc" } : undefined}
+                                    value={pVals[field.key] || ""}
+                                    onChange={(e) => updatePlatField(field.key, e.target.value)}
+                                    placeholder={hasSavedPass ? "Saved (enter new to update)" : field.placeholder}
+                                    className={`${inputCls} pr-9`}
+                                  />
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setVisiblePasswords((p) => ({ ...p, [passKey]: !p[passKey] }))
+                                    }
+                                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-800"
+                                  >
+                                    {showPass ? <EyeOff size={15} /> : <Eye size={15} />}
+                                  </button>
+                                </div>
+                              ) : field.multiline ? (
+                                <textarea
+                                  rows={3}
+                                  maxLength={field.maxLength}
+                                  value={pVals[field.key] || ""}
+                                  onChange={(e) => updatePlatField(field.key, e.target.value)}
+                                  placeholder={field.placeholder}
+                                  className={inputCls}
+                                />
+                              ) : (
+                                <input
+                                  type="text"
+                                  maxLength={field.maxLength}
+                                  value={pVals[field.key] || ""}
+                                  onChange={(e) => updatePlatField(field.key, e.target.value)}
+                                  placeholder={field.placeholder}
+                                  className={inputCls}
+                                />
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              );
+            })}
 
             <div className="flex justify-end border-t border-slate-200 pt-4">
               <button

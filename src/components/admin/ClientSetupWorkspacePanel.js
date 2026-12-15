@@ -40,134 +40,14 @@ import {
   getFieldLabel,
   getPlatformFieldLabel,
 } from "./businessProfileSchema";
-
-const PLATFORM_DEFINITIONS = [
-  {
-    id: "google_business",
-    name: "Google Business Profile",
-    matchTerms: ["google business", "google profile", "gmb", "google my business"],
-    defaultLoginUrl: "https://business.google.com/",
-    sharedKeys: ["businessName", "category", "servicesList", "openingDate", "phone", "website", "mapsLocationLink", "serviceAreas", "businessHours", "fullDescription", "storefrontPhotoUrl"],
-    setupFields: [
-      { key: "linkedGoogleEmail", label: "Client Gmail ID (for Profile Ownership)", placeholder: "Gmail that will own this profile" },
-      { key: "verificationContact", label: "OTP / Video Verification Phone & Person", placeholder: "Who will receive OTP or shoot shop video" },
-      { key: "secondaryCategories", label: "Extra Categories / Services", placeholder: "Additional services to list" },
-      { key: "bookingLink", label: "Booking / Appointment Link", placeholder: "Optional booking or WhatsApp link", isLink: true },
-      { key: "profileLink", label: "Live Google Profile Link", placeholder: "https://g.page/...", isLink: true },
-    ],
-  },
-  {
-    id: "instagram",
-    name: "Instagram",
-    matchTerms: ["instagram", "insta"],
-    defaultLoginUrl: "https://www.instagram.com/accounts/login/",
-    sharedKeys: ["businessName", "category", "shortBio", "phone", "businessEmail", "website", "city", "logoUrl"],
-    setupFields: [
-      { key: "handle", label: "Desired / Existing @Handle", placeholder: "@brandname" },
-      { key: "registeredOtpContact", label: "Registered Email / Phone (for OTP)", placeholder: "Where Instagram sends login OTP" },
-      { key: "accountDob", label: "Account DOB (if different from Owner)", placeholder: "DD-MM-YYYY" },
-      { key: "bioOverride", label: "Custom Instagram Bio (if different)", placeholder: "Leave blank to use Business Profile Short Bio", multiline: true },
-      { key: "linkedFacebookPage", label: "Linked Facebook Page Name", placeholder: "Facebook page connected to this Instagram" },
-    ],
-  },
-  {
-    id: "facebook",
-    name: "Facebook",
-    matchTerms: ["facebook", "fb"],
-    defaultLoginUrl: "https://www.facebook.com/",
-    sharedKeys: ["businessName", "category", "shortBio", "fullDescription", "phone", "altPhone", "businessEmail", "website", "mapsLocationLink", "businessHours", "logoUrl", "coverUrl"],
-    setupFields: [
-      { key: "pageName", label: "Page Name", placeholder: "Exact Facebook Page name" },
-      { key: "pageHandle", label: "Desired Page Username / URL", placeholder: "fb.com/brandname" },
-      { key: "adminProfile", label: "Client Personal FB Profile / Email (for Admin)", placeholder: "Who needs Page Admin access" },
-      { key: "linkedWhatsApp", label: "WhatsApp Number to Connect", placeholder: "+91 98XXXXXXXX" },
-      { key: "businessManagerId", label: "Meta Business Manager ID (if existing)", placeholder: "Existing Business Manager ID" },
-    ],
-  },
-  {
-    id: "youtube",
-    name: "YouTube",
-    matchTerms: ["youtube", "yt"],
-    defaultLoginUrl: "https://studio.youtube.com/",
-    sharedKeys: ["businessName", "shortBio", "fullDescription", "businessEmail", "website", "logoUrl", "coverUrl"],
-    setupFields: [
-      { key: "channelName", label: "Channel Name", placeholder: "Brand or Creator Channel Name" },
-      { key: "handle", label: "Desired Channel @Handle", placeholder: "@channelhandle" },
-      { key: "linkedGoogleAccount", label: "Client Gmail ID (Channel Owner)", placeholder: "Gmail that owns this channel" },
-      { key: "verificationPhone", label: "Phone Number for Channel Verification", placeholder: "Number for 15+ min video & custom thumbnail OTP" },
-      { key: "channelNiche", label: "Channel Topic / Niche", placeholder: "Main topic of videos" },
-      { key: "keywords", label: "Channel Keywords / Tags", placeholder: "Comma-separated keywords from client", multiline: true },
-    ],
-  },
-  {
-    id: "linkedin",
-    name: "LinkedIn",
-    matchTerms: ["linkedin"],
-    defaultLoginUrl: "https://www.linkedin.com/login",
-    sharedKeys: ["businessName", "category", "openingDate", "shortBio", "fullDescription", "website", "city", "state", "logoUrl", "coverUrl"],
-    setupFields: [
-      { key: "slug", label: "Desired Company URL Slug", placeholder: "linkedin.com/company/brandname" },
-      { key: "companyType", label: "Company Type (e.g. Private / Proprietorship)", placeholder: "Privately Held, Partnership, Self-Employed" },
-      { key: "companySize", label: "Employee Count", placeholder: "e.g. 2-10 employees" },
-      { key: "superAdminProfile", label: "Client Personal LinkedIn Profile (for Admin)", placeholder: "Profile link or email of owner" },
-      { key: "specialties", label: "Specialties / Key Offerings", placeholder: "Up to 20 specialties", multiline: true },
-    ],
-  },
-  {
-    id: "x_twitter",
-    name: "X (Twitter)",
-    matchTerms: ["twitter", "x.com", "x (twitter)"],
-    defaultLoginUrl: "https://x.com/i/flow/login",
-    sharedKeys: ["businessName", "shortBio", "city", "website", "logoUrl", "coverUrl"],
-    setupFields: [
-      { key: "handle", label: "Desired / Existing @Handle", placeholder: "@brandhandle" },
-      { key: "displayName", label: "Display Name", placeholder: "Max 50 characters" },
-      { key: "registeredOtpContact", label: "Registered Email / Phone (for Verification)", placeholder: "Email or phone for OTP check" },
-      { key: "bioOverride", label: "Custom X Bio (max 160 chars)", placeholder: "Leave blank to use Business Profile Short Bio", maxLength: 160, multiline: true },
-    ],
-  },
-  {
-    id: "website_hosting",
-    name: "Website (Domain & Hosting)",
-    matchTerms: ["website (domain", "domain & hosting", "domain and hosting"],
-    defaultLoginUrl: "",
-    sharedKeys: ["businessName", "businessEmail", "phone"],
-    setupFields: [],
-  },
-];
-
-const DOMAIN_PARTNERS = [
-  { name: "GoDaddy", loginUrl: "https://sso.godaddy.com", needsUsername: true },
-  { name: "Hostinger", loginUrl: "https://hpanel.hostinger.com", needsUsername: false },
-  { name: "Namecheap", loginUrl: "https://ap.www.namecheap.com", needsUsername: true },
-  { name: "BigRock", loginUrl: "https://manage.bigrock.in", needsUsername: true },
-  { name: "Cloudflare", loginUrl: "https://dash.cloudflare.com", needsUsername: false },
-  { name: "Google Domains / Squarespace", loginUrl: "https://account.squarespace.com", needsUsername: false },
-  { name: "Other", loginUrl: "", needsUsername: true },
-];
-
-function detectPlatformKey(platformName = "") {
-  const lower = String(platformName).trim().toLowerCase();
-  const matched = PLATFORM_DEFINITIONS.find(
-    (def) => def.name.toLowerCase() === lower || def.matchTerms.some((term) => lower.includes(term))
-  );
-  return matched ? matched.id : "custom";
-}
-
-function getPlatformMeta(platformKey, customName = "") {
-  const found = PLATFORM_DEFINITIONS.find((d) => d.id === platformKey);
-  if (found) return found;
-  return {
-    id: platformKey,
-    name: customName || "Custom Platform",
-    defaultLoginUrl: "",
-    sharedKeys: ["businessName", "phone", "businessEmail", "website", "mapsLocationLink"],
-    setupFields: [
-      { key: "accountType", label: "Account / Service Type", placeholder: "e.g. Domain, Hosting, Email" },
-      { key: "setupDetails", label: "Setup Details / Configuration", placeholder: "Any required setup notes", multiline: true },
-    ],
-  };
-}
+import {
+  PLATFORM_DEFINITIONS,
+  DOMAIN_PARTNERS,
+  detectPlatformKey,
+  getPlatformMeta,
+  getSelectablePlatformSections,
+  getFieldTypeBadge,
+} from "./platformSchema";
 
 function buildDefaultMaster(customer) {
   return {
@@ -1376,6 +1256,11 @@ export default function ClientSetupWorkspacePanel({
   const [generatedFormUrl, setGeneratedFormUrl] = useState("");
   const [shareLinksHistory, setShareLinksHistory] = useState([]);
   const [loadingShareLinks, setLoadingShareLinks] = useState(false);
+  const [shareLinkTab, setShareLinkTab] = useState("business");
+  const [sharePlatformSelections, setSharePlatformSelections] = useState({});
+  const [renamingPlatformKey, setRenamingPlatformKey] = useState(null);
+  const [renamingPlatformDraft, setRenamingPlatformDraft] = useState({});
+  const [savingPlatformRename, setSavingPlatformRename] = useState(false);
 
   // Send Modal state
   const [sendChannel, setSendChannel] = useState("whatsapp");
@@ -2072,6 +1957,9 @@ export default function ClientSetupWorkspacePanel({
 
   const openShareLinkModal = async () => {
     setShareSelectedFields([]);
+    setSharePlatformSelections({});
+    setRenamingPlatformKey(null);
+    setShareLinkTab("business");
     setGeneratedFormUrl("");
     setShareLinkModal(true);
     try {
@@ -2087,18 +1975,160 @@ export default function ClientSetupWorkspacePanel({
     }
   };
 
+  const totalSharePlatformFields = useMemo(
+    () =>
+      Object.values(sharePlatformSelections).reduce(
+        (sum, arr) => sum + (Array.isArray(arr) ? arr.length : 0),
+        0
+      ),
+    [sharePlatformSelections]
+  );
+
+  const totalShareSelectedCount = shareSelectedFields.length + totalSharePlatformFields;
+
+  const getExistingPlatformItem = (pKey) =>
+    items.find(
+      (it) =>
+        !it.isPortalSystem &&
+        (it.platformKey === pKey || detectPlatformKey(it.name) === pKey)
+    ) || null;
+
+  const isSavedPlatformFieldFilled = (pKey, fieldKey) => {
+    const existing = getExistingPlatformItem(pKey);
+    if (!existing) return false;
+    if (fieldKey === "cred.username") return Boolean(String(existing.credentials?.username || "").trim());
+    if (fieldKey === "cred.password") return Boolean(String(existing.credentials?.password || "").trim());
+    if (fieldKey === "cred.loginUrl") return Boolean(String(existing.credentials?.loginUrl || "").trim());
+    if (fieldKey === "cred.note") return Boolean(String(existing.credentials?.note || "").trim());
+    if (fieldKey.startsWith("setup.")) {
+      const k = fieldKey.slice(6);
+      return Boolean(String(existing.setup?.[k] || "").trim());
+    }
+    return false;
+  };
+
+  const sharePlatformSectionList = useMemo(() => {
+    const out = [];
+    PLATFORM_DEFINITIONS.forEach((pDef) => {
+      if (pDef.id === "website_hosting") {
+        const webSecs = getSelectablePlatformSections({
+          platformKey: "website_hosting",
+          setupDraft: { domainOwnership: "client", hostingOwnership: "client" },
+          platformFieldLabels,
+          domainPartners: allDomainPartners,
+        });
+        const domainSec = webSecs.find((s) => s.id === "domain");
+        const hostingSec = webSecs.find((s) => s.id === "hosting");
+        if (domainSec) {
+          out.push({
+            sectionKey: "website_domain",
+            platformKey: "website_hosting",
+            title: "Website Domain",
+            fields: domainSec.fields,
+            setupFields: [],
+            defaultLoginUrl: "",
+          });
+        }
+        if (hostingSec) {
+          out.push({
+            sectionKey: "website_hosting_only",
+            platformKey: "website_hosting",
+            title: "Website Hosting",
+            fields: hostingSec.fields,
+            setupFields: [],
+            defaultLoginUrl: "",
+          });
+        }
+        return;
+      }
+      out.push({
+        sectionKey: pDef.id,
+        platformKey: pDef.id,
+        title: pDef.name,
+        fields: getSelectablePlatformSections({
+          platformKey: pDef.id,
+          customName: pDef.name,
+          platformFieldLabels,
+          domainPartners: allDomainPartners,
+        }).flatMap((sec) => sec.fields),
+        setupFields: pDef.setupFields || [],
+        defaultLoginUrl: pDef.defaultLoginUrl || "",
+      });
+    });
+    return out;
+  }, [platformFieldLabels, allDomainPartners]);
+
+  const handleSaveSharePlatformLabels = async (pSec) => {
+    try {
+      setSavingPlatformRename(true);
+      const res = await apiJson(SummaryApi.adminBusinessProfileFieldLabels.url, {
+        method: "PUT",
+        body: JSON.stringify({
+          platformKey: pSec.platformKey,
+          platformFieldLabels: renamingPlatformDraft,
+        }),
+      });
+      if (res?.data?.platformFieldLabels) {
+        setPlatformFieldLabels(res.data.platformFieldLabels);
+      }
+      setRenamingPlatformKey(null);
+      toast.success(`${pSec.title} field names updated`);
+    } catch (err) {
+      toast.error(err.message || "Failed to update field names");
+    } finally {
+      setSavingPlatformRename(false);
+    }
+  };
+
   const handleGenerateShareLink = async () => {
-    if (shareSelectedFields.length === 0) {
-      toast.error("Please select at least one field");
+    if (totalShareSelectedCount === 0) {
+      toast.error("Please select at least one Business Profile or Platform field");
       return;
     }
+
+    const domainFields = sharePlatformSelections.website_domain || [];
+    const hostingFields = sharePlatformSelections.website_hosting_only || [];
+    const combinedWebsiteFields = Array.from(new Set([...domainFields, ...hostingFields]));
+
+    const selectedPlatforms = PLATFORM_DEFINITIONS.map((pDef) => {
+      if (pDef.id === "website_hosting") {
+        if (combinedWebsiteFields.length === 0) return null;
+        const existing = getExistingPlatformItem("website_hosting");
+        const prefillContext = {};
+        if (domainFields.length > 0) prefillContext.domainOwnership = "client";
+        if (hostingFields.length > 0) prefillContext.hostingOwnership = "client";
+        return {
+          platformKey: "website_hosting",
+          platformName: pDef.name,
+          credentialId: existing?.id || null,
+          selectedFields: combinedWebsiteFields,
+          prefillContext,
+        };
+      }
+      const chosen = sharePlatformSelections[pDef.id] || [];
+      if (chosen.length === 0) return null;
+      const existing = getExistingPlatformItem(pDef.id);
+      const prefillContext = {};
+      if (pDef.defaultLoginUrl) prefillContext.loginUrl = pDef.defaultLoginUrl;
+      return {
+        platformKey: pDef.id,
+        platformName: pDef.name,
+        credentialId: existing?.id || null,
+        selectedFields: chosen,
+        prefillContext,
+      };
+    }).filter(Boolean);
+
     try {
       setShareGenerating(true);
       const res = await apiJson(
         `${SummaryApi.adminClientVaultCredentials.url}/${customerId}/business-profile-link`,
         {
           method: "POST",
-          body: JSON.stringify({ selectedFields: shareSelectedFields }),
+          body: JSON.stringify({
+            selectedFields: shareSelectedFields,
+            selectedPlatforms,
+          }),
         }
       );
       const token = res?.data?.token;
@@ -4066,15 +4096,15 @@ export default function ClientSetupWorkspacePanel({
         </div>
       ) : null}
 
-      {/* 5. SHARE BUSINESS PROFILE FORM LINK MODAL */}
+      {/* 5. SHARE UNIFIED FORM LINK MODAL (BUSINESS PROFILE + PLATFORMS) */}
       {shareLinkModal ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 px-4 py-6">
           <div className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-[1.5rem] border border-slate-300 bg-white shadow-2xl">
             <div className="flex shrink-0 items-start justify-between gap-3 border-b border-slate-300 px-6 py-4">
               <div>
-                <h3 className="text-lg font-bold text-slate-900">Share Business Profile Form Link</h3>
+                <h3 className="text-lg font-bold text-slate-900">Share Client Form Link</h3>
                 <p className="text-[13px] text-slate-600">
-                  Select the fields you want {customer?.businessName || customer?.name || "the client"} to fill. No login required.
+                  Select Business Profile and/or Platform fields for {customer?.businessName || customer?.name || "the client"}. No login required.
                 </p>
               </div>
               <button
@@ -4086,11 +4116,57 @@ export default function ClientSetupWorkspacePanel({
               </button>
             </div>
 
+            {/* Tabs */}
+            <div className="flex shrink-0 items-center gap-2 border-b border-slate-200 bg-slate-50 px-6 py-2.5">
+              <button
+                type="button"
+                onClick={() => setShareLinkTab("business")}
+                className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-[13px] font-semibold transition ${
+                  shareLinkTab === "business"
+                    ? "bg-slate-900 text-white shadow-sm"
+                    : "border border-slate-300 bg-white text-slate-700 hover:bg-slate-100"
+                }`}
+              >
+                <Building2 size={14} />
+                Business Profile
+                {shareSelectedFields.length > 0 ? (
+                  <span
+                    className={`rounded-full px-1.5 py-0.5 text-[11px] font-bold ${
+                      shareLinkTab === "business" ? "bg-white/20 text-white" : "bg-indigo-100 text-indigo-800"
+                    }`}
+                  >
+                    {shareSelectedFields.length}
+                  </span>
+                ) : null}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShareLinkTab("platforms")}
+                className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-[13px] font-semibold transition ${
+                  shareLinkTab === "platforms"
+                    ? "bg-slate-900 text-white shadow-sm"
+                    : "border border-slate-300 bg-white text-slate-700 hover:bg-slate-100"
+                }`}
+              >
+                <KeyRound size={14} />
+                Platforms
+                {totalSharePlatformFields > 0 ? (
+                  <span
+                    className={`rounded-full px-1.5 py-0.5 text-[11px] font-bold ${
+                      shareLinkTab === "platforms" ? "bg-white/20 text-white" : "bg-indigo-100 text-indigo-800"
+                    }`}
+                  >
+                    {totalSharePlatformFields}
+                  </span>
+                ) : null}
+              </button>
+            </div>
+
             <div className="flex-1 space-y-4 overflow-y-auto px-6 py-4">
               {generatedFormUrl ? (
                 <div className="rounded-xl border border-emerald-300 bg-emerald-50 p-4">
                   <p className="text-[13px] font-bold text-emerald-900">
-                    Form link ready ({shareSelectedFields.length} fields selected)
+                    Form link ready ({totalShareSelectedCount} fields selected)
                   </p>
                   <div className="mt-2 flex flex-wrap items-center gap-2">
                     <input
@@ -4110,7 +4186,7 @@ export default function ClientSetupWorkspacePanel({
                     {customer?.phone ? (
                       <a
                         href={`https://wa.me/${String(customer.phone).replace(/\D/g, "")}?text=${encodeURIComponent(
-                          `Hi ${customer?.name || customer?.businessName || ""},\n\nPlease fill your business details using this link:\n${generatedFormUrl}`
+                          `Hi ${customer?.name || customer?.businessName || ""},\n\nPlease fill your details using this link:\n${generatedFormUrl}`
                         )}`}
                         target="_blank"
                         rel="noreferrer"
@@ -4124,101 +4200,279 @@ export default function ClientSetupWorkspacePanel({
                 </div>
               ) : null}
 
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-[13px] font-semibold text-slate-700">
-                  Selected Fields: {shareSelectedFields.length} / {effectiveProfileKeys.length}
-                </span>
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setShareSelectedFields(
-                        effectiveProfileKeys.filter((k) => !String(master[k] || "").trim())
-                      )
-                    }
-                    className="rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1 text-[12px] font-semibold text-slate-700 hover:bg-slate-100"
-                  >
-                    Only Empty Fields
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setShareSelectedFields([...effectiveProfileKeys])}
-                    className="rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1 text-[12px] font-semibold text-slate-700 hover:bg-slate-100"
-                  >
-                    Select All
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setShareSelectedFields([])}
-                    className="rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1 text-[12px] font-semibold text-slate-700 hover:bg-slate-100"
-                  >
-                    Clear
-                  </button>
-                </div>
-              </div>
-
-              {effectiveSections
-                .filter((sec) => sec.fields.length > 0)
-                .map((sec) => {
-                const secKeys = sec.fields.map((f) => f.key);
-                const allSecSelected = secKeys.every((k) => shareSelectedFields.includes(k));
-                return (
-                  <div key={sec.id} className="rounded-xl border border-slate-300 bg-slate-50/60 p-3.5">
-                    <div className="mb-2.5 flex items-center justify-between border-b border-slate-200 pb-2">
-                      <span className="text-sm font-bold text-slate-800">{sec.title}</span>
+              {shareLinkTab === "business" ? (
+                <>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[13px] font-semibold text-slate-700">
+                      Selected Business Fields: {shareSelectedFields.length} / {effectiveProfileKeys.length}
+                    </span>
+                    <div className="flex flex-wrap items-center gap-2">
                       <button
                         type="button"
-                        onClick={() => {
-                          setShareSelectedFields((prev) =>
-                            allSecSelected
-                              ? prev.filter((k) => !secKeys.includes(k))
-                              : Array.from(new Set([...prev, ...secKeys]))
-                          );
-                        }}
-                        className="text-[12px] font-semibold text-indigo-700 hover:underline"
+                        onClick={() =>
+                          setShareSelectedFields(
+                            effectiveProfileKeys.filter((k) => !String(master[k] || "").trim())
+                          )
+                        }
+                        className="rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1 text-[12px] font-semibold text-slate-700 hover:bg-slate-100"
                       >
-                        {allSecSelected ? "Unselect Section" : "Select Section"}
+                        Only Empty Fields
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setShareSelectedFields([...effectiveProfileKeys])}
+                        className="rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1 text-[12px] font-semibold text-slate-700 hover:bg-slate-100"
+                      >
+                        Select All
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setShareSelectedFields([])}
+                        className="rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1 text-[12px] font-semibold text-slate-700 hover:bg-slate-100"
+                      >
+                        Clear
                       </button>
                     </div>
-                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                      {sec.fields.map((field) => {
-                        const checked = shareSelectedFields.includes(field.key);
-                        const hasSaved = Boolean(String(master[field.key] || "").trim());
-                        return (
-                          <label
-                            key={field.key}
-                            className={`flex cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 py-2 text-[13px] transition ${
-                              checked
-                                ? "border-slate-900 bg-white font-semibold text-slate-900"
-                                : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-white"
-                            }`}
-                          >
-                            <span className="flex items-center gap-2">
-                              <input
-                                type="checkbox"
-                                checked={checked}
-                                onChange={(e) => {
-                                  const isOn = e.target.checked;
-                                  setShareSelectedFields((prev) =>
-                                    isOn ? [...prev, field.key] : prev.filter((k) => k !== field.key)
-                                  );
-                                }}
-                                className="h-4 w-4 rounded border-slate-400 accent-slate-900"
-                              />
-                              <span>{getFieldLabel(field, fieldLabels)}</span>
-                            </span>
-                            {hasSaved ? (
-                              <span className="rounded-md bg-emerald-100 px-1.5 py-0.5 text-[11px] font-medium text-emerald-800">
-                                Filled
+                  </div>
+
+                  {effectiveSections
+                    .filter((sec) => sec.fields.length > 0)
+                    .map((sec) => {
+                      const secKeys = sec.fields.map((f) => f.key);
+                      const allSecSelected = secKeys.every((k) => shareSelectedFields.includes(k));
+                      return (
+                        <div key={sec.id} className="rounded-xl border border-slate-300 bg-slate-50/60 p-3.5">
+                          <div className="mb-2.5 flex items-center justify-between border-b border-slate-200 pb-2">
+                            <span className="text-sm font-bold text-slate-800">{sec.title}</span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setShareSelectedFields((prev) =>
+                                  allSecSelected
+                                    ? prev.filter((k) => !secKeys.includes(k))
+                                    : Array.from(new Set([...prev, ...secKeys]))
+                                );
+                              }}
+                              className="text-[12px] font-semibold text-indigo-700 hover:underline"
+                            >
+                              {allSecSelected ? "Unselect Section" : "Select Section"}
+                            </button>
+                          </div>
+                          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                            {sec.fields.map((field) => {
+                              const checked = shareSelectedFields.includes(field.key);
+                              const hasSaved = Boolean(String(master[field.key] || "").trim());
+                              return (
+                                <label
+                                  key={field.key}
+                                  className={`flex cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 py-2 text-[13px] transition ${
+                                    checked
+                                      ? "border-slate-900 bg-white font-semibold text-slate-900"
+                                      : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-white"
+                                  }`}
+                                >
+                                  <span className="flex items-center gap-2">
+                                    <input
+                                      type="checkbox"
+                                      checked={checked}
+                                      onChange={(e) => {
+                                        const isOn = e.target.checked;
+                                        setShareSelectedFields((prev) =>
+                                          isOn ? [...prev, field.key] : prev.filter((k) => k !== field.key)
+                                        );
+                                      }}
+                                      className="h-4 w-4 rounded border-slate-400 accent-slate-900"
+                                    />
+                                    <span>{getFieldLabel(field, fieldLabels)}</span>
+                                  </span>
+                                  <span className="flex shrink-0 items-center gap-1">
+                                    <span className="rounded bg-slate-200/80 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
+                                      {getFieldTypeBadge(field)}
+                                    </span>
+                                    {hasSaved ? (
+                                      <span className="rounded-md bg-emerald-100 px-1.5 py-0.5 text-[11px] font-medium text-emerald-800">
+                                        Filled
+                                      </span>
+                                    ) : null}
+                                  </span>
+                                </label>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      );
+                    })}
+                </>
+              ) : (
+                <>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[13px] font-semibold text-slate-700">
+                      Selected Platform Fields: {totalSharePlatformFields}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setSharePlatformSelections({})}
+                      className="rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1 text-[12px] font-semibold text-slate-700 hover:bg-slate-100"
+                    >
+                      Clear Platforms
+                    </button>
+                  </div>
+
+                  {sharePlatformSectionList.map((pSec) => {
+                    const pFields = pSec.fields;
+                    const pKeys = pFields.map((f) => f.key);
+                    const chosen = sharePlatformSelections[pSec.sectionKey] || [];
+                    const allSecOn = pKeys.length > 0 && pKeys.every((k) => chosen.includes(k));
+                    const isRenaming = renamingPlatformKey === pSec.sectionKey;
+                    const existingSaved = getExistingPlatformItem(pSec.platformKey);
+
+                    return (
+                      <div key={pSec.sectionKey} className="rounded-xl border border-slate-300 bg-slate-50/60 p-3.5">
+                        <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2">
+                          <div className="flex items-center gap-2">
+                            <span className="text-sm font-bold text-slate-800">{pSec.title}</span>
+                            {existingSaved ? (
+                              <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-800">
+                                Added
                               </span>
                             ) : null}
-                          </label>
-                        );
-                      })}
-                    </div>
-                  </div>
-                );
-              })}
+                          </div>
+                          <div className="flex items-center gap-3">
+                            {pSec.setupFields.length > 0 ? (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (isRenaming) {
+                                    setRenamingPlatformKey(null);
+                                  } else {
+                                    const draft = {};
+                                    pSec.setupFields.forEach((f) => {
+                                      const cKey = `${pSec.platformKey}.${f.key}`;
+                                      draft[cKey] = platformFieldLabels[cKey] || "";
+                                    });
+                                    setRenamingPlatformDraft(draft);
+                                    setRenamingPlatformKey(pSec.sectionKey);
+                                  }
+                                }}
+                                className="inline-flex items-center gap-1 text-[12px] font-semibold text-slate-600 hover:text-slate-900"
+                              >
+                                <Pencil size={12} />
+                                {isRenaming ? "Cancel Rename" : "Rename Fields"}
+                              </button>
+                            ) : null}
+                            {pKeys.length > 0 ? (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setSharePlatformSelections((prev) => ({
+                                    ...prev,
+                                    [pSec.sectionKey]: allSecOn ? [] : [...pKeys],
+                                  }))
+                                }
+                                className="text-[12px] font-semibold text-indigo-700 hover:underline"
+                              >
+                                {allSecOn ? "Unselect Section" : "Select Section"}
+                              </button>
+                            ) : null}
+                          </div>
+                        </div>
+
+                        {isRenaming ? (
+                          <div className="mb-3 space-y-2.5 rounded-xl border border-indigo-200 bg-white p-3">
+                            <p className="text-[12px] font-bold text-slate-800">
+                              Rename {pSec.title} Setup Fields (applies globally)
+                            </p>
+                            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                              {pSec.setupFields.map((f) => {
+                                const cKey = `${pSec.platformKey}.${f.key}`;
+                                return (
+                                  <label key={cKey} className="block">
+                                    <span className="mb-0.5 block text-[11px] text-slate-500">Default: {f.label}</span>
+                                    <input
+                                      type="text"
+                                      value={renamingPlatformDraft[cKey] ?? ""}
+                                      onChange={(e) =>
+                                        setRenamingPlatformDraft((prev) => ({ ...prev, [cKey]: e.target.value }))
+                                      }
+                                      placeholder={f.label}
+                                      className={inputCls}
+                                    />
+                                  </label>
+                                );
+                              })}
+                            </div>
+                            <div className="flex justify-end gap-2">
+                              <button
+                                type="button"
+                                onClick={() => setRenamingPlatformKey(null)}
+                                className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[12px] font-semibold text-slate-700"
+                              >
+                                Cancel
+                              </button>
+                              <button
+                                type="button"
+                                disabled={savingPlatformRename}
+                                onClick={() => handleSaveSharePlatformLabels(pSec)}
+                                className="rounded-lg bg-slate-900 px-3 py-1 text-[12px] font-semibold text-white disabled:opacity-60"
+                              >
+                                {savingPlatformRename ? "Saving…" : "Save Names"}
+                              </button>
+                            </div>
+                          </div>
+                        ) : null}
+
+                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                            {pFields.map((field) => {
+                              const checked = chosen.includes(field.key);
+                              const hasSaved = isSavedPlatformFieldFilled(pSec.platformKey, field.key);
+                              return (
+                                <label
+                                  key={field.key}
+                                  className={`flex cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 py-2 text-[13px] transition ${
+                                    checked
+                                      ? "border-slate-900 bg-white font-semibold text-slate-900"
+                                      : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-white"
+                                  }`}
+                                >
+                                  <span className="flex items-center gap-2">
+                                    <input
+                                      type="checkbox"
+                                      checked={checked}
+                                      onChange={(e) => {
+                                        const isOn = e.target.checked;
+                                        setSharePlatformSelections((prev) => {
+                                          const cur = prev[pSec.sectionKey] || [];
+                                          return {
+                                            ...prev,
+                                            [pSec.sectionKey]: isOn
+                                              ? [...cur, field.key]
+                                              : cur.filter((k) => k !== field.key),
+                                          };
+                                        });
+                                      }}
+                                      className="h-4 w-4 rounded border-slate-400 accent-slate-900"
+                                    />
+                                    <span>{field.label}</span>
+                                  </span>
+                                  <span className="flex shrink-0 items-center gap-1">
+                                    <span className="rounded bg-slate-200/80 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
+                                      {getFieldTypeBadge(field)}
+                                    </span>
+                                    {hasSaved ? (
+                                      <span className="rounded-md bg-emerald-100 px-1.5 py-0.5 text-[11px] font-medium text-emerald-800">
+                                        Filled
+                                      </span>
+                                    ) : null}
+                                  </span>
+                                </label>
+                              );
+                            })}
+                          </div>
+                      </div>
+                    );
+                  })}
+                </>
+              )}
 
               {loadingShareLinks ? (
                 <p className="text-[13px] text-slate-500">Loading recent form links…</p>
@@ -4240,7 +4494,10 @@ export default function ClientSetupWorkspacePanel({
                           >
                             {row.status}
                           </span>
-                          <span className="text-slate-700">{row.selectedFields?.length || 0} fields</span>
+                          <span className="text-slate-700">
+                            {row.selectedFields?.length || 0} profile
+                            {row.selectedPlatforms?.length ? ` + ${row.selectedPlatforms.length} platform(s)` : ""}
+                          </span>
                           <span className="text-slate-500">
                             {new Date(row.createdAt).toLocaleDateString()}
                           </span>
@@ -4261,23 +4518,28 @@ export default function ClientSetupWorkspacePanel({
               ) : null}
             </div>
 
-            <div className="flex shrink-0 items-center justify-end gap-2 border-t border-slate-300 bg-slate-50/70 px-6 py-4">
-              <button
-                type="button"
-                onClick={() => setShareLinkModal(false)}
-                className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-[13px] font-semibold text-slate-800 hover:bg-slate-50"
-              >
-                Close
-              </button>
-              <button
-                type="button"
-                disabled={shareGenerating || shareSelectedFields.length === 0}
-                onClick={handleGenerateShareLink}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-[13px] font-semibold text-white hover:bg-slate-800 disabled:opacity-60"
-              >
-                {shareGenerating ? <Loader2 size={14} className="animate-spin" /> : <Link2 size={14} />}
-                {shareGenerating ? "Generating…" : "Generate Form Link"}
-              </button>
+            <div className="flex shrink-0 items-center justify-between gap-2 border-t border-slate-300 bg-slate-50/70 px-6 py-4">
+              <span className="text-[12px] font-semibold text-slate-600">
+                Total Selected: {totalShareSelectedCount}
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShareLinkModal(false)}
+                  className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-[13px] font-semibold text-slate-800 hover:bg-slate-50"
+                >
+                  Close
+                </button>
+                <button
+                  type="button"
+                  disabled={shareGenerating || totalShareSelectedCount === 0}
+                  onClick={handleGenerateShareLink}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-[13px] font-semibold text-white hover:bg-slate-800 disabled:opacity-60"
+                >
+                  {shareGenerating ? <Loader2 size={14} className="animate-spin" /> : <Link2 size={14} />}
+                  {shareGenerating ? "Generating…" : "Generate Form Link"}
+                </button>
+              </div>
             </div>
           </div>
         </div>
