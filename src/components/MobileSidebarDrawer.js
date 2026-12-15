@@ -22,7 +22,7 @@ const MobileSidebarDrawer = ({ isOpen, onClose, themed = false, children }) => {
         onClick={onClose}
         aria-hidden="true"
       />
-      <div className={`portal-surface absolute inset-y-0 right-0 flex w-72 max-w-[85vw] flex-col shadow-2xl ${c("bg-slate-950 text-white", "text-[var(--text-primary)]")}`}>
+      <div className={`absolute inset-y-0 right-0 flex w-72 max-w-[85vw] flex-col shadow-2xl ${c("bg-slate-950 text-white", "portal-surface text-[var(--text-primary)]")}`}>
         <button
           type="button"
           onClick={onClose}

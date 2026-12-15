@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import MobileSidebarDrawer from "./MobileSidebarDrawer";
 import MobileBottomNav from "./MobileBottomNav";
+import MobileWebsiteSwitch from "./MobileWebsiteSwitch";
 import AdminGlobalSearch from "./admin/AdminGlobalSearch";
 import PortalHeader from "./PortalHeader";
 import useSidebarFocusZones from "../hooks/useSidebarFocusZones";
@@ -257,6 +258,7 @@ const AdminLayout = ({
       </div>
 
       <MobileBottomNav tabs={bottomNavTabs} onMoreClick={() => setMobileMenuOpen(true)} />
+      <MobileWebsiteSwitch />
     </>
   );
 };

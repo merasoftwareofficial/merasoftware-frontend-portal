@@ -921,3 +921,29 @@ code {
     transform: none;
   }
 }
+
+/* iOS-style GPU-composited icon-to-screen expand when switching from Portal back to Website */
+.mobile-website-expand {
+  position: fixed;
+  left: var(--switch-x, 88%);
+  top: var(--switch-y, 84%);
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  z-index: 90;
+  pointer-events: none;
+  background: radial-gradient(circle, #ddf5f7 0%, #f4f8fc 52%, #ffffff 100%);
+  will-change: transform, opacity;
+  transform: translate(-50%, -50%) scale(0.5);
+  animation: mobile-website-expand 0.36s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+@keyframes mobile-website-expand {
+  from {
+    transform: translate(-50%, -50%) scale(0.5);
+    opacity: 0.9;
+  }
+  to {
+    transform: translate(-50%, -50%) scale(45);
+    opacity: 1;
+  }
+}

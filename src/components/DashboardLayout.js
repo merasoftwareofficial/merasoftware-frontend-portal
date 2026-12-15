@@ -14,6 +14,7 @@ import StorageService from '../utils/storageService';
 import { useOnlineStatus } from '../App';
 import MobileSidebarDrawer from './MobileSidebarDrawer';
 import MobileBottomNav from './MobileBottomNav';
+import MobileWebsiteSwitch from './MobileWebsiteSwitch';
 import PortalHeader from './PortalHeader';
 import SidebarNavItem from './SidebarNavItem';
 import DraftOrderSavedDrawer from './DraftOrderSavedDrawer';
@@ -286,6 +287,7 @@ const DashboardLayout = ({ children, user, walletBalance, cartCount, isLoading, 
       </div>
 
       <MobileBottomNav tabs={bottomNavTabs} onMoreClick={() => setMobileMenuOpen(true)} themed />
+      <MobileWebsiteSwitch themed />
 
       {/* Customer cart (moved from AppContent — cart is a customer-portal feature). */}
       <DraftOrderSavedDrawer />
