@@ -56,7 +56,10 @@ const ExternalUploadContent = () => {
         await loadSession();
       } catch (requestError) {
         if (!active) return;
-        setError(requestError.message || 'This upload link is unavailable');
+        const message = !token && requestError.message === 'Upload-link session is unavailable'
+          ? 'Your upload session expired. Please reopen the original upload link.'
+          : (requestError.message || 'This upload link is unavailable');
+        setError(message);
         setStage('error');
       }
     };
@@ -82,6 +85,23 @@ const ExternalUploadContent = () => {
       setError(requestError.message || 'Credential verification failed');
     } finally {
       setBusy(false);
+    }
+  };
+
+  const handleUploadMore = async () => {
+    setUploadId(null);
+    setFiles([]);
+    setInstructions('');
+    setError('');
+    setStage('loading');
+    try {
+      await loadSession();
+    } catch (requestError) {
+      const message = requestError.message === 'Upload-link session is unavailable'
+        ? 'Your upload session expired. Please reopen the original upload link.'
+        : (requestError.message || 'This upload link is unavailable');
+      setError(message);
+      setStage('error');
     }
   };
 
@@ -175,7 +195,7 @@ const ExternalUploadContent = () => {
 
         {stage === 'submitting' && <p className="py-12 text-center">Follow your upload in the progress panel. Keep this page open until completion.</p>}
 
-        {stage === 'success' && <div className="py-12 text-center"><ShieldCheck className="mx-auto text-emerald-500" size={44} /><h2 className="mt-4 text-xl font-bold">Data submitted successfully</h2><p className="mt-2 text-sm text-[var(--text-secondary)]">The submission is now available to the admin.</p></div>}
+        {stage === 'success' && <div className="py-12 text-center"><ShieldCheck className="mx-auto text-emerald-500" size={44} /><h2 className="mt-4 text-xl font-bold">Data submitted successfully</h2><p className="mt-2 text-sm text-[var(--text-secondary)]">The submission is now available to the admin.</p>{context?.mode === 'multiple' && <button type="button" onClick={handleUploadMore} className="mt-6 rounded-xl bg-accent-solid px-5 py-2.5 text-sm font-semibold text-accent-on-solid hover:bg-accent-solid-hover">Upload more data</button>}</div>}
       </div>
     </main>
   );
