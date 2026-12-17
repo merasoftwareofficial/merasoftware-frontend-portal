@@ -279,3 +279,29 @@ test('rapid route transition keeps live feed connected so cached order details o
     global.EventSource = OriginalEventSource;
   }
 });
+
+test('stale customer list shows loading instead of flashing old data', async () => {
+  setResourceIdentity({ _id: 'customer-no-flash', role: 'customer' });
+  setFeedConnected(true);
+  const seenCallbacks = [];
+  function Orders() {
+    const { data, loading } = useResource('/api/get-order', next => seenCallbacks.push(next?.value || null));
+    return <span>{loading ? 'loading' : data?.value}</span>;
+  }
+  await act(async () => root.render(<Orders />));
+  await act(async () => reply(requests[0], 'old-orders'));
+  expect(container.textContent).toBe('old-orders');
+
+  await act(async () => root.render(null));
+  noteChanges([{ domain: 'orders' }]);
+  setFeedConnected(true);
+  seenCallbacks.length = 0;
+
+  await act(async () => root.render(<Orders />));
+  expect(container.textContent).toBe('loading');
+  expect(seenCallbacks).toEqual([]);
+
+  await act(async () => reply(requests[1], 'fresh-orders'));
+  expect(container.textContent).toBe('fresh-orders');
+  expect(seenCallbacks).toEqual(['fresh-orders']);
+});

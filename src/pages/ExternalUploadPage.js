@@ -5,10 +5,26 @@ import SummaryApi from '../common';
 import { useUploads } from '../context/UploadContext';
 
 const requestJson = async (url, options = {}) => {
-  const response = await fetch(url, { credentials: 'include', ...options });
+  const response = await fetch(url, { credentials: 'include', cache: 'no-store', ...options });
   const payload = await response.json().catch(() => ({}));
   if (!response.ok || !payload.success) throw new Error(payload.message || 'Request failed');
   return payload;
+};
+
+const pendingExchanges = new Map();
+
+const exchangeTokenOnce = (token) => {
+  if (!pendingExchanges.has(token)) {
+    const promise = requestJson(SummaryApi.externalUploadExchange.url, {
+      method: SummaryApi.externalUploadExchange.method,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token }),
+    }).finally(() => {
+      pendingExchanges.delete(token);
+    });
+    pendingExchanges.set(token, promise);
+  }
+  return pendingExchanges.get(token);
 };
 
 const ExternalUploadContent = () => {
@@ -36,18 +52,22 @@ const ExternalUploadContent = () => {
 
   useEffect(() => {
     let active = true;
-    const start = async () => {
+    const start = async (resetUi = false) => {
+      if (resetUi) {
+        setUploadId(null);
+        setFiles([]);
+        setInstructions('');
+        setError('');
+        setContext(null);
+        setStage('loading');
+      }
       const hash = new URLSearchParams(window.location.hash.replace(/^#/, ''));
       const token = hash.get('token');
-      if (token) window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
       try {
         if (token) {
-          const payload = await requestJson(SummaryApi.externalUploadExchange.url, {
-            method: SummaryApi.externalUploadExchange.method,
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ token }),
-          });
+          const payload = await exchangeTokenOnce(token);
           if (!active) return;
+          window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
           if (payload.data.requiresCredentials) {
             setStage('credentials');
             return;
@@ -64,8 +84,16 @@ const ExternalUploadContent = () => {
       }
     };
     start();
-    return () => { active = false; };
-    // The bootstrap runs exactly once for the fragment supplied to this page.
+    const onPageShow = (event) => { if (event.persisted) void start(true); };
+    const onHashChange = () => { void start(true); };
+    window.addEventListener('pageshow', onPageShow);
+    window.addEventListener('hashchange', onHashChange);
+    return () => {
+      active = false;
+      window.removeEventListener('pageshow', onPageShow);
+      window.removeEventListener('hashchange', onHashChange);
+    };
+    // The bootstrap runs once and re-runs on bfcache restore or fragment changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

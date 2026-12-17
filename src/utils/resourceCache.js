@@ -14,15 +14,15 @@ export const CLIENT_CACHE = { domains: ['clients', 'users', 'leads', 'tickets', 
 // Only endpoints with audited, owner-scoped reads opt in. Policy identity stays stable
 // across renders; URL and query parameters remain part of the cache key.
 const CUSTOMER_POLICIES = {
-  orders: { domains: ['orders', 'payments', 'invoices', 'updates', 'catalog', 'users'] },
-  invoices: { domains: ['invoices', 'orders', 'payments', 'catalog'] },
+  orders: { domains: ['orders', 'payments', 'invoices', 'updates', 'catalog', 'users'], confirmedOnly: true },
+  invoices: { domains: ['invoices', 'orders', 'payments', 'catalog'], confirmedOnly: true },
   orderDetail: { domains: ['orders', 'payments', 'invoices', 'updates', 'catalog', 'users', 'uploads', 'offers'], confirmedOnly: true },
   invoiceDetail: { domains: ['invoices', 'orders', 'payments', 'catalog'], confirmedOnly: true },
-  documents: { domains: ['documents', 'users', 'referrals'] },
-  tickets: { domains: ['tickets', 'users'] },
-  referrals: { domains: ['referrals', 'payments'] },
-  uploads: { domains: ['uploads', 'updates', 'orders'] },
-  walletHistory: { domains: ['wallet', 'payments', 'users', 'orders', 'catalog'] },
+  documents: { domains: ['documents', 'users', 'referrals'], confirmedOnly: true },
+  tickets: { domains: ['tickets', 'users'], confirmedOnly: true },
+  referrals: { domains: ['referrals', 'payments'], confirmedOnly: true },
+  uploads: { domains: ['uploads', 'updates', 'orders'], confirmedOnly: true },
+  walletHistory: { domains: ['wallet', 'payments', 'users', 'orders', 'catalog'], confirmedOnly: true },
 };
 export function customerCachePolicy(scope, url) {
   let identity;

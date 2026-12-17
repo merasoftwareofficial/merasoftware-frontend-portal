@@ -112,8 +112,12 @@ export function useResource(url, onData, { revision, paginated = false, eventId,
     state.current = current; setError(''); setLoading(Boolean(url)); setRefreshing(false); setLoadingMore(false); setConfirmed(false); setExpired(false); setHasLoaded(false);
     const kept = cache && url ? readCache(key) : null;
     if (kept) {
-      callback.current?.(kept.data, true);
-      setSnapshot({ key, data: kept.data }); setLoading(false); setConfirmed(kept.fresh);
+      if (kept.fresh || !cache?.confirmedOnly) {
+        callback.current?.(kept.data, true);
+        setSnapshot({ key, data: kept.data });
+      }
+      setLoading(!kept.fresh && Boolean(cache?.confirmedOnly));
+      setConfirmed(kept.fresh);
       current.result = kept.data;
       current.updatedAt = Date.now() - (cacheAge(key) || 0);
       if (kept.fresh) { current.loaded = true; setHasLoaded(true); }
