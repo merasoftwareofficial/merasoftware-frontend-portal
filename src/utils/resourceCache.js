@@ -23,6 +23,8 @@ const CUSTOMER_POLICIES = {
   referrals: { domains: ['referrals', 'payments'], confirmedOnly: true },
   uploads: { domains: ['uploads', 'updates', 'orders'], confirmedOnly: true },
   walletHistory: { domains: ['wallet', 'payments', 'users', 'orders', 'catalog'], confirmedOnly: true },
+  planCatalogue: { domains: ['catalog'], confirmedOnly: true },
+  packageCatalogue: { domains: ['catalog'], confirmedOnly: true },
 };
 export function customerCachePolicy(scope, url) {
   let identity;
@@ -40,6 +42,8 @@ export function customerCachePolicy(scope, url) {
   if (/\/my-referred-leads$/.test(path)) return CUSTOMER_POLICIES.referrals;
   if (/\/wallet\/history$/.test(path)) return CUSTOMER_POLICIES.walletHistory;
   if (/\/orders\/[^/]+\/uploads$/.test(path)) return CUSTOMER_POLICIES.uploads;
+  if (/\/customer\/service-plan-catalogue$/.test(path)) return CUSTOMER_POLICIES.planCatalogue;
+  if (/\/package-starts\/catalogue$/.test(path)) return CUSTOMER_POLICIES.packageCatalogue;
   return undefined;
 }
 

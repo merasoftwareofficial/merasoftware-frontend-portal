@@ -1,4 +1,5 @@
-import { invalidatePortalResources, usePortalUpdates } from '../hooks/usePortalUpdates';
+import { invalidatePortalResources } from '../hooks/usePortalUpdates';
+import { useResource } from '../hooks/useResource';
 import React, { useContext, useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useSelector } from 'react-redux';
@@ -15,7 +16,6 @@ import SummaryApi from '../common';
 import Context from '../context';
 import { WEBSITE_URL } from '../helpers/brand';
 import { initialPlanChoice, planChoiceBody, planChoiceQuery } from '../helpers/serviceTenure';
-import { readCustomerPlanCatalogue } from '../helpers/customerPlanCatalogue';
 import { evaluateServiceSurface, SURFACE } from '../helpers/serviceDependency';
 import {
   checkoutChangeHref, checkoutDonePath, checkoutNextSteps, checkoutOrigin, checkoutResult,
@@ -96,9 +96,9 @@ const CheckoutScreen = ({ planId }) => {
   const location = useLocation();
   const context = useContext(Context);
   const from = checkoutOrigin(location.search);
-  const [plan, setPlan] = useState(null);
-  const [loadRevision, setLoadRevision] = useState(0);
-  const [loadState, setLoadState] = useState({ loaded: false, error: '' });
+  const { data: catalogue, loading, error: catalogueError, refresh: refreshCatalogue } = useResource(SummaryApi.customerPlanCatalogue.url);
+  const plan = useMemo(() => catalogue?.plans?.find((row) => row._id === planId) || null, [catalogue, planId]);
+  const loadError = catalogueError || (!loading && catalogue && !plan ? 'This plan is no longer available. Explore the current plans instead.' : '');
   const [refreshToken, setRefreshToken] = useState(0);
   const [offer, setOffer] = useState(null);
   const [step, setStep] = useState('review');
@@ -106,7 +106,6 @@ const CheckoutScreen = ({ planId }) => {
   const [processing, setProcessing] = useState(false);
   const [slow, setSlow] = useState(false);
   const [notice, setNotice] = useState('');
-  usePortalUpdates(() => { if (!processing) setLoadRevision(value => value + 1); }, ['catalog']);
 
   // The one timer of the waiting line: runs only while a payment is being sent.
   useEffect(() => {
@@ -114,19 +113,6 @@ const CheckoutScreen = ({ planId }) => {
     const timer = setTimeout(() => setSlow(true), SLOW_PAYMENT_MS);
     return () => clearTimeout(timer);
   }, [processing]);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    readCustomerPlanCatalogue(controller.signal).then((catalogue) => {
-      if (controller.signal.aborted) return;
-      const found = catalogue.plans.find((row) => row._id === planId) || null;
-      setPlan(found);
-      setLoadState({ loaded: true, error: found ? '' : 'This plan is no longer available. Explore the current plans instead.' });
-    }).catch((error) => {
-      if (!controller.signal.aborted) setLoadState({ loaded: true, error: error.message || 'Could not load this plan.' });
-    });
-    return () => controller.abort();
-  }, [planId, loadRevision]);
 
   // The choice from the address, kept only where this plan offers it (same rule as the builder).
   const choice = useMemo(() => {
@@ -210,11 +196,11 @@ const CheckoutScreen = ({ planId }) => {
   };
   const sendUpi = () => run(() => buy({ txnId: upi.txnId, upiReference: upi.reference.trim() }));
 
-  if (!loadState.loaded) return <Shell><GlassPageState message="Loading your checkout…" /></Shell>;
+  if (loading || (!catalogue && !loadError)) return <Shell><GlassPageState message="Loading your checkout…" /></Shell>;
   if (!plan) {
     return (
       <Shell header={<CustomerPageHeader title="Plan not available" />}>
-        <GlassPageState type="error" message={loadState.error} onRetry={() => { setLoadState({ loaded: false, error: '' }); setLoadRevision(value => value + 1); }} />
+        <GlassPageState type="error" message={loadError} onRetry={() => { void refreshCatalogue(false); }} />
       </Shell>
     );
   }

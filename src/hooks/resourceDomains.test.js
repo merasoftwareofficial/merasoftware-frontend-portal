@@ -25,6 +25,7 @@ const inventory = [
   ['Ticket detail', SummaryApi.getTicketDetails.url + '/fixture', 'tickets'],
   ['Referrals', SummaryApi.myReferredLeads.url, 'referrals'],
   ['Catalogue', SummaryApi.customerPlanCatalogue.url, 'catalog'],
+  ['Package catalogue', SummaryApi.packageCatalogue.url, 'catalog'],
   ['Offers', SummaryApi.offerReservations.url, 'offers'],
   ['Wallet', SummaryApi.wallet.history.url, 'wallet'],
 ];

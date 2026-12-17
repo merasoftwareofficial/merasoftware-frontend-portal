@@ -1,5 +1,6 @@
-import { usePortalUpdates } from '../hooks/usePortalUpdates';
-import React, { useEffect, useState } from 'react';
+import SummaryApi from '../common';
+import { useResource } from '../hooks/useResource';
+import React, { useState } from 'react';
 import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { goToCustomerReturn } from '../helpers/customerReturnNavigation';
@@ -8,7 +9,6 @@ import CustomerPageHeader from '../components/CustomerPageHeader';
 import GlassPageState from '../components/GlassPageState';
 import PlanBuilder from '../components/PlanBuilder';
 import { initialPlanChoice, isFlexiblePlan } from '../helpers/serviceTenure';
-import { readCustomerPlanCatalogue } from '../helpers/customerPlanCatalogue';
 import { evaluateServiceSurface, SURFACE } from '../helpers/serviceDependency';
 import { checkoutPath } from '../helpers/planCheckout';
 
@@ -59,31 +59,15 @@ const ServicePlanDetailScreen = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { planId } = useParams();
-  const [plan, setPlan] = useState(null);
-  const [loaded, setLoaded] = useState(false);
-  const [categoryLabel, setCategoryLabel] = useState('More plans');
-  const [loadError, setLoadError] = useState('');
-  const [loadRevision, setLoadRevision] = useState(0);
-  usePortalUpdates(() => setLoadRevision(value => value + 1), ['catalog']);
-  const retryLoad = () => { setLoaded(false); setLoadError(''); setLoadRevision(value => value + 1); };
+  const { data: catalogue, loading, error, refresh } = useResource(SummaryApi.customerPlanCatalogue.url);
+  const plan = catalogue?.plans?.find(row => row._id === planId) || null;
+  const categoryLabel = catalogue?.categories?.find(row => row.key === plan?.servicePlan?.categoryKey)?.label || 'More plans';
+  const loadError = error || (!loading && catalogue && !plan ? 'This plan is no longer available. Explore the current plans instead.' : '');
+  const retryLoad = () => { void refresh(false); };
 
   // What the builder chose + the backend quote for it. Paying happens on the checkout page
   // (pages/PlanCheckout.js), which this page opens with the same choice.
   const [builder, setBuilder] = useState({ ready: false, quote: null, body: null });
-
-  useEffect(() => {
-    const controller = new AbortController();
-    readCustomerPlanCatalogue(controller.signal).then(catalogue => {
-      if (controller.signal.aborted) return;
-      const found = catalogue.plans.find(row => row._id === planId);
-      setPlan(found || null);
-      setCategoryLabel(catalogue.categories.find(row => row.key === found?.servicePlan?.categoryKey)?.label || 'More plans');
-      if (!found) setLoadError('This plan is no longer available. Explore the current plans instead.');
-    }).catch(error => {
-      if (!controller.signal.aborted) setLoadError(error.message || 'Could not load this service.');
-    }).finally(() => { if (!controller.signal.aborted) setLoaded(true); });
-    return () => controller.abort();
-  }, [planId, loadRevision]);
 
   const handleBack = () => goToCustomerReturn(navigate, location, '/start-new-project/services?tab=services');
 
@@ -101,7 +85,7 @@ const ServicePlanDetailScreen = () => {
     </DashboardLayout>
   );
 
-  if (!loaded) return page(null, <GlassPageState message="Loading service details…" />);
+  if (loading || (!catalogue && !loadError)) return page(null, <GlassPageState message="Loading service details…" />);
 
   if (!plan) {
     return page(

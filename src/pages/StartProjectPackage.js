@@ -1,4 +1,6 @@
 import { invalidatePortalResources } from '../hooks/usePortalUpdates';
+import { useResource } from '../hooks/useResource';
+import SummaryApi from '../common';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useSelector } from 'react-redux';
@@ -16,7 +18,7 @@ import { formatCurrency } from '../helpers/paymentLedger';
 import { forgetPurchaseKey, isUpiReference, paymentSplit, purchaseKeyFor } from '../helpers/planCheckout';
 import {
   ALREADY_BOUGHT, CYCLE_WORDS, PACKAGES_PATH, PAYMENT_OPTION_WORDS, monthlyCycles, monthlyGets, monthlyLengths, offerEnded, orderPath, purchasePackage,
-  readPackageCatalogue, readPackagePaymentInfo, readPackageQuote, readPhoneCountries, requestPackageBuy, timeLeft,
+  readPackagePaymentInfo, readPackageQuote, readPhoneCountries, requestPackageBuy, timeLeft,
 } from '../helpers/packageStart';
 
 // Start a Project → one package (/start-new-project/project/package/:packageId), laid out like the plan page
@@ -75,9 +77,8 @@ const PhoneFields = ({ value, onChange, disabled }) => {
 
 const PackageScreen = ({ packageId }) => {
   const navigate = useNavigate();
-  const [catalogue, setCatalogue] = useState(null);
-  const [loadError, setLoadError] = useState('');
   const [revision, setRevision] = useState(0);
+  const { data: catalogue, loading: catalogueLoading, error: loadError, refresh: refreshCatalogue } = useResource(SummaryApi.packageCatalogue.url, undefined, { revision });
   const [picked, setPicked] = useState('');
   const [advanceAmount, setAdvanceAmount] = useState(0);
   // A monthly package (backend helpers/packagePlanOrder.js): the client picks how often to pay and for how long.
@@ -100,14 +101,6 @@ const PackageScreen = ({ packageId }) => {
   const now = useServerNow(catalogue?.serverNow);
 
   const item = useMemo(() => (catalogue?.enabled ? catalogue.packages.find((row) => row.id === packageId) || null : null), [catalogue, packageId]);
-  useEffect(() => {
-    const controller = new AbortController();
-    setLoadError('');
-    readPackageCatalogue(controller.signal)
-      .then(setCatalogue)
-      .catch((error) => { if (!controller.signal.aborted) setLoadError(error.message); });
-    return () => controller.abort();
-  }, [revision]);
   // The client's pick, else the package's first option: known from the first frame, so nothing flashes.
   const monthly = item?.billing === 'monthly';
   const paymentOption = item && !monthly ? ((item.paymentOptions || []).includes(picked) ? picked : (item.paymentOptions || [])[0] || '') : '';
@@ -220,8 +213,8 @@ const PackageScreen = ({ packageId }) => {
   if (!item) {
     return (
       <Shell header={<CustomerPageHeader title="Package" onBack={() => navigate(PACKAGES_PATH)} />}>
-        {loadError ? <GlassPageState type="error" message={loadError} onRetry={() => setRevision((value) => value + 1)} />
-          : !catalogue ? <GlassPageState message="Loading the package…" />
+        {loadError && !catalogue ? <GlassPageState type="error" message={loadError} onRetry={() => { void refreshCatalogue(false); }} />
+          : catalogueLoading || !catalogue ? <GlassPageState message="Loading the package…" />
             : <GlassPageState type="error" message="This package is not available right now." onRetry={() => navigate(PACKAGES_PATH)} />}
       </Shell>
     );

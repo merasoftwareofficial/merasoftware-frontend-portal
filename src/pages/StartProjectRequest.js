@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { Clock3 } from 'lucide-react';
+import SummaryApi from '../common';
+import { useResource } from '../hooks/useResource';
 import DashboardLayout from '../components/DashboardLayout';
 import CustomerPageHeader from '../components/CustomerPageHeader';
 import GlassPageState from '../components/GlassPageState';
@@ -10,7 +12,7 @@ import { stripFormattedText } from '../helpers/formattedText';
 import { AnimatedSection, getStaggerDelay } from '../components/PageMotion';
 import useServerNow from '../hooks/useServerNow';
 import { formatCurrency } from '../helpers/paymentLedger';
-import { CALLBACK_PATH, offerEnded, packagePath, readPackageCatalogue, timeLeft } from '../helpers/packageStart';
+import { CALLBACK_PATH, offerEnded, packagePath, timeLeft } from '../helpers/packageStart';
 
 // Get a Service → Start a Project (/start-new-project/project): the website's ready-made packages, each a
 // compact card with its price and one "What's included" link to the package's own page
@@ -31,22 +33,12 @@ const Arrow = () => <span className="transition-transform duration-200 group-hov
 const StartProjectRequest = () => {
   const user = useSelector((state) => state?.user?.user);
   const navigate = useNavigate();
-  const [catalogue, setCatalogue] = useState(null);
-  const [error, setError] = useState('');
   const [revision, setRevision] = useState(0);
+  const { data: catalogue, loading, error, refresh } = useResource(SummaryApi.packageCatalogue.url, undefined, { revision });
   const now = useServerNow(catalogue?.serverNow);
 
-  useEffect(() => {
-    const controller = new AbortController();
-    setError('');
-    readPackageCatalogue(controller.signal)
-      .then(setCatalogue)
-      .catch((cause) => { if (!controller.signal.aborted) setError(cause.message); });
-    return () => controller.abort();
-  }, [revision]);
-
   // An offer that has just ended: ask again (quietly, the cards stay), so the card shows the normal price.
-  const ended = Boolean(catalogue?.packages.some((item) => offerEnded(item.offer, now)));
+  const ended = Boolean(catalogue?.packages?.some((item) => offerEnded(item.offer, now)));
   useEffect(() => { if (ended) setRevision((value) => value + 1); }, [ended]);
 
   if (catalogue && (!catalogue.enabled || !catalogue.packages.length)) return <Navigate to={CALLBACK_PATH} replace />;
@@ -63,8 +55,8 @@ const StartProjectRequest = () => {
           />
 
           <div className="mt-10">
-            {error && !catalogue ? <GlassPageState type="error" message={error} onRetry={() => setRevision((value) => value + 1)} />
-              : !catalogue ? <GlassPageState message="Loading packages…" />
+            {error && !catalogue ? <GlassPageState type="error" message={error} onRetry={() => { void refresh(false); }} />
+              : loading || !catalogue ? <GlassPageState message="Loading packages…" />
                 : (
                   <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
                     {catalogue.packages.map((item, index) => {

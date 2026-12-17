@@ -305,3 +305,48 @@ test('stale customer list shows loading instead of flashing old data', async () 
   expect(container.textContent).toBe('fresh-orders');
   expect(seenCallbacks).toEqual(['fresh-orders']);
 });
+
+test('customer plan and package catalogues render immediately from cache and invalidate on catalog changes', async () => {
+  const OriginalEventSource = global.EventSource;
+  const sources = [];
+  class FakeEventSource {
+    constructor(url) { this.url = url; this.closed = false; sources.push(this); }
+    close() { this.closed = true; }
+  }
+  global.EventSource = FakeEventSource;
+  try {
+    setResourceIdentity({ _id: 'customer-catalog', role: 'customer' });
+    function CatalogueView({ url }) {
+      const { data, loading } = useResource(url);
+      return <span>{loading ? 'loading' : data?.value}</span>;
+    }
+
+    for (const url of ['/api/customer/service-plan-catalogue', '/api/package-starts/catalogue']) {
+      requests.length = 0;
+      await act(async () => root.render(<CatalogueView url={url} />));
+      await act(async () => sources[sources.length - 1].onmessage({ data: JSON.stringify({ type: 'ready' }) }));
+      await act(async () => reply(requests[0], 'v1'));
+      await act(async () => new Promise(resolve => setTimeout(resolve, 250)));
+      if (requests[1]) await act(async () => reply(requests[1], 'v1'));
+      const initialCount = requests.length;
+      expect(container.textContent).toBe('v1');
+
+      await act(async () => root.render(null));
+      await act(async () => root.render(<CatalogueView url={url} />));
+      expect(container.textContent).toBe('v1');
+      expect(requests).toHaveLength(initialCount);
+
+      await act(async () => root.render(null));
+      noteChanges([{ domain: 'catalog' }]);
+      await act(async () => root.render(<CatalogueView url={url} />));
+      expect(container.textContent).toBe('loading');
+      await act(async () => reply(requests[initialCount], 'v2'));
+      expect(container.textContent).toBe('v2');
+      await act(async () => root.render(null));
+    }
+  } finally {
+    await act(async () => root.render(null));
+    setResourceIdentity(null);
+    global.EventSource = OriginalEventSource;
+  }
+});

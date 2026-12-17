@@ -130,7 +130,7 @@ export function resourceDomains(url) {
   if (/\/order-details\/[^/]+$/.test(path)) return ['orders', 'payments', 'invoices', 'updates', 'catalog', 'users', 'uploads', 'offers'];
   if (/\/(get-order|orders-list|order-list)$/.test(path)) return ['orders', 'payments', 'invoices', 'updates', 'catalog', 'users'];
   if (/\/wallet\/history$/.test(path)) return ['wallet', 'payments', 'users', 'orders', 'catalog'];
-  if (/\/(category-base-prices|project-categories|service-plan-catalogue|plan-catalogue|service-plans|plan-products|feature-products)$/.test(path)) return ['catalog'];
+  if (/\/(category-base-prices|project-categories|service-plan-catalogue|plan-catalogue|service-plans|plan-products|feature-products|package-starts\/catalogue)$/.test(path)) return ['catalog'];
   if (/\/offer-reservations$/.test(path)) return ['offers'];
   if (/\/my-referred-leads$/.test(path)) return ['referrals', 'payments'];
   return [];
