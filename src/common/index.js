@@ -858,6 +858,18 @@ const SummaryApi = {
         url: `${backendDomain}/api/admin/final-message/prepare`,
         method: "post"
     },
+    activeFollowUp: {
+        url: `${backendDomain}/api/auto-reply/followups/active`,
+        method: "get"
+    },
+    startFollowUp: {
+        url: `${backendDomain}/api/auto-reply/followups`,
+        method: "post"
+    },
+    stopFollowUp: {
+        url: `${backendDomain}/api/auto-reply/followups/stop`,
+        method: "post"
+    },
     deleteLead: {
         url: `${backendDomain}/api/admin/leads`,
         method: "delete"

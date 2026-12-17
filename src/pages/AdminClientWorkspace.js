@@ -53,6 +53,7 @@ import ClientSetupWorkspacePanel from "../components/admin/ClientSetupWorkspaceP
 import { ClientWorkHistoryPanel } from "../components/admin/ClientCredentialsPanel";
 import { PlanOverviewPanel, StartPlanForClient } from "../components/admin/AdminPlanPanels";
 import ReservedOffersPanel from "../components/admin/ReservedOffersPanel";
+import AdminFollowUpControls, { DEFAULT_FOLLOW_UP_STATE } from "../components/admin/AdminFollowUpControls";
 import {
   formatCurrency,
   getLedgerStatusLabel,
@@ -568,6 +569,25 @@ const AdminClientWorkspace = () => {
 
   const [documentUploading, setDocumentUploading] = useState(false);
   const [offersModalOpen, setOffersModalOpen] = useState(false);
+  const [followUpModalOpen, setFollowUpModalOpen] = useState(false);
+  const [followUpChannel, setFollowUpChannel] = useState("whatsapp");
+  const [followUpSubject, setFollowUpSubject] = useState("");
+  const [followUpMessage, setFollowUpMessage] = useState("");
+  const [followUpState, setFollowUpState] = useState(DEFAULT_FOLLOW_UP_STATE);
+  const [followUpBusy, setFollowUpBusy] = useState(false);
+  const [activeFollowUp, setActiveFollowUp] = useState(null);
+
+  useEffect(() => {
+    if (!customerId) return;
+    let alive = true;
+    fetch(`${SummaryApi.activeFollowUp.url}?clientId=${encodeURIComponent(customerId)}`, { credentials: "include" })
+      .then((res) => res.json())
+      .then((json) => {
+        if (alive && json?.success) setActiveFollowUp(json.data?.activeRule || null);
+      })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, [customerId]);
 
 
 
@@ -1651,6 +1671,9 @@ const AdminClientWorkspace = () => {
                 <button type="button" onClick={() => navigate(`/admin-panel/leads/${customer.leadId}`)} className="rounded-xl border border-white/20 px-3 py-2 text-sm font-semibold text-white hover:bg-white/10">View Lead</button>
               ) : null}
               <button type="button" onClick={() => setOffersModalOpen(true)} className="rounded-xl border border-white/20 px-3 py-2 text-sm font-semibold text-white hover:bg-white/10">Offers</button>
+              <button type="button" onClick={() => setFollowUpModalOpen(true)} className="rounded-xl border border-emerald-400/40 bg-emerald-500/15 px-3 py-2 text-sm font-semibold text-emerald-100 hover:bg-emerald-500/25">
+                {activeFollowUp ? "Follow-up Active ●" : "Send Follow-up"}
+              </button>
               <AdminInfoPill label="Joined" value={dataLoading && !client ? "..." : createdAt} variant="dark" />
             </>
           }
@@ -2117,6 +2140,133 @@ const AdminClientWorkspace = () => {
                 </button>
               </div>
               <ReservedOffersPanel modal customerId={customerId} projects={projectOrders} onChanged={() => setWorkspaceRefreshKey((current) => current + 1)} />
+            </div>
+          </div>
+        ) : null}
+
+        {followUpModalOpen ? (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 px-4 py-6" onMouseDown={(event) => { if (event.target === event.currentTarget) setFollowUpModalOpen(false); }}>
+            <div role="dialog" aria-modal="true" aria-label="Send Message or Start Follow-up" className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-[1.5rem] border border-slate-200 bg-white p-6 shadow-2xl">
+              <div className="mb-4 flex items-center justify-between gap-3 border-b border-slate-200 pb-3">
+                <div>
+                  <h3 className="text-lg font-bold text-slate-900">Send Message / Start Follow-up</h3>
+                  <p className="mt-0.5 text-xs text-slate-500">Send a one-time message or schedule a repeat follow-up for {customer?.name || "this client"}.</p>
+                </div>
+                <button type="button" onClick={() => setFollowUpModalOpen(false)} aria-label="Close" className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 text-slate-500 transition hover:bg-slate-50 hover:text-slate-700">
+                  <X size={16} />
+                </button>
+              </div>
+              <div className="space-y-3">
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-600">Channel</label>
+                  <select
+                    value={followUpChannel}
+                    onChange={(e) => setFollowUpChannel(e.target.value)}
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-slate-400 focus:outline-none"
+                  >
+                    <option value="whatsapp">WhatsApp</option>
+                    <option value="email">Email</option>
+                    <option value="both">WhatsApp + Email</option>
+                  </select>
+                </div>
+                {followUpChannel !== "whatsapp" ? (
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-slate-600">Email Subject</label>
+                    <input
+                      type="text"
+                      value={followUpSubject}
+                      onChange={(e) => setFollowUpSubject(e.target.value)}
+                      placeholder="Enter email subject…"
+                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-slate-400 focus:outline-none"
+                    />
+                  </div>
+                ) : null}
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-600">Message</label>
+                  <textarea
+                    rows={4}
+                    value={followUpMessage}
+                    onChange={(e) => setFollowUpMessage(e.target.value)}
+                    placeholder="Write message or warning…"
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-slate-400 focus:outline-none"
+                  />
+                </div>
+                <AdminFollowUpControls
+                  value={followUpState}
+                  onChange={setFollowUpState}
+                  orders={projectOrders || []}
+                  activeRule={activeFollowUp}
+                  onStopActive={async () => {
+                    if (!activeFollowUp?.id) return;
+                    setFollowUpBusy(true);
+                    try {
+                      const res = await fetch(SummaryApi.stopFollowUp.url, {
+                        method: "post",
+                        credentials: "include",
+                        headers: { "content-type": "application/json" },
+                        body: JSON.stringify({ runId: activeFollowUp.id }),
+                      });
+                      const json = await res.json();
+                      if (!res.ok || !json?.success) throw new Error(json?.message || "Could not stop follow-up");
+                      setActiveFollowUp(null);
+                      toast.success("Follow-up stopped");
+                    } catch (err) {
+                      toast.error(err?.message || "Could not stop follow-up");
+                    } finally {
+                      setFollowUpBusy(false);
+                    }
+                  }}
+                />
+                <div className="flex justify-end gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setFollowUpModalOpen(false)}
+                    className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                  >
+                    Close
+                  </button>
+                  <button
+                    type="button"
+                    disabled={followUpBusy || !followUpMessage.trim()}
+                    onClick={async () => {
+                      setFollowUpBusy(true);
+                      try {
+                        const isOnce = followUpState.mode !== "repeat";
+                        const res = await fetch(SummaryApi.startFollowUp.url, {
+                          method: "post",
+                          credentials: "include",
+                          headers: { "content-type": "application/json" },
+                          body: JSON.stringify({
+                            clientId: customerId,
+                            orderId: followUpState.orderId || undefined,
+                            channel: followUpChannel,
+                            subject: followUpSubject,
+                            text: followUpMessage,
+                            everyDays: isOnce ? 1 : followUpState.everyDays,
+                            sendTime: followUpState.sendTime,
+                            limitMode: isOnce ? "limited" : followUpState.limitMode,
+                            maxTimes: isOnce ? 1 : followUpState.maxTimes,
+                            stopOn: isOnce ? [] : followUpState.stopOn,
+                            includeStopFooter: followUpState.includeStopFooter,
+                          }),
+                        });
+                        const json = await res.json();
+                        if (!res.ok || !json?.success) throw new Error(json?.message || "Could not schedule follow-up");
+                        if (!isOnce) setActiveFollowUp(json.data);
+                        toast.success(isOnce ? "Message scheduled" : "Repeat follow-up started");
+                        setFollowUpModalOpen(false);
+                      } catch (err) {
+                        toast.error(err?.message || "Could not schedule follow-up");
+                      } finally {
+                        setFollowUpBusy(false);
+                      }
+                    }}
+                    className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {followUpBusy ? "Saving…" : followUpState.mode === "repeat" ? "Start Follow-up" : "Send Message"}
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
         ) : null}

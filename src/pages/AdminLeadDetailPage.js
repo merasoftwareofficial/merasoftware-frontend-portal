@@ -21,6 +21,7 @@ import LeadRichMessageEditor from "../components/admin/LeadRichMessageEditor";
 import ProposalSentBadge from "../components/admin/ProposalSentBadge";
 import OfferSubscribedBadge from "../components/admin/OfferSubscribedBadge";
 import WhatsAppPhoneBadge from "../components/admin/WhatsAppPhoneBadge";
+import AdminFollowUpControls, { DEFAULT_FOLLOW_UP_STATE } from "../components/admin/AdminFollowUpControls";
 
 const formatDateTime = (value) => {
   if (!value) return "N/A";
@@ -53,6 +54,20 @@ const AdminLeadDetailPage = () => {
   const [tplPromptName, setTplPromptName] = useState("");
   const [tplPromptError, setTplPromptError] = useState("");
   const [tplNotice, setTplNotice] = useState("");
+  const [followUpState, setFollowUpState] = useState(DEFAULT_FOLLOW_UP_STATE);
+  const [activeFollowUp, setActiveFollowUp] = useState(null);
+
+  useEffect(() => {
+    if (!leadId) return;
+    let alive = true;
+    fetch(`${SummaryApi.activeFollowUp.url}?leadId=${encodeURIComponent(leadId)}`, { credentials: "include" })
+      .then((res) => res.json())
+      .then((json) => {
+        if (alive && json?.success) setActiveFollowUp(json.data?.activeRule || null);
+      })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, [leadId]);
 
   const [systemMessageOptions, setSystemMessageOptions] = useState([]);
   const [clientOrders, setClientOrders] = useState([]);
@@ -1196,15 +1211,72 @@ const AdminLeadDetailPage = () => {
                   </div>
                 ) : null}
 
+                <AdminFollowUpControls
+                  value={followUpState}
+                  onChange={setFollowUpState}
+                  activeRule={activeFollowUp}
+                  onStopActive={async () => {
+                    if (!activeFollowUp?.id) return;
+                    try {
+                      const res = await fetch(SummaryApi.stopFollowUp.url, {
+                        method: "post",
+                        credentials: "include",
+                        headers: { "content-type": "application/json" },
+                        body: JSON.stringify({ runId: activeFollowUp.id }),
+                      });
+                      const json = await res.json();
+                      if (!res.ok || !json?.success) throw new Error(json?.message || "Could not stop follow-up");
+                      setActiveFollowUp(null);
+                      toast.success("Follow-up stopped");
+                    } catch (err) {
+                      toast.error(err?.message || "Could not stop follow-up");
+                    }
+                  }}
+                />
+
                 <div className="flex flex-col gap-2">
                   <button
                     type="button"
-                    onClick={() => handleInlineSend(false)}
+                    onClick={async () => {
+                      if (followUpState.mode === "repeat") {
+                        setMessageBusy(true);
+                        try {
+                          const res = await fetch(SummaryApi.startFollowUp.url, {
+                            method: "post",
+                            credentials: "include",
+                            headers: { "content-type": "application/json" },
+                            body: JSON.stringify({
+                              leadId,
+                              orderId: followUpState.orderId || undefined,
+                              channel: msgChannel,
+                              subject: msgSubject,
+                              text: msgText,
+                              everyDays: followUpState.everyDays,
+                              sendTime: followUpState.sendTime,
+                              limitMode: followUpState.limitMode,
+                              maxTimes: followUpState.maxTimes,
+                              stopOn: followUpState.stopOn,
+                              includeStopFooter: followUpState.includeStopFooter,
+                            }),
+                          });
+                          const json = await res.json();
+                          if (!res.ok || !json?.success) throw new Error(json?.message || "Could not start follow-up");
+                          setActiveFollowUp(json.data);
+                          toast.success("Repeat follow-up scheduled");
+                        } catch (err) {
+                          toast.error(err?.message || "Could not start follow-up");
+                        } finally {
+                          setMessageBusy(false);
+                        }
+                        return;
+                      }
+                      handleInlineSend(false);
+                    }}
                     disabled={messageBusy || !actionsOpen || Boolean(lead?.contactBlock) || !msgText.trim()}
                     className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <Send size={15} />
-                    {messageBusy ? "Sending…" : "Send Message"}
+                    {messageBusy ? "Sending…" : followUpState.mode === "repeat" ? "Start Follow-up" : "Send Message"}
                   </button>
                   {missingVars.some((k) => !String(customVarValues[k] || "").trim()) ? (
                     <button
