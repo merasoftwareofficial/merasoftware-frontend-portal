@@ -265,10 +265,10 @@ const InvoiceDetailPage = () => {
     return (
       <DashboardLayout user={user}>
         <div
-          className="relative min-h-[calc(100vh-4rem)] overflow-hidden px-4 py-10 sm:px-6 lg:px-8 lg:py-14"
+          className="relative min-h-[calc(100vh-4rem)] overflow-hidden px-4 py-6 sm:px-6 sm:py-10 lg:px-8 lg:py-14"
         >
           <div className="pointer-events-none absolute inset-0 bg-[var(--scrim)]" />
-          <Surface radius="panel" className="relative mx-auto max-w-3xl p-8 text-center">
+          <Surface radius="panel" className="relative mx-auto max-w-3xl p-5 text-center sm:p-8">
             <h2 className="mb-2 text-lg font-semibold text-[var(--badge-error-fg)]">Invoice Not Found</h2>
             <p className="text-base text-[var(--text-secondary)] mb-4">The invoice you're looking for doesn't exist or you don't have access to it.</p>
             <GlassButton variant="primary" onClick={handleBack}>Back</GlassButton>
@@ -283,7 +283,7 @@ const InvoiceDetailPage = () => {
   return (
     <DashboardLayout user={user}>
       <div
-        className="relative min-h-[calc(100vh-4rem)] overflow-hidden px-4 py-10 sm:px-6 lg:px-8 lg:py-14"
+        className="relative min-h-[calc(100vh-4rem)] overflow-hidden px-4 py-6 sm:px-6 sm:py-10 lg:px-8 lg:py-14"
       >
         <div className="pointer-events-none absolute inset-0 bg-[var(--scrim)]" />
 

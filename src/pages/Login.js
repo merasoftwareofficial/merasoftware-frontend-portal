@@ -1,12 +1,13 @@
-import React, { useContext, useState } from "react";
+import React, { useContext, useEffect, useRef, useState } from "react";
 import { FaEye, FaEyeSlash } from "react-icons/fa";
 import { useNavigate, useLocation } from "react-router-dom";
 import { toast } from "sonner";
 import { ArrowRight } from "lucide-react";
-import { useDispatch } from "react-redux";
+import { useDispatch, useSelector } from "react-redux";
 import SummaryApi from "../common";
 import Context from "../context";
 import postLogin from "../helpers/postLogin";
+import { getPortalHome } from "../helpers/portalHome";
 import { customerReturnTarget } from '../helpers/planAuthReturn';
 import GuestLoginModal from "../components/GuestLoginModal";
 import BrandLogo from "../components/BrandLogo";
@@ -25,6 +26,16 @@ const Login = () => {
   const returnTo = customerReturnTarget(new URLSearchParams(location.search).get('next'));
   const dispatch = useDispatch();
   const { fetchUserDetails } = useContext(Context);
+  const user = useSelector((state) => state?.user?.user);
+  const initialized = useSelector((state) => state?.user?.initialized);
+  const didSubmitRef = useRef(false);
+
+  useEffect(() => {
+    if (initialized && user?._id && !didSubmitRef.current) {
+      const target = (user.role === 'customer' ? returnTo : null) || getPortalHome(user.role);
+      navigate(target, { replace: true });
+    }
+  }, [initialized, user, returnTo, navigate]);
 
   const handleOnChange = (e) => {
     const { name, value } = e.target;
@@ -36,6 +47,7 @@ const Login = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    didSubmitRef.current = true;
     setLoading(true);
 
     const endpoint = SummaryApi.signIn;
@@ -54,6 +66,7 @@ const Login = () => {
       const dataApi = await dataResponse.json();
 
       if (!dataApi.success) {
+        didSubmitRef.current = false;
         toast.error(dataApi.message || "Login failed");
         return;
       }
@@ -67,6 +80,7 @@ const Login = () => {
         fetchUserDetails,
       });
     } catch (error) {
+      didSubmitRef.current = false;
       console.error("Login error:", error);
       toast.error("Login failed. Please try again.");
     } finally {
@@ -236,6 +250,7 @@ const Login = () => {
         <GuestLoginModal
           onClose={() => setShowGuestModal(false)}
           onSuccess={(dataApi) => {
+            didSubmitRef.current = true;
             setShowGuestModal(false);
             postLogin({ dataApi, dispatch, navigate, toast, fetchUserDetails, returnTo });
           }}

@@ -49,15 +49,32 @@ export function loginContinuation({ role, mustResetPassword, returnTo, home }) {
   return target || home;
 }
 
+const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1']);
+
+function isSameWebsiteOrigin(target, websiteUrl) {
+  try {
+    const site = new URL(websiteUrl);
+    if (target.protocol !== site.protocol || target.port !== site.port) return false;
+    if (target.hostname === site.hostname) return true;
+    if (LOOPBACK_HOSTS.has(target.hostname) && LOOPBACK_HOSTS.has(site.hostname)) return true;
+    const stripWww = (host) => host.replace(/^www\./i, '');
+    return stripWww(target.hostname).toLowerCase() === stripWww(site.hostname).toLowerCase();
+  } catch {
+    return false;
+  }
+}
+
 export function passwordContinuation(requested, role, websiteUrl) {
   const internal = role === 'customer' ? customerReturnTarget(requested) : null;
   if (internal) return { internal, external: null };
-  // Retain the existing explicitly allowed website offer-return paths.
+  if (typeof requested !== 'string' || !requested) return { internal: null, external: null };
   try {
     const target = new URL(requested);
-    if (target.origin === new URL(websiteUrl).origin &&
-        (/^\/offer\/[a-z0-9-]+$/.test(target.pathname) || target.pathname === '/account/offers') &&
-        !target.search && !target.hash && !target.username && !target.password) {
+    if (typeof window !== 'undefined' && target.origin === window.location.origin) {
+      const samePortal = role === 'customer' ? customerReturnTarget(`${target.pathname}${target.search}`) : null;
+      if (samePortal) return { internal: samePortal, external: null };
+    }
+    if (isSameWebsiteOrigin(target, websiteUrl) && !target.username && !target.password) {
       return { internal: null, external: target.toString() };
     }
   } catch { /* Invalid and unrelated destinations use the role home. */ }

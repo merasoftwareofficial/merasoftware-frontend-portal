@@ -620,7 +620,7 @@ const ProjectDetails = ({ isAdminView = false }) => {
     return (
       <Shell {...shellProps}>
         {isAdminView ? (
-          <div className="flex min-h-[60vh] items-center justify-center p-8">
+          <div className="flex min-h-[60vh] items-center justify-center p-5 sm:p-8">
             <TriangleMazeLoader label="Loading project details…" />
           </div>
         ) : (
@@ -799,7 +799,7 @@ const ProjectDetails = ({ isAdminView = false }) => {
         className={
           isAdminView
             ? 'w-full bg-slate-50 px-4 py-4 pb-8 sm:px-6 lg:px-8 lg:pb-10'
-            : 'relative min-h-[calc(100vh-4rem)] overflow-hidden px-4 py-10 sm:px-6 lg:px-8 lg:py-14'
+            : 'relative min-h-[calc(100vh-4rem)] overflow-hidden px-4 py-6 sm:px-6 sm:py-10 lg:px-8 lg:py-14'
         }
       >
         {!isAdminView && <div className="pointer-events-none absolute inset-0 bg-[var(--scrim)]" />}

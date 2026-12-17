@@ -159,9 +159,9 @@ const TicketDetail = ({ isAdmin = false }) => {
   if (error) {
     return (
       <DashboardLayout user={userDetails}>
-        <div className="relative min-h-[calc(100vh-4rem)] overflow-hidden px-4 py-10 sm:px-6 lg:px-8 lg:py-14">
+        <div className="relative min-h-[calc(100vh-4rem)] overflow-hidden px-4 py-6 sm:px-6 sm:py-10 lg:px-8 lg:py-14">
           <div className="pointer-events-none absolute inset-0 bg-[var(--scrim)]" />
-          <Surface radius="panel" className="relative mx-auto max-w-3xl p-8">
+          <Surface radius="panel" className="relative mx-auto max-w-3xl p-5 sm:p-8">
             <div className="flex flex-col items-center justify-center text-center">
               <AlertTriangle className="mb-4 h-12 w-12 text-[var(--badge-error-fg)]" />
               <h3 className="mb-2 text-lg font-semibold text-[var(--text-primary)]">Error Loading Ticket</h3>
@@ -180,9 +180,9 @@ const TicketDetail = ({ isAdmin = false }) => {
   if (!ticket) {
     return (
       <DashboardLayout user={userDetails}>
-        <div className="relative min-h-[calc(100vh-4rem)] overflow-hidden px-4 py-10 sm:px-6 lg:px-8 lg:py-14">
+        <div className="relative min-h-[calc(100vh-4rem)] overflow-hidden px-4 py-6 sm:px-6 sm:py-10 lg:px-8 lg:py-14">
           <div className="pointer-events-none absolute inset-0 bg-[var(--scrim)]" />
-          <Surface radius="panel" className="relative mx-auto max-w-3xl p-8">
+          <Surface radius="panel" className="relative mx-auto max-w-3xl p-5 sm:p-8">
             <div className="flex flex-col items-center justify-center text-center">
               <AlertTriangle className="mb-4 h-12 w-12 text-[var(--badge-pending-fg)]" />
               <h3 className="mb-2 text-lg font-semibold text-[var(--text-primary)]">Ticket Not Found</h3>
@@ -197,7 +197,7 @@ const TicketDetail = ({ isAdmin = false }) => {
 
   return (
     <DashboardLayout user={userDetails}>
-    <div className="relative min-h-[calc(100vh-4rem)] overflow-hidden px-4 py-10 sm:px-6 lg:px-8 lg:py-14">
+    <div className="relative min-h-[calc(100vh-4rem)] overflow-hidden px-4 py-6 sm:px-6 sm:py-10 lg:px-8 lg:py-14">
     <div className="pointer-events-none absolute inset-0 bg-[var(--scrim)]" />
     <div className="relative mx-auto flex w-full max-w-5xl flex-col gap-4">
       {/* Ticket Header */}
@@ -364,19 +364,19 @@ const TicketDetail = ({ isAdmin = false }) => {
             {ticket.status !== 'closed' ? (
               <div className="p-4 border-t border-[var(--glass-border)]">
                 <form onSubmit={handleReply}>
-                  <div className="flex items-start gap-2">
+                  <div className="flex flex-col gap-2.5 sm:flex-row sm:items-end">
                     <textarea
                       value={replyMessage}
                       onChange={(e) => setReplyMessage(e.target.value)}
                       placeholder="Type your reply here..."
-                      className="flex-grow rounded-xl border border-[var(--glass-border)] bg-[var(--glass-bg-subtle)] p-2 text-base text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-soft-border)] focus:outline-none focus:ring-4 focus:ring-[var(--accent-soft-bg)]"
+                      className="w-full flex-grow rounded-xl border border-[var(--glass-border)] bg-[var(--glass-bg-subtle)] p-3 text-base text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-soft-border)] focus:outline-none focus:ring-4 focus:ring-[var(--accent-soft-bg)]"
                       rows={3}
                     ></textarea>
                     <GlassButton
                       type="submit"
                       variant="primary"
                       disabled={sendingReply || !confirmed || !replyMessage.trim()}
-                      className={sendingReply || !replyMessage.trim() ? 'cursor-not-allowed opacity-70' : ''}
+                      className={`w-full justify-center sm:w-auto ${sendingReply || !replyMessage.trim() ? 'cursor-not-allowed opacity-70' : ''}`}
                     >
                       {sendingReply ? (
                         <div className="flex items-center">

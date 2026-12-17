@@ -1,4 +1,3 @@
-import { useListState } from '../hooks/useListState';
 import { useResource } from '../hooks/useResource';
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
@@ -13,7 +12,6 @@ import {
 } from 'lucide-react';
 import SummaryApi from '../common';
 import DashboardLayout from '../components/DashboardLayout';
-import CustomerWorkspaceTabs from '../components/CustomerWorkspaceTabs';
 import displayINRCurrency from '../helpers/displayCurrency';
 import { isOrderApproved } from '../helpers/orderVisibility';
 import PaymentStatusChip from '../components/PaymentStatusChip';
@@ -22,7 +20,7 @@ import Badge from '../components/Badge';
 import GlassButton from '../components/GlassButton';
 import { OrderList } from '../components/OrderListRow';
 import { isProjectItem, isPlanItem } from '../helpers/orderType';
-import { getOrderCategoryLabel, getOrderDisplayName, getItemStatusMeta } from '../helpers/orderPresentation';
+import { getOrderCategoryLabel, getOrderDisplayName } from '../helpers/orderPresentation';
 import { customerChildState, orderPagePath } from '../helpers/customerReturnNavigation';
 import { COMPLIMENTARY_INVOICE_TYPE } from '../helpers/invoicePresentation';
 
@@ -46,13 +44,12 @@ const getOrderStatus = (order) => {
   return 'Processing';
 };
 
-// The filter tabs and their counts group orders by MEANING, never by the displayed wording — a
-// label change (or a plan reading "Active" where a project reads "In Progress · 40%") must not
-// silently empty a tab. `code` is the engine's stable machine value and is what they compare.
+const OrderStatusText = ({ status }) => (
+  <span className="text-sm font-medium text-[var(--text-secondary)]">{status}</span>
+);
+
 const getOrderStatusCode = (order) => {
   if (order?.orderState?.code) return order.orderState.code;
-
-  // ── fallback: derive a code from the same conditions the label fallback uses ──
   if (order?.orderVisibility === 'cancelled') return 'cancelled';
   if (order?.orderVisibility === 'payment-rejected') return 'rejected';
   if (order?.orderVisibility === 'pending-approval') return 'pending_approval';
@@ -60,41 +57,6 @@ const getOrderStatusCode = (order) => {
   if (isOrderApproved(order)) return 'in_progress';
   return 'processing';
 };
-
-// Which tab an order belongs under. Grouped rather than one-code-per-tab so states the tabs were
-// never written for (payment due, not-yet-started, active/closed plans) land somewhere sensible
-// instead of vanishing from every tab but "All".
-const TAB_CODES = {
-  pending: ['pending_approval', 'processing'],
-  active: ['in_progress', 'approved_not_started', 'payment_due', 'plan_active'],
-  completed: ['completed', 'plan_closed'],
-  rejected: ['rejected', 'cancelled'],
-};
-
-const matchesTab = (order, tab) => {
-  if (tab === 'all') return true;
-  // A complimentary upgrade is finished work by the time it exists.
-  if (order.isComplimentary) return tab === 'completed';
-  return (TAB_CODES[tab] || []).includes(getOrderStatusCode(order));
-};
-
-// The status pill.
-//
-// It used to carry its own five-entry colour map, and two of the five were
-// broken: `bg-blue-500 text-[var(--text-primary)]` puts dark slate text on a
-// blue fill in light mode (and blue is not in the portal palette at all), and
-// `bg-amber-500 text-[var(--text-primary)]` does the same on amber. The
-// remaining `text-emerald-300 on bg-emerald-500/20` measures 1.21:1 on the
-// light page.
-//
-// The tone now comes from getItemStatusMeta — the same helper the projects list
-// uses — so the same order can no longer be one colour here and another there.
-// The label is still this page's own getOrderStatus, so no wording changes.
-// The little per-status icons are gone: the portal's status badge (projects and
-// plans) has never had one, and two badges for the same thing should not differ.
-const OrderStatusBadge = ({ order, status }) => (
-  <Badge tone={getItemStatusMeta(order).tone}>{status}</Badge>
-);
 
 const getPurchaseTypeLabel = (order) => {
   if (isPlanItem(order)) {
@@ -147,7 +109,7 @@ const OrderRow = ({ order, navigate, location, formatDate }) => {
         <div className="min-w-0 flex-1">
           <h3 className="break-words text-base font-semibold text-[var(--text-primary)]">{getOrderDisplayName(order)}</h3>
           <p className="mt-1 text-xs text-[var(--text-secondary)]">{purchaseType} · {formatDate(order.createdAt)}</p>
-          <div className="mt-2 flex flex-wrap items-center gap-2"><OrderStatusBadge order={order} status={status} /><span className="text-sm font-semibold text-[var(--text-primary)]">{price}</span><PaymentStatusChip order={order} /></div>
+          <div className="mt-2 flex flex-wrap items-center gap-2"><span className="text-sm font-semibold text-[var(--text-primary)]">{price}</span><PaymentStatusChip order={order} /></div>
         </div>
         <ArrowRight className="h-5 w-5 shrink-0 text-[var(--text-muted)]" />
       </div>
@@ -181,7 +143,7 @@ const OrderRow = ({ order, navigate, location, formatDate }) => {
       </div>
 
       <div className="col-span-6 lg:col-span-2 lg:flex lg:items-center">
-        <OrderStatusBadge order={order} status={status} />
+        <OrderStatusText status={status} />
       </div>
 
       <div className="col-span-6 lg:col-span-2 lg:flex lg:items-center">
@@ -218,7 +180,7 @@ const ComplimentaryRow = ({ invoice, navigate, location, formatDate }) => (
       <div className="min-w-0 flex-1">
         <h3 className="text-base font-semibold text-[var(--text-primary)]">Complimentary Upgrade</h3>
         <p className="mt-1 break-words text-xs text-[var(--text-secondary)]">{getOrderDisplayName(invoice.orderId, 'Your project')} · {formatDate(invoice.invoiceDate)}</p>
-        <div className="mt-2 flex flex-wrap items-center gap-2"><Badge tone="success">Completed</Badge><span className="text-sm font-semibold text-[var(--text-primary)]">{displayINRCurrency(0)}</span><Badge tone="success">Free</Badge></div>
+        <div className="mt-2 flex flex-wrap items-center gap-2"><span className="text-sm font-semibold text-[var(--text-primary)]">{displayINRCurrency(0)}</span><Badge tone="success">Free</Badge></div>
       </div>
       <ArrowRight className="h-5 w-5 shrink-0 text-[var(--text-muted)]" />
     </div>
@@ -267,11 +229,6 @@ const OrdersPage = () => {
   const [user, setUser] = useState(null);
   const navigate = useNavigate();
   const location = useLocation();
-  // Lets a caller (e.g. the Dashboard "Open alerts" tile) deep-link straight
-  // into a specific tab instead of always landing on "All orders".
-  const [{ activeTab }, updateList] = useListState({ activeTab: location.state?.initialTab || 'all' });
-  const setActiveTab = value => updateList({ activeTab: value });
-  // activeTab is URL navigation state.
   const [activeProject, setActiveProject] = useState(null);
 
   useEffect(() => {
@@ -323,45 +280,9 @@ const OrdersPage = () => {
   // Real orders and complimentary upgrades in one list, newest first. activeProject above reads
   // the real orders only, so a complimentary row never counts as work in progress.
   const purchases = [...orders, ...complimentary].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
-  const filteredOrders = purchases.filter((order) => matchesTab(order, activeTab));
 
-  const statusCounts = {
-    all: purchases.length,
-    pending: purchases.filter((order) => matchesTab(order, 'pending')).length,
-    active: purchases.filter((order) => matchesTab(order, 'active')).length,
-    completed: purchases.filter((order) => matchesTab(order, 'completed')).length,
-    rejected: purchases.filter((order) => matchesTab(order, 'rejected')).length,
-  };
-
-  const filterTabs = [
-    { id: 'all', label: 'All orders' },
-    { id: 'pending', label: 'Pending' },
-    { id: 'active', label: 'Active' },
-    { id: 'completed', label: 'Completed' },
-    { id: 'rejected', label: 'Rejected' },
-  ].map((tab) => ({ ...tab, label: `${tab.label} (${statusCounts[tab.id] || 0})` }));
-
-  const emptyTitle =
-    activeTab === 'pending'
-      ? 'No pending orders'
-      : activeTab === 'active'
-        ? 'No active orders'
-        : activeTab === 'completed'
-          ? 'No completed orders'
-          : activeTab === 'rejected'
-            ? 'No rejected orders'
-            : 'No orders yet';
-
-  const emptyMessage =
-    activeTab === 'pending'
-      ? 'Pending approvals will appear here.'
-      : activeTab === 'active'
-        ? 'Active orders will appear here.'
-        : activeTab === 'completed'
-          ? 'Completed orders will appear here.'
-          : activeTab === 'rejected'
-            ? 'Rejected orders will appear here.'
-            : 'You do not have any orders yet.';
+  const emptyTitle = 'No orders yet';
+  const emptyMessage = 'You do not have any orders yet.';
 
   return (
     <DashboardLayout
@@ -369,7 +290,7 @@ const OrdersPage = () => {
       activeProject={activeProject}
     >
       <div
-        className="relative min-h-[calc(100vh-4rem)] overflow-hidden px-4 py-10 sm:px-6 lg:px-8 lg:py-14"
+        className="relative min-h-[calc(100vh-4rem)] overflow-hidden px-4 py-6 sm:px-6 sm:py-10 lg:px-8 lg:py-14"
       >
         <div className="pointer-events-none absolute inset-0 bg-[var(--scrim)]" />
 
@@ -398,26 +319,17 @@ const OrdersPage = () => {
           )}
 
           <OrderList
-            className="mt-10"
-            title="Orders"
+            className="mt-6 sm:mt-10"
+            title={`Orders${purchases.length ? ` (${purchases.length})` : ''}`}
             icon={FileText}
             columns={PURCHASE_COLUMNS}
-            toolbar={(
-              <CustomerWorkspaceTabs
-                tabs={filterTabs}
-                activeTab={activeTab}
-                onChange={setActiveTab}
-                ariaLabel="Order status filters"
-                variant="inline"
-              />
-            )}
             actions={(
-              <GlassButton onClick={refreshAll}>
+              <GlassButton onClick={refreshAll} size="sm" aria-label="Refresh orders" className="sm:px-4 sm:py-2.5">
                 <RefreshCw size={16} />
-                Refresh
+                <span className="hidden sm:inline">Refresh</span>
               </GlassButton>
             )}
-            items={filteredOrders}
+            items={purchases}
             loading={loading}
             loadingLabel="Loading orders..."
             renderRow={(order) => (order.isComplimentary ? (

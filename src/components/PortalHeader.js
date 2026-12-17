@@ -46,16 +46,23 @@ const PortalHeader = ({ user, dashboardTo = "/dashboard", onLogout, showProfileL
 
   return (
     <header className={`sticky top-0 z-50 border-b backdrop-blur ${c("border-white/10 bg-slate-950/95", "border-[var(--glass-border)] bg-[var(--header-bg)]")}`}>
-      <div className={`mx-auto flex h-16 max-w-[120rem] items-center justify-between px-4 sm:px-6 lg:px-8 ${themed ? "gap-2 sm:gap-6" : "gap-6"}`}>
+      <div className={`mx-auto flex h-16 max-w-[120rem] items-center justify-between ${themed ? "gap-1.5 px-3 sm:gap-6 sm:px-6 lg:px-8" : "gap-6 px-4 sm:px-6 lg:px-8"}`}>
         {/* Opens the website's homepage, exactly like the website's own admin panel logo. */}
         <BrandLogo onDark={logoOnDark} />
 
         {user?.isGuest ? (
-          <div
-            className="relative hidden shrink-0 sm:block"
-            onMouseEnter={() => setDemoInfoOpen(true)}
-            onMouseLeave={() => setDemoInfoOpen(false)}
-          >
+          <>
+            <span className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide sm:hidden ${c(
+              "border border-purple-400/50 bg-purple-500/20 text-purple-100",
+              "badge badge-pending"
+            )}`}>
+              Demo
+            </span>
+            <div
+              className="relative hidden shrink-0 sm:block"
+              onMouseEnter={() => setDemoInfoOpen(true)}
+              onMouseLeave={() => setDemoInfoOpen(false)}
+            >
             <span className={`inline-flex items-center gap-2 px-4 py-1.5 text-sm font-bold uppercase tracking-wide ${c(
               "rounded-full border border-purple-400/50 bg-purple-500/20 text-purple-100 shadow-[0_0_16px_rgba(168,85,247,0.35)]",
               "badge badge-pending"
@@ -91,6 +98,7 @@ const PortalHeader = ({ user, dashboardTo = "/dashboard", onLogout, showProfileL
               </div>
             ) : null}
           </div>
+          </>
         ) : null}
 
         {links.length > 0 ? (

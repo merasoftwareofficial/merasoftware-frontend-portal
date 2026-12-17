@@ -45,7 +45,7 @@ const UserInvoices = () => {
     if (loading) {
         return (
             <div
-                className="relative min-h-[calc(100vh-4rem)] overflow-hidden px-4 py-10 sm:px-6 lg:px-8 lg:py-14 flex items-center justify-center"
+                className="relative min-h-[calc(100vh-4rem)] overflow-hidden px-4 py-6 sm:px-6 sm:py-10 lg:px-8 lg:py-14 flex items-center justify-center"
             >
                 <div className="pointer-events-none absolute inset-0 bg-[var(--scrim)]" />
                 <div className="relative text-center">
@@ -58,7 +58,7 @@ const UserInvoices = () => {
 
     return (
         <div
-            className="relative min-h-[calc(100vh-4rem)] overflow-hidden px-4 py-10 sm:px-6 lg:px-8 lg:py-14"
+            className="relative min-h-[calc(100vh-4rem)] overflow-hidden px-4 py-6 sm:px-6 sm:py-10 lg:px-8 lg:py-14"
         >
             <div className="pointer-events-none absolute inset-0 bg-[var(--scrim)]" />
 
@@ -94,7 +94,7 @@ const UserInvoices = () => {
 
                     <div className="relative bg-[var(--glass-bg-subtle)] px-5 py-5 sm:px-6">
                         {filteredInvoices.length === 0 ? (
-                            <div className="p-8 text-center">
+                            <div className="p-5 text-center sm:p-8">
                                 <FileText className="h-12 w-12 mx-auto text-[var(--text-muted)]" />
                                 <p className="mt-4 text-lg font-semibold text-[var(--text-primary)]">No invoices found</p>
                                 <p className="text-sm text-[var(--text-secondary)] mt-2">
