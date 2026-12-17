@@ -37,6 +37,29 @@ const Eyebrow = ({ children }) => <span className="text-xs font-bold uppercase t
 const List = ({ lines }) => <ul className="flex list-disc flex-col gap-1.5 pl-5 text-sm text-[var(--text-secondary)]">{lines.map((line, index) => <li key={index}>{line}</li>)}</ul>;
 const Notice = ({ children }) => <p role="alert" className="rounded-xl border border-[var(--badge-error-border)] bg-[var(--badge-error-bg)] px-3 py-2 text-sm text-[var(--badge-error-fg)]">{children}</p>;
 
+const installmentTiming = (part, advance) => {
+  if (part.progressThreshold != null) return ` · at ${part.progressThreshold}% progress`;
+  if (part.installmentNumber === 1) return ' · at the start';
+  if (advance?.balanceDueBasis === 'days') {
+    return advance.dueDays > 0
+      ? ` · within ${advance.dueDays} day${advance.dueDays === 1 ? '' : 's'}`
+      : ' · remaining balance';
+  }
+  return '';
+};
+
+const advanceBalanceHint = (advance) => {
+  if (!advance) return '';
+  if (advance.balanceDueBasis === 'days') {
+    return advance.dueDays > 0
+      ? `Pay the advance now; the remaining balance is due within ${advance.dueDays} day${advance.dueDays === 1 ? '' : 's'}.`
+      : 'Pay the advance now; the remaining balance is due as configured.';
+  }
+  return advance.balanceDueProgress != null
+    ? `Pay the advance now; the remaining balance is due at ${advance.balanceDueProgress}% progress.`
+    : 'Pay the advance now; the remaining balance is due as the work reaches its stage.';
+};
+
 const Shell = ({ header, wide = false, children }) => {
   const user = useSelector((state) => state?.user?.user);
   return (
@@ -80,7 +103,10 @@ const PackageScreen = ({ packageId }) => {
   const [revision, setRevision] = useState(0);
   const { data: catalogue, loading: catalogueLoading, error: loadError, refresh: refreshCatalogue } = useResource(SummaryApi.packageCatalogue.url, undefined, { revision });
   const [picked, setPicked] = useState('');
-  const [advanceAmount, setAdvanceAmount] = useState(0);
+  const [fullSelected, setFullSelected] = useState(true);
+  const [advanceInput, setAdvanceInput] = useState('');
+  const [debouncedAdvance, setDebouncedAdvance] = useState(undefined);
+  const [lastAdvance, setLastAdvance] = useState(null);
   // A monthly package (backend helpers/packagePlanOrder.js): the client picks how often to pay and for how long.
   const [pickedCycle, setPickedCycle] = useState('');
   const [pickedMonths, setPickedMonths] = useState(0);
@@ -116,21 +142,62 @@ const PackageScreen = ({ packageId }) => {
     return () => controller.abort();
   }, [item?.id, revision]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  useEffect(() => {
+    const trimmed = advanceInput.trim();
+    if (!trimmed) {
+      setDebouncedAdvance(undefined);
+      return undefined;
+    }
+    const parsed = Number(trimmed);
+    if (!Number.isFinite(parsed) || parsed <= 0) {
+      setDebouncedAdvance(undefined);
+      return undefined;
+    }
+    const timer = setTimeout(() => setDebouncedAdvance(parsed), 250);
+    return () => clearTimeout(timer);
+  }, [advanceInput]);
+
+  const advanceMeta = useMemo(() => {
+    if (quote.value?.advance) return { ...quote.value.advance, finalPrice: quote.value.finalPrice };
+    return lastAdvance;
+  }, [quote.value, lastAdvance]);
+
+  const selectedMode = !monthly && paymentOption === 'full' && advanceMeta && !fullSelected ? 'advance' : paymentOption;
+  const parsedAdvance = advanceInput.trim() ? Number(advanceInput.trim()) : undefined;
+  const advanceMissing = Boolean(
+    !monthly && advanceMeta && selectedMode === 'advance' &&
+    (parsedAdvance == null || !Number.isFinite(parsedAdvance) || parsedAdvance < advanceMeta.minimum || parsedAdvance > advanceMeta.finalPrice),
+  );
+  const quoteUpToDate = selectedMode !== 'advance' || parsedAdvance === debouncedAdvance;
+
   // The backend's price of the choice; a new choice or a refused (stale) price asks again.
-  const choice = useMemo(() => (monthly ? (billingCycle && tenureMonths ? { billingCycle, tenureMonths } : null) : paymentOption ? { paymentOption, ...(advanceAmount > 0 ? { advanceAmount } : {}) } : null),
-    [monthly, billingCycle, tenureMonths, paymentOption, advanceAmount]);
+  const choice = useMemo(() => {
+    if (monthly) return billingCycle && tenureMonths ? { billingCycle, tenureMonths } : null;
+    if (!paymentOption) return null;
+    if (paymentOption === 'full' && advanceMeta) {
+      if (fullSelected) return { paymentOption: 'full', advanceAmount: advanceMeta.finalPrice };
+      return debouncedAdvance > 0 ? { paymentOption: 'full', advanceAmount: debouncedAdvance } : { paymentOption: 'full' };
+    }
+    if (paymentOption !== 'full' && advanceMeta && debouncedAdvance > 0) {
+      return { paymentOption, advanceAmount: debouncedAdvance };
+    }
+    return { paymentOption };
+  }, [monthly, billingCycle, tenureMonths, paymentOption, advanceMeta, fullSelected, debouncedAdvance]);
   const asked = JSON.stringify({ packageId, choice, refreshToken });
   useEffect(() => {
     if (!choice || !item) return undefined;
     const controller = new AbortController();
     readPackageQuote(packageId, choice, controller.signal)
-      .then((value) => setQuote({ for: asked, value, error: '' }))
+      .then((value) => {
+        if (value?.advance) setLastAdvance({ ...value.advance, finalPrice: value.finalPrice });
+        setQuote({ for: asked, value, error: '' });
+      })
       .catch((error) => { if (!controller.signal.aborted) setQuote({ for: asked, value: null, error: error.message }); });
     return () => controller.abort();
   }, [asked, choice, packageId, item]);
   const quoted = quote.for === asked ? quote : { value: null, error: '' };
   const q = quoted.value;
-  const ready = Boolean(q) && !processing;
+  const ready = Boolean(q) && !processing && !advanceMissing && quoteUpToDate;
 
   // The offer on this page ended: ask for the package and its price again, so the page shows what is true now.
   const ended = offerEnded(q?.offer, now);
@@ -138,7 +205,7 @@ const PackageScreen = ({ packageId }) => {
 
   // One key per package and choice, kept for this tab until the purchase succeeds: a reload or a second click never charges twice.
   // A second purchase the client confirmed is its own purchase, with its own key.
-  const keyScope = `package:${packageId}?${monthly ? `${billingCycle}:${tenureMonths}` : `${paymentOption}:${advanceAmount || 'default'}`}${repeat ? '&repeat' : ''}`;
+  const keyScope = `package:${packageId}?${monthly ? `${billingCycle}:${tenureMonths}` : `${paymentOption}:${choice?.advanceAmount || 'default'}`}${repeat ? '&repeat' : ''}`;
   const purchaseKey = useMemo(() => purchaseKeyFor(keyScope), [keyScope]);
   const split = info && q ? paymentSplit(q.dueNow, info.walletBalance) : null;
   const contactBody = needsPhone ? { countryCode: contact.countryCode, phone: contact.phone.trim() } : undefined;
@@ -278,27 +345,66 @@ const PackageScreen = ({ packageId }) => {
                 </label>
               </div>
 ) : (
-              <div className="flex flex-col gap-2">
-                <span className="text-sm font-semibold text-[var(--text-primary)]">How do you want to pay?</span>
-                <div role="radiogroup" aria-label="Payment option" className="flex flex-col gap-2">
-                  {item.paymentOptions.map((option) => (
-                    <button
-                      key={option} type="button" role="radio" aria-checked={paymentOption === option} disabled={processing}
-                      onClick={() => setPicked(option)}
-                      className={`flex items-baseline justify-between gap-3 rounded-2xl border px-4 py-3 text-left transition focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-soft-fg)] ${paymentOption === option
-                        ? 'border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)] shadow-[inset_0_0_0_1px_var(--accent-soft-border)]' : 'border-[var(--glass-border)] bg-[var(--glass-bg-subtle)] hover:border-[var(--glass-border-strong)]'}`}
-                    >
-                      <b className="text-base text-[var(--text-primary)]">{q?.advance && option === 'full' ? 'Advance + final balance' : PAYMENT_OPTION_WORDS[option]?.title || option}</b>
-                      <span className="text-sm text-[var(--text-muted)]">{q?.advance && option === 'full' ? 'balance at 90% progress' : PAYMENT_OPTION_WORDS[option]?.detail}</span>
-                    </button>
-                  ))}
-                </div>
-                {q?.advance && <label className="mt-2 flex flex-col gap-2">
-                  <span className="text-sm font-semibold text-[var(--text-primary)]">Advance to pay now</span>
-                  <input aria-label="Advance to pay now" type="number" min={q.advance.minimum} max={q.finalPrice} step="0.01" disabled={processing}
-                    value={advanceAmount || q.advance.selected} onChange={(event) => setAdvanceAmount(Number(event.target.value))} className={field} />
-                  <span className="text-sm text-[var(--text-muted)]">Minimum {formatCurrency(q.advance.minimum)}. You may pay up to {formatCurrency(q.finalPrice)}.</span>
-                </label>}
+              <div className="flex flex-col gap-3">
+                <label className="flex flex-col gap-2">
+                  <span className="text-sm font-semibold text-[var(--text-primary)]">Select payment mode</span>
+                  <select
+                    aria-label="Select payment mode"
+                    disabled={processing}
+                    value={selectedMode}
+                    onChange={(event) => {
+                      const next = event.target.value;
+                      if (next === 'full') {
+                        setFullSelected(true);
+                        setPicked('full');
+                        setAdvanceInput('');
+                      } else if (next === 'advance' && advanceMeta) {
+                        setFullSelected(false);
+                        setPicked('full');
+                      } else {
+                        setFullSelected(false);
+                        setPicked(next);
+                        setAdvanceInput('');
+                      }
+                    }}
+                    className={`${field} cursor-pointer`}
+                  >
+                    {item.paymentOptions.flatMap((option) => {
+                      if (option === 'full' && advanceMeta) {
+                        return [
+                          <option key="full" value="full">{`Full payment (${formatCurrency(advanceMeta.finalPrice)})`}</option>,
+                          <option key="advance" value="advance">{`Advance payment (${formatCurrency(advanceMeta.minimum)} - ${formatCurrency(advanceMeta.finalPrice)})`}</option>,
+                        ];
+                      }
+                      const meta = PAYMENT_OPTION_WORDS[option];
+                      return [
+                        <option key={option} value={option}>{meta ? `${meta.title} (${meta.detail})` : option}</option>,
+                      ];
+                    })}
+                  </select>
+                </label>
+                {advanceMeta && selectedMode === 'advance' && (
+                  <label className="flex flex-col gap-2">
+                    <span className="text-sm font-semibold text-[var(--text-primary)]">Advance to pay now</span>
+                    <input
+                      aria-label="Advance to pay now"
+                      type="number"
+                      min={advanceMeta.minimum}
+                      max={advanceMeta.finalPrice}
+                      step="0.01"
+                      disabled={processing}
+                      placeholder={`Enter amount (${formatCurrency(advanceMeta.minimum)} - ${formatCurrency(advanceMeta.finalPrice)})`}
+                      value={advanceInput}
+                      onChange={(event) => setAdvanceInput(event.target.value)}
+                      className={field}
+                    />
+                    <span className="text-sm text-[var(--text-muted)]">Minimum {formatCurrency(advanceMeta.minimum)}. You may pay up to {formatCurrency(advanceMeta.finalPrice)}.</span>
+                    <span className="text-sm text-[var(--text-muted)]">{advanceBalanceHint(advanceMeta)}</span>
+                  </label>
+                )}
+                {paymentOption !== 'full' && (
+                  <p className="text-sm text-[var(--text-muted)]">The first part starts your project; each next part is due as the work reaches its stage.</p>
+                )}
               </div>
 )}
 
@@ -326,7 +432,7 @@ const PackageScreen = ({ packageId }) => {
                         <Row label="Package price" value={formatCurrency(q.regularPrice)} />
                         {offer && q.discountAmount > 0 && <Row tone="good" label={offer.title} value={`− ${formatCurrency(q.discountAmount)}`} />}
                         {q.installments.map((part) => (
-                          <Row key={part.installmentNumber} label={`${q.advance && part.installmentNumber === 1 ? 'Advance' : `Installment ${part.installmentNumber}`} (${part.percentage}%)${part.progressThreshold == null ? ' · at the start' : ` · at ${part.progressThreshold}% progress`}`} value={formatCurrency(part.amount)} />
+                          <Row key={part.installmentNumber} label={`${q.advance && part.installmentNumber === 1 ? 'Advance' : `Installment ${part.installmentNumber}`} (${part.percentage}%)${installmentTiming(part, q.advance)}`} value={formatCurrency(part.amount)} />
                         ))}
                       </div>
                       <div className="flex flex-wrap items-baseline justify-between gap-3 border-t border-dashed border-[var(--glass-border)] pt-3">
