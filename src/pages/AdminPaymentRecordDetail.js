@@ -1,4 +1,5 @@
 import { useResource } from '../hooks/useResource';
+import { ADMIN_PAYMENT_RECORD_CACHE } from '../utils/resourceCache';
 import React, { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, Download, Eye, Mail, Send, Share2, Wallet } from "lucide-react";
@@ -10,6 +11,7 @@ import { getOrderDisplayName } from "../helpers/orderPresentation";
 import { getPaymentMethodText, isFreeInvoice, isComplimentaryInvoice, COMPLIMENTARY_INVOICE_LABEL } from "../helpers/invoicePresentation";
 import PaymentMethodFields from "../components/PaymentMethodFields";
 import RejectionReasonPicker from "../components/RejectionReasonPicker";
+import DataSpinner from "../components/admin/DataSpinner";
 import Surface from "../components/Surface";
 import GlassButton from "../components/GlassButton";
 import Badge from "../components/Badge";
@@ -118,7 +120,7 @@ const SinglePaymentRecordDetail = () => {
       setMarkPaidEntry(createPaymentEntry(next.invoice.paymentMethod || 'upi', next.invoice.transactionReference || ''));
       setMarkPaidNote(next.invoice.internalNote || '');
     }
-  });
+  }, { cache: ADMIN_PAYMENT_RECORD_CACHE });
   useEffect(() => { setLoading(recordResource.loading); setError(recordResource.error); }, [recordResource.loading, recordResource.error]);
 
   const handleDownloadInvoice = async () => {
@@ -341,8 +343,8 @@ const SinglePaymentRecordDetail = () => {
           </GlassButton>
 
           {loading ? (
-            <Surface radius="panel" size="card" sheen className="text-center text-sm text-[var(--text-muted)]">
-              Loading payment record...
+            <Surface radius="panel" size="card" sheen>
+              <DataSpinner label="Loading payment record..." />
             </Surface>
           ) : error ? (
             <Surface radius="panel" size="card" className="border-[var(--danger-border)] bg-[var(--danger-bg)] text-sm text-[var(--danger-fg)]">
@@ -620,7 +622,7 @@ const PaymentOrderHistory = ({ customerId, orderId }) => {
   const [finalInvoiceAction, setFinalInvoiceAction] = useState("");
   const isGeneralPayments = orderId === "general";
 
-  const historyResource = useResource(`${SummaryApi.adminUserWorkspace.url}?${new URLSearchParams({ customerId, orderId })}`, next => setWorkspace(next || null), { revision: reloadKey });
+  const historyResource = useResource(`${SummaryApi.adminUserWorkspace.url}?${new URLSearchParams({ customerId, orderId })}`, next => setWorkspace(next || null), { revision: reloadKey, cache: ADMIN_PAYMENT_RECORD_CACHE });
   useEffect(() => { setLoading(historyResource.loading); setError(historyResource.error); }, [historyResource.loading, historyResource.error]);
 
   const { order, invoices, finalInvoice, transactions, serviceName, invoiceValue, recordedPayments, pendingRecords, initialProjectInvoiceId } = useMemo(() => {
@@ -857,8 +859,8 @@ const PaymentOrderHistory = ({ customerId, orderId }) => {
           </GlassButton>
 
           {loading ? (
-            <Surface radius="panel" size="card" sheen className="text-center text-sm text-[var(--text-muted)]">
-              Loading payment history...
+            <Surface radius="panel" size="card" sheen>
+              <DataSpinner label="Loading payment history..." />
             </Surface>
           ) : error ? (
             <Surface radius="panel" size="card" className="border-[var(--danger-border)] bg-[var(--danger-bg)] text-sm text-[var(--danger-fg)]">

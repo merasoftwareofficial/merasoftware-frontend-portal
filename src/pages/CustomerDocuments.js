@@ -6,6 +6,7 @@ import { ArrowLeft, FileText, Download, RefreshCw } from 'lucide-react';
 import DashboardLayout from '../components/DashboardLayout';
 import Badge from '../components/Badge';
 import GlassButton from '../components/GlassButton';
+import TriangleMazeLoader from '../components/TriangleMazeLoader';
 import WorkspacePanel from '../components/WorkspacePanel';
 import SummaryApi from '../common';
 import { goToCustomerReturn } from '../helpers/customerReturnNavigation';
@@ -71,7 +72,9 @@ const CustomerDocuments = () => {
           </>}>
             <div className="relative">
               {loading ? (
-                <p role="status" className="px-5 py-10 text-center text-base text-[var(--text-secondary)] sm:px-6">Loading documents…</p>
+                <div className="py-8">
+                  <TriangleMazeLoader label="Loading documents…" />
+                </div>
               ) : error ? (
                 <div role="alert" className="flex flex-wrap items-center justify-between gap-3 px-5 py-6 sm:px-6">
                   <p className="text-sm text-[var(--badge-error-fg)]">{error}</p>

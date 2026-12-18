@@ -3,6 +3,7 @@ import { ADMIN_CATALOG_CACHE } from '../utils/resourceCache';
 import React from 'react';
 import { useSearchParams } from 'react-router-dom';
 import AdminPageHeader from '../components/admin/AdminPageHeader';
+import DataSpinner from '../components/admin/DataSpinner';
 import Surface from '../components/Surface';
 import GlassButton from '../components/GlassButton';
 import { PlansManager } from '../components/admin/AdminPlansManager';
@@ -38,9 +39,7 @@ export default function AdminPlansPage() {
                 startCreating={search.get('create') === '1'}
               />
             ) : !error && (
-              <p role="status" className="py-8 text-center text-sm text-[var(--text-muted)]">
-                Loading plans and categories…
-              </p>
+              <DataSpinner label="Loading plans and categories…" />
             )}
           </div>
         </Surface>

@@ -10,6 +10,7 @@ import postLogin from "../helpers/postLogin";
 import { getPortalHome } from "../helpers/portalHome";
 import { customerReturnTarget } from '../helpers/planAuthReturn';
 import BrandLogo from "../components/BrandLogo";
+import Spinner from "../components/Spinner";
 
 const Login = () => {
   const [showPassword, setShowPassword] = useState(false);
@@ -204,7 +205,7 @@ const Login = () => {
             >
               {loading ? (
                 <>
-                  <span className="inline-block animate-spin">⏳</span>
+                  <Spinner />
                   Signing in...
                 </>
               ) : (

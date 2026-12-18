@@ -3,12 +3,13 @@ import { createRoot } from 'react-dom/client';
 import { useResource } from './useResource';
 import { invalidatePortalResources } from './usePortalUpdates';
 import { cancelResourceReads, setResourceIdentity } from '../utils/resourceClient';
-import { LEAD_CACHE, markAllStale, noteChanges, setFeedConnected } from '../utils/resourceCache';
+import { ADMIN_WORKSPACE_CACHE, CLIENT_CACHE, LEAD_CACHE, markAllStale, noteChanges, setFeedConnected } from '../utils/resourceCache';
 
 global.IS_REACT_ACT_ENVIRONMENT = true;
 let root, container, requests, identity = 0;
+const UNCONFIRMED_POLICY = { domains: ['leads', 'users', 'communication'] };
 function View() {
-  const { data, loading, confirmed } = useResource('/list', undefined, { cache: LEAD_CACHE });
+  const { data, loading, confirmed } = useResource('/list', undefined, { cache: UNCONFIRMED_POLICY });
   return <span>{loading ? 'loading' : `${data?.value}:${confirmed ? 'confirmed' : 'unconfirmed'}`}</span>;
 }
 beforeEach(() => {
@@ -321,7 +322,7 @@ test('customer plan and package catalogues render immediately from cache and inv
       return <span>{loading ? 'loading' : data?.value}</span>;
     }
 
-    for (const url of ['/api/customer/service-plan-catalogue', '/api/package-starts/catalogue']) {
+    for (const url of ['/api/customer/service-plan-catalogue', '/api/package-starts/catalogue', '/api/customer/project-categories']) {
       requests.length = 0;
       await act(async () => root.render(<CatalogueView url={url} />));
       await act(async () => sources[sources.length - 1].onmessage({ data: JSON.stringify({ type: 'ready' }) }));
@@ -349,4 +350,32 @@ test('customer plan and package catalogues render immediately from cache and inv
     setResourceIdentity(null);
     global.EventSource = OriginalEventSource;
   }
+});
+
+test('LEAD_CACHE, CLIENT_CACHE, ADMIN_WORKSPACE_CACHE and customer offer-reservations enforce confirmedOnly', async () => {
+  expect(LEAD_CACHE.confirmedOnly).toBe(true);
+  expect(CLIENT_CACHE.confirmedOnly).toBe(true);
+  expect(ADMIN_WORKSPACE_CACHE.confirmedOnly).toBe(true);
+
+  function AdminWorkspaceView() {
+    const { data, loading } = useResource('/api/admin/user-workspace?customerId=c1', undefined, { cache: ADMIN_WORKSPACE_CACHE });
+    return <span>{loading ? 'loading' : data?.value}</span>;
+  }
+  await act(async () => root.render(<AdminWorkspaceView />));
+  await act(async () => reply(requests[0], 'ws-v1'));
+  expect(container.textContent).toBe('ws-v1');
+
+  await act(async () => root.render(null));
+  setFeedConnected(true);
+  await act(async () => root.render(<AdminWorkspaceView />));
+  expect(container.textContent).toBe('ws-v1');
+  expect(requests).toHaveLength(1);
+
+  await act(async () => root.render(null));
+  noteChanges([{ domain: 'invoices' }]);
+  setFeedConnected(true);
+  await act(async () => root.render(<AdminWorkspaceView />));
+  expect(container.textContent).toBe('loading');
+  await act(async () => reply(requests[1], 'ws-v2'));
+  expect(container.textContent).toBe('ws-v2');
 });

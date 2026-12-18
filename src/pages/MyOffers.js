@@ -6,6 +6,7 @@ import DashboardLayout from '../components/DashboardLayout';
 import WorkspacePanel, { WorkspaceColumns } from '../components/WorkspacePanel';
 import Badge from '../components/Badge';
 import GlassButton from '../components/GlassButton';
+import TriangleMazeLoader from '../components/TriangleMazeLoader';
 import { ArrowLeft, CheckCircle2, Clock3, RefreshCw, Tag } from 'lucide-react';
 import { WEBSITE_URL } from '../helpers/brand';
 
@@ -49,7 +50,7 @@ export default function MyOffers() {
           <p className="text-base text-[var(--badge-error-fg)]">{error}</p>
           <GlassButton onClick={() => void refresh()}><RefreshCw size={16} />{rows ? 'Retry' : 'Try again'}</GlassButton>
         </div>}
-        {!rows && !error && <div role="status" className="relative px-5 py-10 text-center text-base text-[var(--text-secondary)] sm:px-6">Loading your offers…</div>}
+        {!rows && !error && <div className="relative py-8"><TriangleMazeLoader label="Loading your offers…" /></div>}
         {rows?.length === 0 && <div className="relative px-5 py-12 text-center sm:px-6">
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border-[length:var(--glass-border-width)] border-[var(--glass-border-strong)] bg-[var(--glass-bg)]"><Tag size={24} aria-hidden="true" /></div>
           <h3 className="mt-4 text-lg font-semibold">You have no reserved offers yet.</h3>

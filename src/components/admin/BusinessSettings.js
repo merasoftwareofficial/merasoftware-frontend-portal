@@ -1,5 +1,8 @@
 'use client';
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
+import { useResource } from '../../hooks/useResource';
+import { ADMIN_SETTINGS_CACHE } from '../../utils/resourceCache';
+import DataSpinner from './DataSpinner';
 import Surface from '../Surface';
 import GlassButton from '../GlassButton';
 
@@ -23,24 +26,30 @@ export default function BusinessSettings({ contactEndpoint, invoiceEndpoint }) {
   const [address, setAddress] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
 
-  async function load() {
-    setLoading(true); setError('');
-    try {
-      const [contact, invoice] = await Promise.all([request(contactEndpoint), request(invoiceEndpoint)]);
-      setContacts(contact); setProfile(invoice); setAddress(invoice.addressLines.join('\n'));
-    } catch (failure) { setError(failure.message); }
-    finally { setLoading(false); }
+  const contactResource = useResource(
+    contactEndpoint,
+    next => setContacts(next || null),
+    { cache: ADMIN_SETTINGS_CACHE }
+  );
+  const invoiceResource = useResource(
+    invoiceEndpoint,
+    next => {
+      if (!next) return;
+      setProfile(next);
+      setAddress((next.addressLines || []).join('\n'));
+    },
+    { cache: ADMIN_SETTINGS_CACHE }
+  );
+
+  const loading = contactResource.loading || invoiceResource.loading;
+  const loadError = error || contactResource.error || invoiceResource.error;
+  function load() {
+    setError('');
+    contactResource.refresh(false);
+    invoiceResource.refresh(false);
   }
-  useEffect(() => {
-    let active = true;
-    Promise.all([request(contactEndpoint), request(invoiceEndpoint)]).then(([contact, invoice]) => {
-      if (active) { setContacts(contact); setProfile(invoice); setAddress(invoice.addressLines.join('\n')); }
-    }).catch(failure => { if (active) setError(failure.message); }).finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
-  }, [contactEndpoint, invoiceEndpoint]);
 
   async function save(event) {
     event.preventDefault(); setError(''); setNotice('');
@@ -78,10 +87,10 @@ export default function BusinessSettings({ contactEndpoint, invoiceEndpoint }) {
 
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-4">
-      {error && (
+      {loadError && (
         <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--danger-border)] bg-[var(--danger-bg)] p-4 text-sm text-[var(--danger-fg)]">
-          <span>{error}</span>
-          {!profile && <GlassButton size="sm" onClick={load}>Retry loading</GlassButton>}
+          <span>{loadError}</span>
+          {(!profile || !contacts) && <GlassButton size="sm" onClick={load}>Retry loading</GlassButton>}
         </div>
       )}
       {notice && (
@@ -92,9 +101,9 @@ export default function BusinessSettings({ contactEndpoint, invoiceEndpoint }) {
 
       <Surface radius="panel" sheen className="overflow-hidden">
         {loading ? (
-          <p role="status" className="relative py-12 text-center text-sm text-[var(--text-muted)]">
-            Loading settings…
-          </p>
+          <div className="relative">
+            <DataSpinner />
+          </div>
         ) : profile && contacts && (
           <form onSubmit={save} className="relative divide-y divide-[var(--glass-border)]">
             <fieldset disabled={busy} className="p-5 sm:p-7">

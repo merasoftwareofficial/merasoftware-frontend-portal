@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import DataSpinner from "./DataSpinner";
 import {
   ArrowLeft,
   Building2,
@@ -4470,7 +4471,7 @@ export default function ClientSetupWorkspacePanel({
               )}
 
               {loadingShareLinks ? (
-                <p className="text-[13px] text-slate-500">Loading recent form links…</p>
+                <DataSpinner label="Loading recent form links…" />
               ) : shareLinksHistory.length > 0 ? (
                 <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
                   <h4 className="mb-2 text-[13px] font-bold text-slate-800">Recent Form Links</h4>

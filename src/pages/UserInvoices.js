@@ -7,6 +7,7 @@ import SummaryApi from '../common';
 import { toast } from 'sonner';
 import CustomerWorkspaceTabs from '../components/CustomerWorkspaceTabs';
 import Badge from '../components/Badge';
+import GlassPageState from '../components/GlassPageState';
 import { getInvoiceStatusText, getInvoicePurposeText, isFreeInvoice, isStatementInvoice, collapseSingleBillOrders, PAYMENT_AWAITING_VERIFICATION_TEXT } from '../helpers/invoicePresentation';
 import { getOrderDisplayName } from '../helpers/orderPresentation';
 
@@ -44,13 +45,10 @@ const UserInvoices = () => {
 
     if (loading) {
         return (
-            <div
-                className="relative min-h-[calc(100vh-4rem)] overflow-hidden px-4 py-6 sm:px-6 sm:py-10 lg:px-8 lg:py-14 flex items-center justify-center"
-            >
+            <div className="relative min-h-[calc(100vh-4rem)] overflow-hidden px-4 py-6 sm:px-6 sm:py-10 lg:px-8 lg:py-14">
                 <div className="pointer-events-none absolute inset-0 bg-[var(--scrim)]" />
-                <div className="relative text-center">
-                    <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-accent-text mx-auto"></div>
-                    <p className="mt-4 text-base text-[var(--text-primary)]">Loading invoices...</p>
+                <div className="relative mx-auto max-w-7xl">
+                    <GlassPageState message="Loading invoices…" />
                 </div>
             </div>
         );

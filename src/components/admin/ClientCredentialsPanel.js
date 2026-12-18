@@ -19,6 +19,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import DataSpinner from "./DataSpinner";
 import { toast } from "sonner";
 import SummaryApi from "../../common";
 import Surface from "../Surface";
@@ -718,9 +719,7 @@ export const ClientCredentialsPanel = ({
         </div>
 
         {loading ? (
-          <div className="rounded-xl border border-slate-200 px-4 py-6 text-center text-xs text-slate-500">
-            Loading saved credentials…
-          </div>
+          <DataSpinner label="Loading saved credentials…" />
         ) : credentials.length === 0 ? (
           <div className="rounded-xl border border-dashed border-slate-200 px-4 py-6 text-center text-sm text-slate-500">
             No extra credentials saved yet. Click <strong>Add Credential</strong> to store the first one.
@@ -993,7 +992,7 @@ export const ClientWorkHistoryPanel = ({ customerId, refreshKey = 0, onNavigate 
       {/* 1-Line Automatic Timeline */}
       <div className="relative mt-4 divide-y divide-[var(--glass-border)] rounded-2xl border border-[var(--glass-border)] bg-[var(--glass-bg-subtle)]">
         {loading ? (
-          <p className="px-4 py-4 text-center text-[13px] text-[var(--text-muted)]">Loading work history…</p>
+          <DataSpinner label="Loading work history…" />
         ) : entries.length === 0 ? (
           <p className="px-4 py-4 text-center text-[13px] text-[var(--text-muted)]">No activity recorded yet.</p>
         ) : (

@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Plus } from "lucide-react";
 import SummaryApi from "../common";
 import AdminPageHeader from "../components/admin/AdminPageHeader";
+import DataSpinner from "../components/admin/DataSpinner";
 import Surface from "../components/Surface";
 import GlassButton from "../components/GlassButton";
 import Badge from "../components/Badge";
@@ -375,7 +376,7 @@ const AdminFeatureProductsPage = () => {
 
           <div className="relative p-3 sm:p-6">
             {loading ? (
-              <p className="py-8 text-center text-sm text-[var(--text-muted)]">Loading features...</p>
+              <DataSpinner label="Loading features..." />
             ) : features.length === 0 ? (
               <p className="py-8 text-center text-sm text-[var(--text-muted)]">No features yet. Click &quot;Add Feature&quot; above.</p>
             ) : (

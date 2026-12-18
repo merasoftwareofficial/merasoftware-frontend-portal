@@ -1,7 +1,8 @@
 import { useResource } from '../hooks/useResource';
 import React, { useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
-import { Users2, Loader2 } from 'lucide-react';
+import { Users2 } from 'lucide-react';
+import TriangleMazeLoader from '../components/TriangleMazeLoader';
 import DashboardLayout from '../components/DashboardLayout';
 import Surface from '../components/Surface';
 import Badge from '../components/Badge';
@@ -47,8 +48,8 @@ const MyReferredLeadsPage = () => {
 
           <Surface tone="subtle" className="mt-6 overflow-hidden">
             {loading ? (
-              <div className="flex items-center justify-center py-16 text-[var(--text-secondary)]">
-                <Loader2 className="animate-spin" size={28} />
+              <div className="py-12">
+                <TriangleMazeLoader label="Loading referrals…" />
               </div>
             ) : leads.length === 0 ? (
               <div className="flex flex-col items-center px-6 py-16 text-center">

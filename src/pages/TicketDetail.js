@@ -7,6 +7,7 @@ import { ArrowLeft, Send, User, Check, X, AlertTriangle } from 'lucide-react';
 import { toast } from 'sonner';
 import SummaryApi from '../common';
 import GlassPageState from '../components/GlassPageState';
+import Spinner from '../components/Spinner';
 import DashboardLayout from '../components/DashboardLayout';
 import Surface from '../components/Surface';
 import Badge from '../components/Badge';
@@ -228,7 +229,7 @@ const TicketDetail = ({ isAdmin = false }) => {
           >
             {closingTicket ? (
               <>
-                <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin mr-2"></div>
+                <Spinner className="mr-2" />
                 <span>Closing...</span>
               </>
             ) : (
@@ -380,7 +381,7 @@ const TicketDetail = ({ isAdmin = false }) => {
                     >
                       {sendingReply ? (
                         <div className="flex items-center">
-                          <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin mr-2"></div>
+                          <Spinner className="mr-2" />
                           <span>Sending...</span>
                         </div>
                       ) : (

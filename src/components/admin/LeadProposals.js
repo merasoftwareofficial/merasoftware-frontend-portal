@@ -6,6 +6,7 @@ import { reviewEmail } from "../../helpers/emailReview";
 import Surface from "../Surface";
 import GlassButton from "../GlassButton";
 import Modal from "../Modal";
+import DataSpinner from "./DataSpinner";
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024; // backend config/uploadLimits.js checks this too
 const inputClass =
@@ -81,7 +82,7 @@ const LeadProposals = ({ lead, loading = false, readOnly, actionsOpen = true, on
     <Surface size="card" radius="panel" sheen>
       <h3 className="text-xs font-bold uppercase tracking-wide text-[var(--text-secondary)]">Proposals</h3>
       {proposals.length === 0 ? (
-        <p className="mt-3 text-xs text-[var(--text-muted)]">{loading ? "Loading..." : "No proposals yet."}</p>
+        loading ? <DataSpinner /> : <p className="mt-3 text-xs text-[var(--text-muted)]">No proposals yet.</p>
       ) : (
         <ul className="mt-3 space-y-2">
           {proposals.map((item) => (

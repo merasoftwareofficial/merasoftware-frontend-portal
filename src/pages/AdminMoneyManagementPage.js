@@ -2,9 +2,9 @@ import { useResource } from '../hooks/useResource';
 import { ADMIN_SETTINGS_CACHE } from '../utils/resourceCache';
 import React, { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Loader2 } from "lucide-react";
 import SummaryApi from "../common";
 import AdminPageHeader from "../components/admin/AdminPageHeader";
+import DataSpinner from "../components/admin/DataSpinner";
 import Surface from "../components/Surface";
 import GlassButton from "../components/GlassButton";
 
@@ -63,9 +63,7 @@ const AdminMoneyManagementPage = () => {
         <Surface radius="panel" sheen className="overflow-hidden">
           <div className="relative p-4 sm:p-6">
             {loading ? (
-              <div className="flex items-center justify-center py-12 text-[var(--text-muted)]">
-                <Loader2 className="animate-spin" size={28} />
-              </div>
+              <DataSpinner />
             ) : (
               <div className="max-w-xl rounded-2xl border border-[var(--glass-border)] bg-[var(--glass-bg-subtle)] p-5 sm:p-6">
                 <h3 className="text-xs font-bold uppercase tracking-[0.12em] text-[var(--text-muted)]">Lead Reference Reward</h3>

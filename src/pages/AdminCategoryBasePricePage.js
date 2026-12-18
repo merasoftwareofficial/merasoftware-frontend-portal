@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Plus } from "lucide-react";
 import { ProjectCategoryDialog } from "../components/admin/ProjectCategoryDialog";
 import AdminPageHeader from "../components/admin/AdminPageHeader";
+import DataSpinner from "../components/admin/DataSpinner";
 import Surface from "../components/Surface";
 import GlassButton from "../components/GlassButton";
 import Badge from "../components/Badge";
@@ -69,7 +70,7 @@ const AdminCategoryBasePricePage = () => {
 
           <div className="relative p-3 sm:p-6">
             {loading ? (
-              <p className="py-8 text-center text-sm text-[var(--text-muted)]">Loading categories...</p>
+              <DataSpinner label="Loading categories..." />
             ) : error ? (
               <div role="alert" className="space-y-3 rounded-2xl border border-[var(--danger-border)] bg-[var(--danger-bg)] p-4 text-sm text-[var(--danger-fg)]">
                 <p>{error}</p>

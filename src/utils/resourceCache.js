@@ -8,12 +8,17 @@ const MAX_ENTRIES = 50;
 
 // Which live-feed domains can change each answer. Send message's block reads leads, clients and the
 // WhatsApp queue, so any change in those re-checks every lead screen. A client's "Updated" reads tickets.
-export const LEAD_CACHE = { domains: ['leads', 'users', 'communication'] };
-export const CLIENT_CACHE = { domains: ['clients', 'users', 'leads', 'tickets', 'orders'] };
+export const LEAD_CACHE = { domains: ['leads', 'users', 'communication'], confirmedOnly: true };
+export const CLIENT_CACHE = { domains: ['clients', 'users', 'leads', 'tickets', 'orders'], confirmedOnly: true };
 export const DASHBOARD_CACHE = { domains: ['users', 'orders'], confirmedOnly: true };
 export const ADMIN_CATALOG_CACHE = { domains: ['catalog'], confirmedOnly: true };
 export const ADMIN_SETTINGS_CACHE = { domains: ['settings'], confirmedOnly: true };
 export const ADMIN_TRASH_CACHE = { domains: ['users', 'leads', 'orders', 'catalog'], confirmedOnly: true };
+export const ADMIN_WORKSPACE_CACHE = { domains: ['users', 'orders', 'invoices', 'payments', 'tickets', 'updates', 'leads'], confirmedOnly: true };
+export const ADMIN_CLIENT_META_CACHE = { domains: ['users'], confirmedOnly: true };
+export const ADMIN_ORDER_DETAIL_CACHE = { domains: ['orders', 'payments', 'invoices', 'updates', 'catalog', 'users', 'uploads', 'offers'], confirmedOnly: true };
+export const ADMIN_UPLOADS_CACHE = { domains: ['uploads', 'updates', 'orders'], confirmedOnly: true };
+export const ADMIN_PAYMENT_RECORD_CACHE = { domains: ['orders', 'payments', 'invoices', 'users', 'catalog'], confirmedOnly: true };
 
 // Only endpoints with audited, owner-scoped reads opt in. Policy identity stays stable
 // across renders; URL and query parameters remain part of the cache key.
@@ -29,6 +34,8 @@ const CUSTOMER_POLICIES = {
   walletHistory: { domains: ['wallet', 'payments', 'users', 'orders', 'catalog'], confirmedOnly: true },
   planCatalogue: { domains: ['catalog'], confirmedOnly: true },
   packageCatalogue: { domains: ['catalog'], confirmedOnly: true },
+  offerReservations: { domains: ['offers', 'orders', 'payments'], confirmedOnly: true },
+  projectCategories: { domains: ['catalog'], confirmedOnly: true },
 };
 export function customerCachePolicy(scope, url) {
   let identity;
@@ -48,6 +55,8 @@ export function customerCachePolicy(scope, url) {
   if (/\/orders\/[^/]+\/uploads$/.test(path)) return CUSTOMER_POLICIES.uploads;
   if (/\/customer\/service-plan-catalogue$/.test(path)) return CUSTOMER_POLICIES.planCatalogue;
   if (/\/package-starts\/catalogue$/.test(path)) return CUSTOMER_POLICIES.packageCatalogue;
+  if (/\/offer-reservations$/.test(path)) return CUSTOMER_POLICIES.offerReservations;
+  if (/\/customer\/project-categories$/.test(path)) return CUSTOMER_POLICIES.projectCategories;
   return undefined;
 }
 

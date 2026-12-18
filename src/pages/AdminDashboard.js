@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { ArrowRight, BarChart3, Clock3, Layers3, Loader2, RefreshCw, Users } from "lucide-react";
+import { ArrowRight, BarChart3, Clock3, Layers3, RefreshCw, Users } from "lucide-react";
+import Spinner from "../components/Spinner";
 import { useResource } from '../hooks/useResource';
 import { DASHBOARD_CACHE } from '../utils/resourceCache';
 import SummaryApi from "../common";
@@ -32,7 +33,7 @@ const AdminDashboard = () => {
   const recentClients = summary?.recentClients || [];
 
   // A count not yet known must not read as 0.
-  const count = (value) => (loading ? <Loader2 size={22} aria-label="Loading" className="animate-spin text-accent-text" /> : value);
+  const count = (value) => (loading ? <Spinner size="inline" className="h-5 w-5 portal-spinner--accent" /> : value);
 
   return (
     <div className="relative min-h-[calc(100vh-4rem)] overflow-hidden px-4 py-5 sm:px-6 sm:py-8 lg:px-8">

@@ -1,6 +1,12 @@
 import { getResourceScope } from '../utils/resourceClient';
 import RejectionReasonPicker from '../components/RejectionReasonPicker';
 import { useResource } from '../hooks/useResource';
+import {
+  ADMIN_CLIENT_META_CACHE,
+  ADMIN_ORDER_DETAIL_CACHE,
+  ADMIN_UPLOADS_CACHE,
+  ADMIN_WORKSPACE_CACHE,
+} from '../utils/resourceCache';
 import { useListScroll } from '../hooks/useListScroll';
 import { buildCycleInstallmentPreview, buildInstallmentPreview, buildAdvanceInstallmentPreview, installmentName } from '../helpers/projectInstallments';
 import { CYCLE_MONTHS, CYCLE_WORDS, defaultMonthlyChoice, packageChoiceText } from '../helpers/packageChoice';
@@ -769,8 +775,8 @@ const AdminClientWorkspace = () => {
     });
   };
 
-  const projectResource = useResource(activeProjectId ? `${SummaryApi.orderDetails.url}/${activeProjectId}` : null, next => setActiveProject(next || null), { revision: activeProjectRefreshKey });
-  const planResource = useResource(activePlanId ? `${SummaryApi.orderDetails.url}/${activePlanId}` : null, next => setActivePlan(next || null), { revision: activePlanRefreshKey });
+  const projectResource = useResource(activeProjectId ? `${SummaryApi.orderDetails.url}/${activeProjectId}` : null, next => setActiveProject(next || null), { revision: activeProjectRefreshKey, cache: ADMIN_ORDER_DETAIL_CACHE });
+  const planResource = useResource(activePlanId ? `${SummaryApi.orderDetails.url}/${activePlanId}` : null, next => setActivePlan(next || null), { revision: activePlanRefreshKey, cache: ADMIN_ORDER_DETAIL_CACHE });
   const activeProjectLoading = projectResource.loading;
   const activeProjectError = projectResource.error;
   const activePlanLoading = planResource.loading;
@@ -1255,9 +1261,9 @@ const AdminClientWorkspace = () => {
     stepBackOrReplace(paymentGroupTab());
   };
 
-  const accessResource = useResource(activeTab === 'overview' && customerId ? `${SummaryApi.clientCredentials.url}/${customerId}/credentials` : null, setAccessData);
+  const accessResource = useResource(activeTab === 'overview' && customerId ? `${SummaryApi.clientCredentials.url}/${customerId}/credentials` : null, setAccessData, { cache: ADMIN_CLIENT_META_CACHE });
   const { loading: accessLoading, error: accessError, refresh: loadAccessData } = accessResource;
-  const documentsResource = useResource(activeTab === 'overview' && customerId ? `${SummaryApi.adminClientDocuments.url}/${customerId}/documents` : null, next => setDocumentsList(next?.documents || []));
+  const documentsResource = useResource(activeTab === 'overview' && customerId ? `${SummaryApi.adminClientDocuments.url}/${customerId}/documents` : null, next => setDocumentsList(next?.documents || []), { cache: ADMIN_CLIENT_META_CACHE });
   const { loading: documentsLoading, error: documentsError, refresh: loadDocuments } = documentsResource;
 
   const linkOwner = useRef(customerId); linkOwner.current = customerId;
@@ -1341,7 +1347,7 @@ const AdminClientWorkspace = () => {
   // A project reads its uploads only when Uploaded Data opens: its button's count arrives with the
   // project's own record.
   const openOrderId = activePlanId || (activeProjectView === "uploads" ? activeProjectId : null);
-  const { loading: submissionsLoading, error: submissionsError } = useResource(openOrderId ? `${SummaryApi.orderUploads.url}/${openOrderId}/uploads` : null, next => setSubmissions(next || []), { revision: uploadsRefreshKey });
+  const { loading: submissionsLoading, error: submissionsError } = useResource(openOrderId ? `${SummaryApi.orderUploads.url}/${openOrderId}/uploads` : null, next => setSubmissions(next || []), { revision: uploadsRefreshKey, cache: ADMIN_UPLOADS_CACHE });
   useEffect(() => { setSubmissions([]); }, [openOrderId]);
 
   // Plan uploads only (the backend refuses others): In progress / Done / Rejected with the note
@@ -1489,7 +1495,7 @@ const AdminClientWorkspace = () => {
   const workspaceResource = useResource(customerId ? `${SummaryApi.adminUserWorkspace.url}?customerId=${customerId}` : null, workspaceData => {
     setCustomer(workspaceData.customer || fallbackClient || null);
     setAllData({ orders: workspaceData.orders || [], renewals: workspaceData.renewals || [], transactions: workspaceData.transactions || [], invoices: workspaceData.invoices || [], updates: workspaceData.updates || [], plans: workspaceData.plans || [], summary: workspaceData.summary || null });
-  }, { revision: workspaceRefreshKey });
+  }, { revision: workspaceRefreshKey, cache: ADMIN_WORKSPACE_CACHE });
   const dataLoading = workspaceResource.loading;
   useListScroll(!dataLoading);
 
@@ -3555,7 +3561,7 @@ const PaymentOrderHistorySubpage = ({ customerId, orderId, onBack, embedded = fa
   const [finalInvoiceAction, setFinalInvoiceAction] = useState("");
   const isGeneralPayments = orderId === "general";
 
-  const paymentResource = useResource(`${SummaryApi.adminUserWorkspace.url}?${new URLSearchParams({ customerId, orderId })}`, next => setWorkspace(next || null), { revision: reloadKey });
+  const paymentResource = useResource(`${SummaryApi.adminUserWorkspace.url}?${new URLSearchParams({ customerId, orderId })}`, next => setWorkspace(next || null), { revision: reloadKey, cache: ADMIN_WORKSPACE_CACHE });
   useEffect(() => { setLoading(paymentResource.loading); setError(paymentResource.error); }, [paymentResource.loading, paymentResource.error]);
 
   const { order, finalInvoice, transactions, paymentGroups, serviceName, pendingRecords, initialProjectInvoiceId } = useMemo(() => {
