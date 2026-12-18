@@ -37,14 +37,6 @@ const SummaryApi = {
        url : `${backendDomain}/api/signin`,
         method: "post"
     },
-    guestLogin: {
-        url: `${backendDomain}/api/guest-login`,
-        method: "post"
-    },
-    guestDummyWalletCredit: {
-        url: `${backendDomain}/api/guest/demo-wallet-credit`,
-        method: "post"
-    },
     customerSignIn: {
        url: `${backendDomain}/api/auth/customer/login`,
        method: "post"
@@ -260,25 +252,9 @@ const SummaryApi = {
       url : `${backendDomain}/api/update-project-link`,
       method: "post"
     },
-    guestSlides: {
-        url: `${backendDomain}/api/get-guest-slides`,
-        method: "get"
-      },
       userWelcome: {
         url: `${backendDomain}/api/get-user-welcome`,
         method: "get"
-      },
-      uploadGuestSlides: {
-        url: `${backendDomain}/api/upload-guest-slides`,
-        method: "post"
-      },
-      updateGuestSlides:{
-        url : `${backendDomain}/api/update-guest-slides`,
-        method: "post"
-      },
-      deleteGuestSlides: {
-        url: `${backendDomain}/api/delete-guest-slides`,
-        method: "delete"
       },
       uploadUserWelcome: {
         url: `${backendDomain}/api/upload-user-welcome`,

@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { ChevronDown, HelpCircle, Wallet } from "lucide-react";
+import { ChevronDown, Wallet } from "lucide-react";
 
 import ThemeSwitch from "./ThemeSwitch";
 import BrandLogo from "./BrandLogo";
@@ -19,7 +19,6 @@ const PortalHeader = ({ user, dashboardTo = "/dashboard", onLogout, showProfileL
   const menuRef = useRef(null);
   const location = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
-  const [demoInfoOpen, setDemoInfoOpen] = useState(false);
   const userInitial = (user?.name || "A").trim().charAt(0).toUpperCase();
 
   // Only the customer portal passes showThemeSwitch; the admin panel passes
@@ -48,57 +47,6 @@ const PortalHeader = ({ user, dashboardTo = "/dashboard", onLogout, showProfileL
       <div className={`mx-auto flex h-16 max-w-[120rem] items-center justify-between ${themed ? "gap-1.5 px-3 sm:gap-6 sm:px-6 lg:px-8" : "gap-6 px-4 sm:px-6 lg:px-8"}`}>
         {/* Opens the website's homepage, exactly like the website's own admin panel logo. */}
         <BrandLogo onDark={logoOnDark} />
-
-        {user?.isGuest ? (
-          <>
-            <span className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide sm:hidden ${c(
-              "border border-purple-400/50 bg-purple-500/20 text-purple-100",
-              "badge badge-pending"
-            )}`}>
-              Demo
-            </span>
-            <div
-              className="relative hidden shrink-0 sm:block"
-              onMouseEnter={() => setDemoInfoOpen(true)}
-              onMouseLeave={() => setDemoInfoOpen(false)}
-            >
-            <span className={`inline-flex items-center gap-2 px-4 py-1.5 text-sm font-bold uppercase tracking-wide ${c(
-              "rounded-full border border-purple-400/50 bg-purple-500/20 text-purple-100 shadow-[0_0_16px_rgba(168,85,247,0.35)]",
-              "badge badge-pending"
-            )}`}>
-              <span className={`h-2 w-2 animate-pulse rounded-full ${c("bg-purple-300", "bg-[var(--badge-pending-fg)]")}`} />
-              Demo Mode
-            </span>
-
-            <button
-              type="button"
-              onClick={() => setDemoInfoOpen((open) => !open)}
-              aria-label="What is Demo Mode?"
-              className={`absolute -right-2.5 -top-2.5 flex h-6 w-6 items-center justify-center rounded-full border-2 transition ${c(
-                "border-slate-950 bg-slate-900 text-yellow-300 hover:text-yellow-200",
-                "border-[var(--menu-bg)] bg-[var(--menu-bg)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-              )}`}
-            >
-              <HelpCircle size={17} />
-            </button>
-
-            {demoInfoOpen ? (
-              <div className={`absolute left-1/2 top-11 z-50 w-72 -translate-x-1/2 rounded-2xl border p-4 text-left shadow-xl ${c(
-                "border-yellow-400/30 bg-slate-900",
-                "border-[var(--glass-border)] bg-[var(--menu-bg)]"
-              )}`}>
-                <p className={`text-sm font-semibold ${c("text-white", "text-[var(--text-primary)]")}`}>You're in a Guest Demo Account</p>
-                <p className={`mt-1.5 text-xs leading-relaxed ${c("text-slate-300", "text-[var(--text-secondary)]")}`}>
-                  This is a temporary account with ₹50,000 of demo wallet money so you can explore
-                  the full portal — create a project, buy a service, pay invoices — with no real
-                  money and no approval needed. It's automatically cleared after 24 hours of
-                  inactivity.
-                </p>
-              </div>
-            ) : null}
-          </div>
-          </>
-        ) : null}
 
         {links.length > 0 ? (
           <nav className="hidden flex-1 items-center justify-center gap-1 overflow-x-auto lg:flex" aria-label="Primary navigation">
@@ -177,14 +125,6 @@ const PortalHeader = ({ user, dashboardTo = "/dashboard", onLogout, showProfileL
               <div className={`border-b px-3 py-2 ${c("border-white/10", "border-[var(--glass-border)]")}`}>
                 <div className="flex items-center gap-2">
                   <p className={`truncate text-sm font-semibold ${c("text-white", "text-[var(--text-primary)]")}`}>{user.name || "Account"}</p>
-                  {user.isGuest ? (
-                    <span className={`shrink-0 px-2 py-0.5 text-[10px] font-semibold ${c(
-                      "rounded-full bg-purple-500/20 text-purple-200",
-                      "badge badge-neutral"
-                    )}`}>
-                      Guest
-                    </span>
-                  ) : null}
                 </div>
                 <p className={`truncate text-xs ${c("text-slate-400", "text-[var(--text-muted)]")}`}>{user.email || ""}</p>
               </div>

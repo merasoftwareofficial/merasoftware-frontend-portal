@@ -100,18 +100,11 @@ const DashboardLayout = ({ children, user, walletBalance, cartCount, isLoading, 
     try {
       setIsLoggingOut(true);
       
-      // 1. Save guest slides before logout
-      const guestSlides = StorageService.getGuestSlides();
-      if (guestSlides && guestSlides.length > 0) {
-        try {
-          // Store in multiple locations for backup
-          sessionStorage.setItem('sessionGuestSlides', JSON.stringify(guestSlides));
-          localStorage.setItem('preservedGuestSlides', JSON.stringify(guestSlides));
-          localStorage.setItem('guestSlides', JSON.stringify(guestSlides)); 
-          localStorage.setItem('lastLogoutTimestamp', Date.now().toString());
-        } catch (backupError) {
-          console.error('Failed to backup slides:', backupError);
-        }
+      // 1. Record logout timestamp
+      try {
+        localStorage.setItem('lastLogoutTimestamp', Date.now().toString());
+      } catch (backupError) {
+        console.error('Failed to record logout timestamp:', backupError);
       }
 
       // 2. Call logout API if online
@@ -133,19 +126,7 @@ const DashboardLayout = ({ children, user, walletBalance, cartCount, isLoading, 
       // 4. Clear user data from localStorage
       StorageService.clearUserData();
       
-      // 5. Verify guest slides are preserved
-      const preserved = localStorage.getItem('preservedGuestSlides');
-      const sessionBackup = sessionStorage.getItem('sessionGuestSlides');
-      
-      if (!localStorage.getItem('guestSlides')) {
-        if (preserved) {
-          localStorage.setItem('guestSlides', preserved);
-        } else if (sessionBackup) {
-          localStorage.setItem('guestSlides', sessionBackup);
-        }
-      }
-      
-      // 6. Close popup first
+      // 5. Close popup first
       setShowLogoutConfirmation(false);
       
       // 7. Dispatch logout action

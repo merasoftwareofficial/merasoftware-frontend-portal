@@ -2,7 +2,6 @@ const STORAGE_KEYS = {
   USER_DETAILS: 'userDetails',
   WALLET_BALANCE: 'walletBalance',
   CART_COUNT: 'cartCount',
-  GUEST_SLIDES: 'guestSlides',
   USER_ORDERS: 'userOrders',
   USER_WELCOME: 'userWelcome',
   PRODUCTS_DATA: 'productsData',
@@ -88,9 +87,6 @@ const StorageService = {
 
   clearUserData: () => {
     try {
-      // First backup guest slides
-      const guestSlides = StorageService.getGuestSlides();
-      
       // Clear only user-specific data
       localStorage.removeItem(STORAGE_KEYS.USER_DETAILS);
       localStorage.removeItem(STORAGE_KEYS.WALLET_BALANCE);
@@ -102,12 +98,6 @@ const StorageService = {
           localStorage.removeItem(key);
         }
       });
-      
-      // Restore guest slides if they existed
-      if (guestSlides && guestSlides.length > 0) {
-        console.log('Restoring guest slides after user data clear');
-        StorageService.setGuestSlides(guestSlides);
-      }
     } catch (error) {
       console.error('Error clearing user data:', error);
     }
@@ -116,88 +106,15 @@ const StorageService = {
   // Logout ke time clear karne ke liye
   clearAll: () => {
     try {
-      // First save guest slides
-      const guestSlides = StorageService.getGuestSlides();
-      const savedSlides = guestSlides ? {
-        data: guestSlides,
-        timestamp: new Date().toISOString()
-      } : null;
-  
       // Clear all localStorage items except theme/language
       const keysToKeep = ['theme', 'language'];
       Object.values(STORAGE_KEYS).forEach(key => {
-        if (!keysToKeep.includes(key) && key !== STORAGE_KEYS.GUEST_SLIDES) {
+        if (!keysToKeep.includes(key)) {
           localStorage.removeItem(key);
         }
       });
-  
-      // Restore guest slides if they existed
-      if (savedSlides) {
-        localStorage.setItem(STORAGE_KEYS.GUEST_SLIDES, JSON.stringify(savedSlides));
-        // Also keep in sessionStorage as backup
-        sessionStorage.setItem(STORAGE_KEYS.GUEST_SLIDES, JSON.stringify(savedSlides));
-      }
     } catch (error) {
       console.error('Error in clearAll:', error);
-    }
-  },
-
-  // Guest Slides ke liye
-  setGuestSlides: (slides) => {
-    try {
-      // Ensure slides is a plain array
-      const slidesArray = Array.isArray(slides) ? slides : 
-                        (slides.data && Array.isArray(slides.data) ? slides.data : null);
-                        
-      if (!slidesArray) {
-        console.error('Invalid slides format for storage:', slides);
-        return;
-      }
-      
-      // Store consistently as plain array
-      localStorage.setItem(STORAGE_KEYS.GUEST_SLIDES, JSON.stringify(slidesArray));
-      
-      // Also store in sessionStorage as backup with the same format
-      sessionStorage.setItem(STORAGE_KEYS.GUEST_SLIDES, JSON.stringify(slidesArray));
-    } catch (error) {
-      console.error('Error storing guest slides:', error);
-    }
-  },
-
-  getGuestSlides: () => {
-    try {
-      // First try localStorage
-      let slides = localStorage.getItem(STORAGE_KEYS.GUEST_SLIDES);
-      
-      // If not in localStorage, try sessionStorage as fallback
-      if (!slides) {
-        slides = sessionStorage.getItem(STORAGE_KEYS.GUEST_SLIDES);
-        // If found in sessionStorage, restore to localStorage
-        if (slides) {
-          localStorage.setItem(STORAGE_KEYS.GUEST_SLIDES, slides);
-        }
-      }
-      
-      if (slides) {
-        const parsed = JSON.parse(slides);
-        // Handle different possible formats
-        if (Array.isArray(parsed)) {
-          return parsed;
-        } else if (parsed.data && Array.isArray(parsed.data)) {
-          return parsed.data;
-        } else if (typeof parsed === 'object') {
-          // Try to find an array in the object
-          for (const key in parsed) {
-            if (Array.isArray(parsed[key]) && parsed[key].length > 0) {
-              return parsed[key];
-            }
-          }
-        }
-      }
-      return null;
-    } catch (error) {
-      console.error('Error getting guest slides:', error);
-      return null;
     }
   },
 

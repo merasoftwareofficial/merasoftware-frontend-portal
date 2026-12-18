@@ -206,14 +206,6 @@ const CustomerDashboard = () => {
 
         <div className="relative mx-auto max-w-7xl">
           {(orderError || referralError || context?.walletError) && <p role="alert" className="mb-4 rounded-xl bg-[var(--glass-bg)] p-3 text-sm text-[var(--text-primary)]">Some information could not be refreshed and may be out of date. Please try again.</p>}
-          {user?.isGuest ? (
-            <div className="badge mx-auto mb-4 flex max-w-2xl items-center justify-center gap-2 badge-pending rounded-2xl px-3.5 py-2 text-center sm:mb-6 sm:px-4 sm:py-2.5">
-              <span className="h-2 w-2 shrink-0 rounded-full bg-[var(--badge-pending-fg)]" />
-              <p className="text-xs font-medium sm:text-sm">
-                You're exploring a <span className="font-bold">Guest Demo Account</span> with ₹50,000 demo wallet money. Nothing here is real, and this account is cleared after 24 hours of inactivity.
-              </p>
-            </div>
-          ) : null}
 
           <div className="sm:hidden">
             <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">

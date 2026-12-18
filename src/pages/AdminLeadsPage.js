@@ -57,8 +57,6 @@ const AdminLeadsPage = () => {
   const setSearchTerm = value => setFilter("q", value);
   const sort = parseSort(searchParams.get("sort"), sortColumns);
   const sortByColumn = key => setFilter("sort", nextSort(sort, sortColumns.find(column => column.key === key)), DEFAULT_SORT);
-  const sourceFilter = searchParams.get("source") || "all";
-  const setSourceFilter = value => setFilter("source", value, "all");
   const statusFilter = searchParams.get("status") || "all";
   const behaviourFilter = searchParams.get("behaviour") || "all";
   const setBehaviourFilter = value => setFilter("behaviour", value, "all");
@@ -372,12 +370,6 @@ const AdminLeadsPage = () => {
     const query = searchTerm.trim().toLowerCase();
     let result = leads;
 
-    if (sourceFilter === "guest") {
-      result = result.filter((lead) => lead.source === "guest");
-    } else if (sourceFilter === "normal") {
-      result = result.filter((lead) => lead.source !== "guest");
-    }
-
     if (statusFilter !== "all") {
       result = result.filter((lead) => lead.status === statusFilter);
     }
@@ -403,17 +395,13 @@ const AdminLeadsPage = () => {
 
     return sortRows(result, sort, sortColumns);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `sort` is rebuilt from these two strings each render.
-  }, [behaviourFilter, leads, offerSubscribedOnly, proposalSentOnly, searchTerm, sort.key, sort.direction, sourceFilter, statusFilter]);
-
-  const sourceFilterOptions = [
-    { value: "all", label: "All" },
-    { value: "normal", label: "Normal" },
-    { value: "guest", label: "Guest" },
-  ];
+  }, [behaviourFilter, leads, offerSubscribedOnly, proposalSentOnly, searchTerm, sort.key, sort.direction, statusFilter]);
 
   const statusFilterOptions = [
     { value: "all", label: "All" },
-    ...LEAD_STATUSES.map((status) => ({ value: status, label: leadStatusLabel(status) })),
+    ...LEAD_STATUSES
+      .filter((status) => !["Active", "Lazy", "Tough"].includes(status))
+      .map((status) => ({ value: status, label: leadStatusLabel(status) })),
   ];
 
   const filterPillClass = (isActive) => [
@@ -499,19 +487,6 @@ const AdminLeadsPage = () => {
               </div>
 
               <div className="mt-3 flex flex-wrap gap-2">
-                {sourceFilterOptions.map((option) => (
-                  <button
-                    key={option.value}
-                    type="button"
-                    onClick={() => setSourceFilter(option.value)}
-                    className={filterPillClass(sourceFilter === option.value)}
-                  >
-                    {option.label}
-                  </button>
-                ))}
-
-                <span className="mx-1 hidden w-px self-stretch bg-[var(--glass-border)] sm:block" aria-hidden="true" />
-
                 {statusFilterOptions.map((rawOption) => {
                   const option = rawOption.value === "Won" ? { ...rawOption, label: "Clients" } : rawOption;
                   return (
@@ -629,11 +604,7 @@ const AdminLeadsPage = () => {
                   ) : null}
                 </div>
                 <div className="col-span-6 lg:col-span-1 lg:flex lg:items-center">
-                  {lead.source === "guest" ? (
-                    <Badge tone="pending" size="sm">Guest</Badge>
-                  ) : (
-                    <p className="truncate text-xs text-[var(--text-secondary)] sm:text-sm">{lead.source || "—"}</p>
-                  )}
+                  <p className="truncate text-xs text-[var(--text-secondary)] sm:text-sm">{lead.source || "—"}</p>
                 </div>
                 <div className="col-span-6 lg:col-span-2 lg:flex lg:items-center">
                   <AdminDateTime value={lead.createdAt} />

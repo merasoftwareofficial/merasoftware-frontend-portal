@@ -8,9 +8,7 @@ const AdminDeleteWelcomeContent = ({ contentId, contentType, onClose, fetchData 
         try {
             // Choose the appropriate API endpoint based on content type
             let url;
-            if (contentType === 'guestSlide') {
-                url = `${SummaryApi.deleteGuestSlides.url}/${contentId}`;
-            } else if (contentType === 'userWelcome') {
+            if (contentType === 'userWelcome') {
                 url = `${SummaryApi.deleteUserWelcome.url}/${contentId}`;
             } else {
                 toast.error('Invalid content type');

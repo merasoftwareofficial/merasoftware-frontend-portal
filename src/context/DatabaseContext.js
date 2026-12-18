@@ -33,79 +33,9 @@ export function DatabaseProvider({ children }) {
     };
   }, []);
 
-  const preserveGuestSlidesOnStartup = () => {
-    console.log('Preserving guest slides during initialization');
-    try {
-      // Check all possible sources with improved format handling
-      const sources = [
-        { key: 'guestSlides', storage: localStorage },
-        { key: 'preservedGuestSlides', storage: localStorage },
-        { key: 'sessionGuestSlides', storage: sessionStorage },
-        { key: `${LS_PREFIX}apiCache_guest_slides`, storage: localStorage }
-      ];
-      
-      // Find first valid data source with proper format handling
-      let bestSlides = null;
-      
-      for (const source of sources) {
-        try {
-          const data = source.storage.getItem(source.key);
-          if (data) {
-            let parsedData;
-            try {
-              parsedData = JSON.parse(data);
-            } catch (parseError) {
-              console.error(`Error parsing ${source.key}:`, parseError);
-              continue;
-            }
-            
-            // Handle all possible formats
-            const slides = Array.isArray(parsedData) ? parsedData : 
-                         (parsedData.data && Array.isArray(parsedData.data) ? parsedData.data : null);
-            
-            if (slides && slides.length > 0) {
-              console.log(`Found guest slides in ${source.key}, count:`, slides.length);
-              
-              // Keep the one with most items if multiple sources found
-              if (!bestSlides || slides.length > bestSlides.length) {
-                bestSlides = slides;
-              }
-            }
-          }
-        } catch (e) {
-          console.error(`Error reading from ${source.key}:`, e);
-        }
-      }
-      
-      // If we found data, ensure it's saved to all standard locations
-      if (bestSlides && bestSlides.length > 0) {
-        console.log('Saving best guest slides to all locations, count:', bestSlides.length);
-        
-        // Always save as plain arrays for consistency
-        localStorage.setItem('guestSlides', JSON.stringify(bestSlides));
-        sessionStorage.setItem('sessionGuestSlides', JSON.stringify(bestSlides));
-        
-        // Also save in IndexedDB format
-        localStorage.setItem(`${LS_PREFIX}apiCache_guest_slides`, JSON.stringify({
-          storeName: 'apiCache',
-          key: 'guest_slides',
-          data: bestSlides,
-          priority: 'high',
-          timestamp: new Date().toISOString()
-        }));
-      }
-    } catch (error) {
-      console.error('Error preserving guest slides on startup:', error);
-    }
-  };
-
   useEffect(() => {
     const initDB = async () => {
       try {
-
-        // First, preserve guest slides before anything else
-      preserveGuestSlidesOnStartup();
-
         const database = await openDB(DB_NAME, DB_VERSION, {
           upgrade(db, oldVersion, newVersion) {
             // Delete existing stores if they exist
@@ -227,37 +157,6 @@ export function DatabaseProvider({ children }) {
 
     clearAll: async () => {
       try {
-        // 1. First collect ALL guest slides data from multiple sources
-        let bestGuestSlides = null;
-        const backupSources = [
-          { key: 'guestSlides', storage: localStorage },
-          { key: 'preservedGuestSlides', storage: localStorage },
-          { key: 'sessionGuestSlides', storage: sessionStorage },
-          { key: `${LS_PREFIX}apiCache_guest_slides`, storage: localStorage }
-        ];
-        
-        // Find best available slides from all sources
-        for (const source of backupSources) {
-          try {
-            const data = source.storage.getItem(source.key);
-            if (data) {
-              const parsed = JSON.parse(data);
-              // Handle all possible formats consistently
-              const slides = Array.isArray(parsed) ? parsed : 
-                            (parsed.data && Array.isArray(parsed.data) ? parsed.data : null);
-              
-              if (slides && slides.length > 0) {
-                console.log(`Found slides in ${source.key}, count:`, slides.length);
-                if (!bestGuestSlides || slides.length > bestGuestSlides.length) {
-                  bestGuestSlides = slides;
-                }
-              }
-            }
-          } catch (e) {
-            console.error(`Error reading from ${source.key}:`, e);
-          }
-        }
-        
         // Important persistent data to preserve
         const persistentData = {
           theme: localStorage.getItem('theme'),
@@ -265,33 +164,15 @@ export function DatabaseProvider({ children }) {
           lastLogoutTimestamp: localStorage.getItem('lastLogoutTimestamp')
         };
     
-        // 2. Clear localStorage except for preserved keys
-        const keysToKeep = ['theme', 'accent', 'language', 'lastLogoutTimestamp', 'preservedGuestSlides'];
+        // Clear localStorage except for preserved keys
+        const keysToKeep = ['theme', 'accent', 'language', 'lastLogoutTimestamp'];
         Object.keys(localStorage)
           .filter(key => !keysToKeep.includes(key))
           .forEach(key => {
             localStorage.removeItem(key);
           });
     
-        // 3. Restore guest slides using best available data
-        if (bestGuestSlides && bestGuestSlides.length > 0) {
-          console.log('Restoring guest slides after cache clear, count:', bestGuestSlides.length);
-          
-          // Save to all relevant locations consistently as arrays
-          localStorage.setItem('guestSlides', JSON.stringify(bestGuestSlides));
-          sessionStorage.setItem('sessionGuestSlides', JSON.stringify(bestGuestSlides));
-          
-          // Also save to hybridCache format
-          localStorage.setItem(`${LS_PREFIX}apiCache_guest_slides`, JSON.stringify({
-            storeName: 'apiCache',
-            key: 'guest_slides',
-            data: bestGuestSlides,
-            priority: 'high',
-            timestamp: new Date().toISOString()
-          }));
-        }
-        
-        // 4. Restore other persistent settings
+        // Restore persistent settings
         if (persistentData.theme) localStorage.setItem('theme', persistentData.theme);
         if (persistentData.language) localStorage.setItem('language', persistentData.language);
         if (persistentData.lastLogoutTimestamp) {
