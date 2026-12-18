@@ -2,6 +2,9 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import SummaryApi from '../../common';
 import { packageChoiceText } from '../../helpers/packageChoice';
+import Surface from '../Surface';
+import Badge from '../Badge';
+import GlassButton from '../GlassButton';
 
 // Admin view of one customer's offer reservations: extend a deadline, or force-apply the saved
 // reserved price to a project. The backend re-checks every rule; this screen only collects input.
@@ -50,14 +53,14 @@ function ExtendForm({ row, onDone }) {
     } catch (error) { toast.error(error.message); } finally { setBusy(false); }
   };
   return (
-    <form onSubmit={submit} className="mt-3 space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3">
-      <label className="block text-sm font-medium text-slate-700">New payment deadline
-        <input type="datetime-local" value={until} onChange={event => setUntil(event.target.value)} required className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm" />
+    <form onSubmit={submit} className="mt-3 space-y-2.5 rounded-xl border border-[var(--glass-border)] bg-[var(--glass-bg-subtle)] p-3">
+      <label className="block text-sm font-medium text-[var(--text-primary)]">New payment deadline
+        <input type="datetime-local" value={until} onChange={event => setUntil(event.target.value)} required className="mt-1 w-full rounded-xl border border-[var(--glass-border)] bg-[var(--glass-bg)] px-3 py-2 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--glass-border-strong)]" />
       </label>
-      <label className="block text-sm font-medium text-slate-700">Reason (kept in audit history)
-        <textarea value={reason} onChange={event => setReason(event.target.value)} required maxLength={300} rows={2} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm" />
+      <label className="block text-sm font-medium text-[var(--text-primary)]">Reason (kept in audit history)
+        <textarea value={reason} onChange={event => setReason(event.target.value)} required maxLength={300} rows={2} className="mt-1 w-full rounded-xl border border-[var(--glass-border)] bg-[var(--glass-bg)] px-3 py-2 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--glass-border-strong)]" />
       </label>
-      <button type="submit" disabled={busy || !reason.trim()} className="rounded-lg bg-slate-900 px-3.5 py-2 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-50">{busy ? 'Saving…' : 'Extend reservation'}</button>
+      <GlassButton type="submit" variant="primary" size="sm" disabled={busy || !reason.trim()} className="disabled:opacity-50">{busy ? 'Saving…' : 'Extend reservation'}</GlassButton>
     </form>
   );
 }
@@ -85,32 +88,32 @@ function ForceApplyForm({ row, projects, fixedProjectId = '', onDone }) {
     } catch (error) { toast.error(error.message); setPreview(null); } finally { setBusy(false); }
   };
   return (
-    <div className="mt-3 space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3">
+    <div className="mt-3 space-y-2.5 rounded-xl border border-[var(--glass-border)] bg-[var(--glass-bg-subtle)] p-3">
       {!fixedProjectId && (
-        <label className="block text-sm font-medium text-slate-700">Project
-          <select value={orderId} onChange={event => { setOrderId(event.target.value); setPreview(null); }} disabled={Boolean(row.projectId)} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+        <label className="block text-sm font-medium text-[var(--text-primary)]">Project
+          <select value={orderId} onChange={event => { setOrderId(event.target.value); setPreview(null); }} disabled={Boolean(row.projectId)} className="mt-1 w-full rounded-xl border border-[var(--glass-border)] bg-[var(--glass-bg)] px-3 py-2 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--glass-border-strong)]">
             <option value="">Choose a project</option>
             {choices.map(project => <option key={project._id} value={project._id}>{projectName(project)} — {inr(project.totalAmount)}</option>)}
           </select>
         </label>
       )}
-      <button type="button" onClick={loadPreview} disabled={busy || !orderId} className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-semibold text-slate-800 hover:bg-slate-100 disabled:opacity-50">{busy && !preview ? 'Checking…' : 'Preview price change'}</button>
+      <GlassButton type="button" size="sm" onClick={loadPreview} disabled={busy || !orderId} className="disabled:opacity-50">{busy && !preview ? 'Checking…' : 'Preview price change'}</GlassButton>
       {preview && (
-        <form onSubmit={apply} className="space-y-2 border-t border-slate-200 pt-2">
-          <div className="space-y-0.5 text-sm text-slate-800">
+        <form onSubmit={apply} className="space-y-2.5 border-t border-[var(--glass-border)] pt-2.5">
+          <div className="space-y-0.5 text-sm text-[var(--text-primary)]">
             <p>Project price: <strong>{inr(preview.before.finalPrice)}</strong> → <strong>{inr(preview.after.finalPrice)}</strong></p>
             <p>First bill: {inr(preview.before.firstBill)} → {inr(preview.after.firstBill)}</p>
             {preview.after.walletCredit > 0 && <p>Surplus to customer wallet: {inr(preview.after.walletCredit)}</p>}
             {preview.after.installments.length > 0 && <p>Installments: {preview.after.installments.map(inr).join(' + ')}</p>}
-            {preview.note && <p className="text-slate-600">{preview.note}</p>}
+            {preview.note && <p className="text-[var(--text-secondary)]">{preview.note}</p>}
           </div>
-          <label className="block text-sm font-medium text-slate-700">Reason (kept in audit history)
-            <textarea value={reason} onChange={event => setReason(event.target.value)} required maxLength={300} rows={2} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm" />
+          <label className="block text-sm font-medium text-[var(--text-primary)]">Reason (kept in audit history)
+            <textarea value={reason} onChange={event => setReason(event.target.value)} required maxLength={300} rows={2} className="mt-1 w-full rounded-xl border border-[var(--glass-border)] bg-[var(--glass-bg)] px-3 py-2 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--glass-border-strong)]" />
           </label>
-          <label className="block text-sm font-medium text-slate-700">To confirm, type the offer code <code className="rounded bg-white px-1 font-mono">{preview.offerSlug}</code>
-            <input value={confirm} onChange={event => setConfirm(event.target.value)} required className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm" />
+          <label className="block text-sm font-medium text-[var(--text-primary)]">To confirm, type the offer code <code className="rounded bg-[var(--glass-bg)] px-1.5 py-0.5 font-mono text-xs">{preview.offerSlug}</code>
+            <input value={confirm} onChange={event => setConfirm(event.target.value)} required className="mt-1 w-full rounded-xl border border-[var(--glass-border)] bg-[var(--glass-bg)] px-3 py-2 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--glass-border-strong)]" />
           </label>
-          <button type="submit" disabled={busy || !reason.trim() || confirm.trim() !== preview.offerSlug} className="rounded-lg bg-slate-900 px-3.5 py-2 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-50">{busy ? 'Applying…' : 'Apply reserved price'}</button>
+          <GlassButton type="submit" variant="primary" size="sm" disabled={busy || !reason.trim() || confirm.trim() !== preview.offerSlug} className="disabled:opacity-50">{busy ? 'Applying…' : 'Apply reserved price'}</GlassButton>
         </form>
       )}
     </div>
@@ -276,13 +279,13 @@ export default function ReservedOffersPanel({ customerId, projects = [], project
   if (modal) {
     return (
       <div>
-        <div className="mb-4 inline-flex rounded-lg border border-slate-200 bg-slate-50 p-1" role="tablist" aria-label="Client offers tabs">
+        <div className="mb-4 inline-flex rounded-xl border border-[var(--glass-border)] bg-[var(--glass-bg-subtle)] p-1" role="tablist" aria-label="Client offers tabs">
           <button
             type="button"
             role="tab"
             aria-selected={panelTab === 'offers'}
             onClick={() => setPanelTab('offers')}
-            className={`rounded-md px-3 py-1.5 text-xs font-semibold transition ${panelTab === 'offers' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}
+            className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${panelTab === 'offers' ? 'bg-[var(--nav-active-bg)] text-[var(--nav-active-fg)] shadow-sm' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}`}
           >
             Offers ({visibleRows.length + visibleStarts.length})
           </button>
@@ -291,28 +294,28 @@ export default function ReservedOffersPanel({ customerId, projects = [], project
             role="tab"
             aria-selected={panelTab === 'deleted'}
             onClick={() => setPanelTab('deleted')}
-            className={`rounded-md px-3 py-1.5 text-xs font-semibold transition ${panelTab === 'deleted' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}
+            className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${panelTab === 'deleted' ? 'bg-[var(--nav-active-bg)] text-[var(--nav-active-fg)] shadow-sm' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}`}
           >
             Deleted ({deletedRows.length})
           </button>
         </div>
         {panelTab === 'offers' ? listContent : (
           deletedRows.length > 0 ? (
-            <ul className="divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white">
+            <ul className="divide-y divide-[var(--glass-border)] rounded-2xl border border-[var(--glass-border)] bg-[var(--glass-bg-subtle)]">
               {deletedRows.map(row => (
                 <li key={row.id} className="p-4">
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <p className="text-sm font-semibold text-slate-900">{row.title} · {inr(row.reservedPrice)}</p>
-                    <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600">Deleted</span>
+                    <p className="text-sm font-semibold text-[var(--text-primary)]">{row.title} · {inr(row.reservedPrice)}</p>
+                    <Badge tone="neutral" size="sm">Deleted</Badge>
                   </div>
-                  <p className="mt-1 text-xs text-slate-500">
+                  <p className="mt-1 text-xs text-[var(--text-muted)]">
                     Reserved {ist(row.reservedAt)} · Deleted {ist(row.deletedAt)}
                   </p>
                 </li>
               ))}
             </ul>
           ) : (
-            <p className="rounded-xl border border-slate-200 bg-slate-50 p-6 text-center text-sm text-slate-500">No deleted offers.</p>
+            <p className="rounded-2xl border border-[var(--glass-border)] bg-[var(--glass-bg-subtle)] p-6 text-center text-sm text-[var(--text-muted)]">No deleted offers.</p>
           )
         )}
       </div>
@@ -321,10 +324,10 @@ export default function ReservedOffersPanel({ customerId, projects = [], project
 
   if (projectId) {
     return (
-      <details className="rounded-xl border border-slate-200 bg-white px-4 py-3">
-        <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-sm font-semibold text-slate-800">
+      <details className="rounded-2xl border border-[var(--glass-border)] bg-[var(--glass-bg-subtle)] px-4 py-3">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-sm font-semibold text-[var(--text-primary)]">
           <span>Apply a reserved offer to this project ({visibleRows.length} available)</span>
-          <span className="text-xs font-normal text-slate-500">Expand</span>
+          <span className="text-xs font-normal text-[var(--text-muted)]">Expand</span>
         </summary>
         {listContent}
       </details>
@@ -336,13 +339,13 @@ export default function ReservedOffersPanel({ customerId, projects = [], project
     const openCount = visibleRows.filter(row => row.status === 'reserved' || row.status === 'start_requested').length
       + visibleStarts.filter(row => row.status === 'requested').length;
     return (
-      <details className="rounded-xl border border-slate-200 bg-white px-5 py-3.5">
+      <details className="rounded-2xl border border-[var(--glass-border)] bg-[var(--glass-bg-subtle)] px-5 py-3.5">
         <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2">
-          <span className="text-sm font-semibold text-slate-900">
+          <span className="text-sm font-semibold text-[var(--text-primary)]">
             Reserved Offers &amp; Package Requests ({totalCount})
-            {openCount > 0 ? <span className="ml-2 text-xs font-medium text-emerald-700">· {openCount} active</span> : null}
+            {openCount > 0 ? <span className="ml-2 text-xs font-medium text-accent-text">· {openCount} active</span> : null}
           </span>
-          <span className="text-xs text-slate-500">View / manage</span>
+          <span className="text-xs text-[var(--text-muted)]">View / manage</span>
         </summary>
         {listContent}
       </details>
@@ -350,10 +353,10 @@ export default function ReservedOffersPanel({ customerId, projects = [], project
   }
 
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-5">
-      <h3 className="text-base font-bold text-slate-900">Reserved offers</h3>
-      <p className="mt-0.5 text-xs text-slate-500">Reservations and package start requests stay here as history. Times are India time.</p>
-      <div className="mt-3">{listContent}</div>
-    </section>
+    <Surface radius="panel" size="card" sheen>
+      <h3 className="relative text-base font-bold text-[var(--text-primary)]">Reserved offers</h3>
+      <p className="relative mt-0.5 text-xs text-[var(--text-muted)]">Reservations and package start requests stay here as history. Times are India time.</p>
+      <div className="relative mt-3">{listContent}</div>
+    </Surface>
   );
 }

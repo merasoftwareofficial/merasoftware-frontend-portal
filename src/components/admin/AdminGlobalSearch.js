@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Search, X } from "lucide-react";
 import SummaryApi from "../../common";
+import Badge from "../Badge";
 
 const AdminGlobalSearch = ({ onNavigate }) => {
   const navigate = useNavigate();
@@ -81,20 +82,20 @@ const AdminGlobalSearch = ({ onNavigate }) => {
   return (
     <div ref={containerRef} className="relative">
       <div className="relative">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" size={16} />
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" size={16} />
         <input
           type="text"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onFocus={() => setOpen(true)}
           placeholder="Search leads & clients"
-          className="w-full rounded-2xl border border-slate-700 bg-slate-900/70 py-2.5 pl-9 pr-8 text-sm text-white outline-none transition placeholder:text-slate-500 focus:border-emerald-400/50 focus:bg-slate-900"
+          className="w-full rounded-2xl border border-[var(--glass-border)] bg-[var(--glass-bg)] py-2.5 pl-9 pr-8 text-sm text-[var(--text-primary)] outline-none transition placeholder:text-[var(--text-muted)] focus:border-[var(--glass-border-strong)] focus:bg-[var(--glass-bg-strong)]"
         />
         {query ? (
           <button
             type="button"
             onClick={clearQuery}
-            className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-1 text-slate-500 transition hover:bg-slate-800 hover:text-slate-300"
+            className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-1 text-[var(--text-muted)] transition hover:bg-[var(--glass-bg-hover)] hover:text-[var(--text-primary)]"
             aria-label="Clear search"
           >
             <X size={14} />
@@ -103,34 +104,27 @@ const AdminGlobalSearch = ({ onNavigate }) => {
       </div>
 
       {showDropdown ? (
-        <div className="absolute left-0 right-0 top-full z-50 mt-2 max-h-80 overflow-y-auto rounded-2xl border border-slate-700 bg-slate-900 p-2 shadow-2xl">
+        <div className="absolute left-0 right-0 top-full z-50 mt-2 max-h-80 overflow-y-auto rounded-2xl border border-[var(--glass-border)] bg-[var(--menu-bg)] p-2 shadow-xl backdrop-blur-xl">
           {loading ? (
-            <p className="px-3 py-3 text-xs text-slate-400">Searching...</p>
+            <p className="px-3 py-3 text-xs text-[var(--text-muted)]">Searching...</p>
           ) : results.length === 0 ? (
-            <p className="px-3 py-3 text-xs text-slate-400">No matches found.</p>
+            <p className="px-3 py-3 text-xs text-[var(--text-muted)]">No matches found.</p>
           ) : (
             results.map((item) => (
               <button
                 key={`${item.type}-${item._id}`}
                 type="button"
                 onClick={() => handleSelect(item)}
-                className="flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left transition hover:bg-slate-800"
+                className="flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left transition hover:bg-[var(--glass-bg-hover)]"
               >
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold text-white">{item.name || item.businessName || "Unnamed"}</p>
-                  {item.name && item.businessName ? <p className="truncate text-xs font-medium text-slate-300">{item.businessName}</p> : null}
-                  <p className="truncate text-xs text-slate-400">{item.email || item.phone || "—"}</p>
+                  <p className="truncate text-sm font-semibold text-[var(--text-primary)]">{item.name || item.businessName || "Unnamed"}</p>
+                  {item.name && item.businessName ? <p className="truncate text-xs font-medium text-[var(--text-secondary)]">{item.businessName}</p> : null}
+                  <p className="truncate text-xs text-[var(--text-muted)]">{item.email || item.phone || "—"}</p>
                 </div>
-                <span
-                  className={[
-                    "shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold",
-                    item.type === "client"
-                      ? "bg-emerald-500/15 text-emerald-300"
-                      : "bg-amber-500/15 text-amber-300",
-                  ].join(" ")}
-                >
+                <Badge tone={item.type === "client" ? "success" : "pending"} size="sm" className="shrink-0">
                   {item.type === "client" ? "Client" : "Lead"}
-                </span>
+                </Badge>
               </button>
             ))
           )}

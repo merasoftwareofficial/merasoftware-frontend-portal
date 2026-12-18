@@ -4,6 +4,8 @@ import { toast } from "sonner";
 import SummaryApi from "../../common";
 import displayINRCurrency from "../../helpers/displayCurrency";
 import PaymentMethodFields from "../PaymentMethodFields";
+import Surface from "../Surface";
+import GlassButton from "../GlassButton";
 import { createPaymentEntry, getPaymentEntryError, toPaymentRequest } from "../../helpers/paymentMethodRules";
 
 // Admin views of one service plan (merasoftware/src/docs/plan.md Phase 2a), used by
@@ -23,8 +25,8 @@ const money = (value) => (value === null || value === undefined ? "—" : displa
 
 const Line = ({ label, children }) => (
   <div className="flex items-start justify-between gap-3">
-    <span className="text-slate-500">{label}</span>
-    <span className="max-w-[65%] text-right font-semibold text-slate-900">{children}</span>
+    <span className="text-[var(--text-muted)]">{label}</span>
+    <span className="max-w-[65%] text-right font-semibold text-[var(--text-primary)]">{children}</span>
   </div>
 );
 
@@ -59,40 +61,41 @@ const WorkUpdatesBox = ({ item, onChanged }) => {
   };
 
   return (
-    <div className="rounded-[1.5rem] border border-slate-200 bg-white p-5">
-      <h3 className="text-lg font-bold text-slate-900">Work updates</h3>
-      <p className="mt-1 text-sm text-slate-500">Tell the client what was done. They see it on their plan page and get a mail.</p>
+    <Surface radius="panel" size="card" sheen>
+      <h3 className="relative text-lg font-bold text-[var(--text-primary)]">Work updates</h3>
+      <p className="relative mt-1 text-sm text-[var(--text-secondary)]">Tell the client what was done. They see it on their plan page and get a mail.</p>
       <textarea
         value={text}
         onChange={(event) => setText(event.target.value)}
         maxLength={2000}
         rows={3}
         placeholder="For example: Live chat is now on every page of your website."
-        className="mt-3 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-emerald-500"
+        className="relative mt-3 w-full rounded-xl border border-[var(--glass-border)] bg-[var(--glass-bg)] px-3 py-2 text-sm text-[var(--text-primary)] outline-none placeholder:text-[var(--text-muted)] focus:border-[var(--glass-border-strong)]"
       />
-      <div className="mt-2 flex justify-end">
-        <button
-          type="button"
+      <div className="relative mt-2 flex justify-end">
+        <GlassButton
+          variant="primary"
+          size="sm"
           onClick={post}
           disabled={posting || !text.trim()}
-          className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
+          className="disabled:cursor-not-allowed disabled:opacity-50"
         >
           {posting ? "Posting…" : "Post work update"}
-        </button>
+        </GlassButton>
       </div>
       {entries.length ? (
-        <ol className="mt-4 divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200">
+        <ol className="relative mt-4 divide-y divide-[var(--glass-border)] overflow-hidden rounded-2xl border border-[var(--glass-border)] bg-[var(--glass-bg-subtle)]">
           {entries.map((entry) => (
             <li key={entry._id} className="px-4 py-3 text-sm">
-              <p className="text-xs text-slate-500">{formatDate(entry.at)}</p>
-              <p className="mt-0.5 whitespace-pre-line text-slate-900">{entry.text}</p>
+              <p className="text-xs text-[var(--text-muted)]">{formatDate(entry.at)}</p>
+              <p className="mt-0.5 whitespace-pre-line text-[var(--text-primary)]">{entry.text}</p>
             </li>
           ))}
         </ol>
       ) : (
-        <p className="mt-3 text-sm text-slate-500">Nothing posted yet.</p>
+        <p className="relative mt-3 text-sm text-[var(--text-muted)]">Nothing posted yet.</p>
       )}
-    </div>
+    </Surface>
   );
 };
 
@@ -166,8 +169,8 @@ export const PlanOverviewPanel = ({ item, onChanged }) => {
           </div>
 
           {isUpload && cycle ? (
-            <div className="mt-4 rounded-[1.25rem] border border-slate-200 bg-white p-4">
-              <p className="text-sm font-semibold text-slate-900">How updates open</p>
+            <div className="mt-4 rounded-2xl border border-[var(--glass-border)] bg-[var(--glass-bg-subtle)] p-4">
+              <p className="text-sm font-semibold text-[var(--text-primary)]">How updates open</p>
               <div className="mt-3 flex flex-wrap gap-2">
                 {[["all_at_once", "All at once"], ["monthly", "Month by month"]].map(([value, label]) => (
                   <button
@@ -177,14 +180,14 @@ export const PlanOverviewPanel = ({ item, onChanged }) => {
                     onClick={() => changeRelease(value)}
                     className={[
                       "rounded-xl border px-3 py-1.5 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-50",
-                      releaseMode === value ? "border-emerald-500 bg-emerald-50 text-emerald-700" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50",
+                      releaseMode === value ? "border-transparent bg-[var(--nav-active-bg)] text-[var(--nav-active-fg)]" : "border-[var(--glass-border)] bg-[var(--glass-bg)] text-[var(--text-secondary)] hover:bg-[var(--glass-bg-hover)]",
                     ].join(" ")}
                   >
                     {label}
                   </button>
                 ))}
               </div>
-              {!canMonthly ? <p className="mt-2 text-xs text-slate-500">Month by month needs a plan bought per month for a period longer than one month.</p> : null}
+              {!canMonthly ? <p className="mt-2 text-xs text-[var(--text-muted)]">Month by month needs a plan bought per month for a period longer than one month.</p> : null}
             </div>
           ) : null}
         </div>
@@ -193,19 +196,19 @@ export const PlanOverviewPanel = ({ item, onChanged }) => {
       {snapshot.capability === "send_reminders" ? <WorkUpdatesBox item={item} onChanged={onChanged} /> : null}
 
       {history.length > 0 ? (
-        <div className="rounded-[1.5rem] border border-slate-200 bg-white p-5">
-          <h3 className="text-lg font-bold text-slate-900">Periods</h3>
-          <div className="mt-4 divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200">
+        <Surface radius="panel" size="card" sheen>
+          <h3 className="relative text-lg font-bold text-[var(--text-primary)]">Periods</h3>
+          <div className="relative mt-4 divide-y divide-[var(--glass-border)] overflow-hidden rounded-2xl border border-[var(--glass-border)] bg-[var(--glass-bg-subtle)]">
             {history.map((row) => (
               <div key={`${row.cycleNumber}-${row.cycleStart}`} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm">
-                <span className="font-semibold text-slate-900">Period {row.cycleNumber}</span>
-                <span className="text-slate-500">{formatDate(row.cycleStart)} – {formatDate(row.cycleEnd)}</span>
-                <span className="text-slate-500">{row.accessUsed ?? 0} update(s) used</span>
-                <span className="font-semibold text-slate-900">{row.paidAt ? `${money(row.amount)} paid ${formatDate(row.paidAt)}` : money(row.amount)}</span>
+                <span className="font-semibold text-[var(--text-primary)]">Period {row.cycleNumber}</span>
+                <span className="text-[var(--text-secondary)]">{formatDate(row.cycleStart)} – {formatDate(row.cycleEnd)}</span>
+                <span className="text-[var(--text-secondary)]">{row.accessUsed ?? 0} update(s) used</span>
+                <span className="font-semibold text-[var(--text-primary)]">{row.paidAt ? `${money(row.amount)} paid ${formatDate(row.paidAt)}` : money(row.amount)}</span>
               </div>
             ))}
           </div>
-        </div>
+        </Surface>
       ) : null}
     </div>
   );
@@ -322,24 +325,24 @@ export const StartPlanForClient = ({ customerId, projects = [], walletBalance = 
     }
   };
 
-  const select = "mt-2 w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none focus:border-emerald-400";
-  const label = "text-sm font-semibold text-slate-700";
+  const select = "mt-2 w-full rounded-2xl border border-[var(--glass-border)] bg-[var(--glass-bg)] px-4 py-2.5 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--glass-border-strong)]";
+  const label = "text-sm font-semibold text-[var(--text-primary)]";
 
   return (
-    <div className="rounded-[1.5rem] border border-slate-200 bg-white p-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <Surface radius="panel" size="card" sheen>
+      <div className="relative flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h3 className="text-lg font-bold text-slate-900">Start a plan for this client</h3>
-          <p className="mt-1 text-sm text-slate-500">The price comes from the portal. The plan starts paid and the client is told.</p>
+          <h3 className="text-lg font-bold text-[var(--text-primary)]">Start a plan for this client</h3>
+          <p className="mt-1 text-sm text-[var(--text-secondary)]">The price comes from the portal. The plan starts paid and the client is told.</p>
         </div>
-        <button type="button" onClick={onClose} className="rounded-2xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100">Close</button>
+        <GlassButton size="sm" onClick={onClose}>Close</GlassButton>
       </div>
 
-      {loadError ? <p className="mt-4 text-sm text-rose-600">{loadError}</p> : null}
-      {!plans && !loadError ? <p className="mt-4 text-sm text-slate-500">Loading plans…</p> : null}
+      {loadError ? <p className="relative mt-4 text-sm text-[var(--danger-fg)]">{loadError}</p> : null}
+      {!plans && !loadError ? <p className="relative mt-4 text-sm text-[var(--text-muted)]">Loading plans…</p> : null}
 
       {plans ? (
-        <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div className="relative mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
           <label className="block md:col-span-2">
             <span className={label}>Plan</span>
             <select className={select} value={choice.planId} onChange={(event) => pickPlan(event.target.value)}>
@@ -418,7 +421,7 @@ export const StartPlanForClient = ({ customerId, projects = [], walletBalance = 
                 <div className="flex flex-wrap gap-2">
                   {[["record", "Payment received (record it)"], ["wallet", `From the client's wallet (${money(walletBalance)})`]].map(([value, text]) => (
                     <button key={value} type="button" onClick={() => setPaymentMode(value)}
-                      className={["rounded-xl border px-3 py-1.5 text-xs font-semibold", paymentMode === value ? "border-emerald-500 bg-emerald-50 text-emerald-700" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"].join(" ")}>
+                      className={["rounded-xl border px-3 py-1.5 text-xs font-semibold transition", paymentMode === value ? "border-transparent bg-[var(--nav-active-bg)] text-[var(--nav-active-fg)]" : "border-[var(--glass-border)] bg-[var(--glass-bg)] text-[var(--text-secondary)] hover:bg-[var(--glass-bg-hover)]"].join(" ")}>
                       {text}
                     </button>
                   ))}
@@ -429,15 +432,14 @@ export const StartPlanForClient = ({ customerId, projects = [], walletBalance = 
               </div>
 
               <div className="md:col-span-2">
-                <button type="button" disabled={!ready || submitting} onClick={submit}
-                  className="rounded-2xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50">
+                <GlassButton variant="primary" size="md" disabled={!ready || submitting} onClick={submit} className="disabled:cursor-not-allowed disabled:opacity-50">
                   {submitting ? "Starting…" : ready ? `Start plan · ${money(quote.quote.firstPayment)}` : "Start plan"}
-                </button>
+                </GlassButton>
               </div>
             </>
           ) : null}
         </div>
       ) : null}
-    </div>
+    </Surface>
   );
 };

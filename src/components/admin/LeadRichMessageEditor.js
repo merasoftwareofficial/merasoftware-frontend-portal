@@ -101,7 +101,7 @@ export default function LeadRichMessageEditor({ value, onChange, disabled = fals
         role: "textbox",
         "aria-label": "Message",
         "aria-multiline": "true",
-        class: "min-h-[110px] px-3 py-2 text-sm text-slate-800 outline-none [&_p]:my-1 [&_ul]:my-1 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:my-1 [&_ol]:list-decimal [&_ol]:pl-5",
+        class: "min-h-[110px] px-3 py-2 text-sm text-[var(--text-primary)] outline-none [&_p]:my-1 [&_ul]:my-1 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:my-1 [&_ol]:list-decimal [&_ol]:pl-5",
       },
     },
     onUpdate: ({ editor: inst }) => {
@@ -123,11 +123,11 @@ export default function LeadRichMessageEditor({ value, onChange, disabled = fals
   }, [editor, disabled]);
 
   const btnCls = (active) =>
-    `rounded border px-2 py-0.5 text-xs font-semibold transition ${active ? "border-slate-800 bg-slate-800 text-white" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-100"}`;
+    `rounded border px-2 py-0.5 text-xs font-semibold transition ${active ? "border-transparent bg-[var(--nav-active-bg)] text-[var(--nav-active-fg)]" : "border-[var(--glass-border)] bg-[var(--glass-bg)] text-[var(--text-secondary)] hover:bg-[var(--glass-bg-hover)] hover:text-[var(--text-primary)]"}`;
 
   return (
-    <div className="overflow-hidden rounded-xl border border-slate-200 bg-white focus-within:border-slate-400">
-      <div className="flex flex-wrap items-center gap-1.5 border-b border-slate-200 bg-slate-50 px-2.5 py-1.5" role="toolbar" aria-label="Message formatting">
+    <div className="overflow-hidden rounded-2xl border border-[var(--glass-border)] bg-[var(--glass-bg)] focus-within:border-[var(--glass-border-strong)]">
+      <div className="flex flex-wrap items-center gap-1.5 border-b border-[var(--glass-border)] bg-[var(--glass-bg-subtle)] px-2.5 py-1.5" role="toolbar" aria-label="Message formatting">
         <button type="button" className={btnCls(editor?.isActive("bold"))} disabled={disabled || !editor} onClick={() => editor.chain().focus().toggleBold().run()}>
           B
         </button>

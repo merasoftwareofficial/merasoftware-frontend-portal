@@ -1,4 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
+import Surface from "../Surface";
+import GlassButton from "../GlassButton";
 import { toast } from "react-toastify";
 import SummaryApi from "../../common";
 import AdminInfoPill from "./AdminInfoPill";
@@ -330,14 +332,14 @@ const AdminProjectCheckpointDetail = ({
   const canSubmitNode = Boolean(newNodeTitle.trim() && isNewPercentageValid) && !isSubmitting && !locked;
 
   if (updateMode) {
-    if (!locked && !editingNode && Number(currentProjectProgress) >= 100) return <div className="rounded-2xl border border-slate-300 bg-white p-4">
-      <h3 className="text-lg font-semibold">Project complete — 100%</h3>
-      <p className="mt-2 text-sm text-slate-600">Review the saved completion update in Communication.</p>
-      <button type="button" disabled={isSubmitting || !latestNodeId} onClick={() => onPrepareMessage?.(latestNodeId)} className="mt-4 rounded-lg bg-emerald-600 px-4 py-2 text-white transition hover:bg-emerald-700 disabled:opacity-50">Review customer message</button>
-    </div>;
-    return <div className="rounded-2xl border border-slate-300 bg-white p-4">
-      <h3 className="text-lg font-semibold">{editingNode ? "Edit Node" : updateModeLabel}</h3>
-      <p className="mt-2 text-sm text-slate-600">Current progress: {locked ? "..." : `${Number(currentProjectProgress || 0)}%`}</p>
+    if (!locked && !editingNode && Number(currentProjectProgress) >= 100) return <Surface radius="panel" size="compact" sheen>
+      <h3 className="relative text-lg font-semibold text-[var(--text-primary)]">Project complete — 100%</h3>
+      <p className="relative mt-2 text-sm text-[var(--text-secondary)]">Review the saved completion update in Communication.</p>
+      <GlassButton variant="primary" size="md" disabled={isSubmitting || !latestNodeId} onClick={() => onPrepareMessage?.(latestNodeId)} className="relative mt-4 disabled:opacity-50">Review customer message</GlassButton>
+    </Surface>;
+    return <Surface radius="panel" size="compact" sheen>
+      <h3 className="relative text-lg font-semibold text-[var(--text-primary)]">{editingNode ? "Edit Node" : updateModeLabel}</h3>
+      <p className="relative mt-2 text-sm text-[var(--text-secondary)]">Current progress: {locked ? "..." : `${Number(currentProjectProgress || 0)}%`}</p>
       <div className="mt-4 grid gap-4 sm:grid-cols-[9rem_1fr]">
         <label className="text-sm font-medium">New progress %
           <input type="number" min={minimumNextPercentage} max={maximumNextPercentage} step="0.1"
@@ -528,17 +530,17 @@ const AdminProjectCheckpointDetail = ({
           ))}
         </div>
       </div>
-      <div className="mt-4 flex gap-3">
-        {editingNode && <button type="button" disabled={isSubmitting} onClick={onCancelEdit} className="rounded-lg border px-4 py-2">Cancel Edit</button>}
-        <button type="button" disabled={!canSubmitNode} className="rounded-lg bg-emerald-600 px-4 py-2 font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-50"
+      <div className="relative mt-4 flex gap-3">
+        {editingNode && <GlassButton size="md" disabled={isSubmitting} onClick={onCancelEdit}>Cancel Edit</GlassButton>}
+        <GlassButton variant="primary" size="md" disabled={!canSubmitNode} className="disabled:opacity-50"
           onClick={async () => {
             const cleanTitle = newNodeTitle.trim();
             const cleanComment = commentText.trim();
             if (editingNode) await onSaveCorrection?.(editingNode, cleanTitle, enteredPercentage, cleanComment);
             else if (await onAddNode?.(cleanTitle, enteredPercentage, cleanComment)) { setNewNodeTitle(""); setSelectedTitleId(""); setNewNodePercentage(""); setCommentText(""); setSelectedCommentId(""); }
-          }}>{isSubmitting ? "Saving..." : editingNode ? "Save Correction" : "Add Node"}</button>
+          }}>{isSubmitting ? "Saving..." : editingNode ? "Save Correction" : "Add Node"}</GlassButton>
       </div>
-    </div>;
+    </Surface>;
   }
 
   if (!node) {

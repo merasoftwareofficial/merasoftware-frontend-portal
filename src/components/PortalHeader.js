@@ -15,16 +15,15 @@ import { useTheme } from "../context/ThemeContext";
  * Rendered full-width at the very top of both portals, above the sidebar
  * (height h-16 = 64px, which is why the sidebars sit at top-16).
  */
-const PortalHeader = ({ user, dashboardTo = "/dashboard", onLogout, showProfileLink = true, showThemeSwitch = false, walletBalance, links = [] }) => {
+const PortalHeader = ({ user, dashboardTo = "/dashboard", onLogout, showProfileLink = true, showThemeSwitch = false, themed = showThemeSwitch, walletBalance, links = [] }) => {
   const menuRef = useRef(null);
   const location = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
   const [demoInfoOpen, setDemoInfoOpen] = useState(false);
   const userInitial = (user?.name || "A").trim().charAt(0).toUpperCase();
 
-  // Only the customer portal opts in (showThemeSwitch). The admin panel passes
-  // nothing and so keeps the original fixed-dark classes untouched.
-  const themed = showThemeSwitch;
+  // Only the customer portal passes showThemeSwitch; the admin panel passes
+  // themed so it gets the same light glass header without wallet/theme controls.
   const c = (adminClass, themedClass) => (themed ? themedClass : adminClass);
   // The header is light only in the customer portal's light theme; the admin panel's header
   // and the dark/immersive themes are navy, so they take the logo made for dark backgrounds.

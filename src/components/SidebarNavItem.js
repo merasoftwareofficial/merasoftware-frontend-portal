@@ -36,11 +36,12 @@ const VARIANTS = {
   },
 };
 
-const SidebarNavItem = ({ to, label, icon: Icon, active, variant = 'primary', onNavigate }) => {
+const SidebarNavItem = React.forwardRef(({ to, label, icon: Icon, active, variant = 'primary', onNavigate }, ref) => {
   const { row, icon, restingText } = VARIANTS[variant] || VARIANTS.primary;
 
   return (
     <Link
+      ref={ref}
       to={to}
       onClick={onNavigate}
       aria-current={active ? 'page' : undefined}
@@ -56,6 +57,6 @@ const SidebarNavItem = ({ to, label, icon: Icon, active, variant = 'primary', on
       <span className="flex-1">{label}</span>
     </Link>
   );
-};
+});
 
 export default SidebarNavItem;

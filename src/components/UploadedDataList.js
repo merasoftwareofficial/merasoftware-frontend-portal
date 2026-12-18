@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
-import { Download } from 'lucide-react';
+import { Download, FileText } from 'lucide-react';
 
 import { formatFileSize, getRequestStatusMeta } from '../helpers/clientSubmissions';
+import { normalizeInstructions } from '../helpers/instructionExport';
+import InstructionsDocumentModal from './InstructionsDocumentModal';
 
 // One renderer for the customer's uploaded data, used by every surface that shows it:
 // the project page, the plan/service page, the My Updates page, and the admin client
@@ -42,11 +44,14 @@ const UploadedDataList = ({
   // Admin project page: a "New" tag, and no status on a project's own uploads, which keep none.
   showNew = false,
   onRetryDelivery,
+  compactInstructions = false,
+  documentTitle = 'Client Instructions',
 }) => {
   const isGlass = theme === 'glass';
   const t = (lightClass, glassClass) => (isGlass ? glassClass : lightClass);
   // The note being written for one upload: { id, status, note }.
   const [draft, setDraft] = useState(null);
+  const [viewingAttempt, setViewingAttempt] = useState(null);
   const submitStatus = async (attempt) => {
     if (!draft || !onSetStatus) return;
     const saved = await onSetStatus(attempt, draft.status, draft.note.trim());
@@ -66,12 +71,14 @@ const UploadedDataList = ({
   }
 
   return (
-    <div className={t('divide-y divide-slate-200', 'divide-y divide-[var(--divider)]')}>
-      {uploads.map((attempt) => {
-        const files = attempt.files || [];
-        const notes = attempt.notes || [];
-        const meta = getRequestStatusMeta(attempt.status, theme);
-        const isDownloading = Boolean(downloadingId) && downloadingId === attempt.id;
+    <>
+      <div className={t('divide-y divide-slate-200', 'divide-y divide-[var(--divider)]')}>
+        {uploads.map((attempt) => {
+          const files = attempt.files || [];
+          const notes = attempt.notes || [];
+          const normalizedNotes = normalizeInstructions(notes);
+          const meta = getRequestStatusMeta(attempt.status, theme);
+          const isDownloading = Boolean(downloadingId) && downloadingId === attempt.id;
 
         return (
           <div key={attempt.id} className="py-3">
@@ -92,13 +99,29 @@ const UploadedDataList = ({
               ) : null}
             </div>
 
-            {notes.length > 0 ? (
-              <p className={t(
-                'mt-1.5 whitespace-pre-line text-sm leading-6 text-slate-700',
-                'mt-1.5 whitespace-pre-line text-sm leading-6 text-[var(--text-secondary)]'
-              )}>
-                {notes.map((note) => note?.text).filter(Boolean).join('\n')}
-              </p>
+            {normalizedNotes.length > 0 ? (
+              compactInstructions ? (
+                <div className="mt-2">
+                  <button
+                    type="button"
+                    onClick={() => setViewingAttempt(attempt)}
+                    className={t(
+                      'inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-800 transition hover:bg-slate-100',
+                      'inline-flex items-center gap-1.5 rounded-lg border border-[var(--glass-border)] bg-[var(--glass-bg)] px-2.5 py-1.5 text-xs font-semibold text-[var(--text-primary)] transition hover:bg-[var(--glass-bg-hover)]'
+                    )}
+                  >
+                    <FileText className="h-3.5 w-3.5" />
+                    View Instructions ({normalizedNotes.length})
+                  </button>
+                </div>
+              ) : (
+                <p className={t(
+                  'mt-1.5 whitespace-pre-line text-sm leading-6 text-slate-700',
+                  'mt-1.5 whitespace-pre-line text-sm leading-6 text-[var(--text-secondary)]'
+                )}>
+                  {notes.map((note) => note?.text).filter(Boolean).join('\n')}
+                </p>
+              )
             ) : null}
 
             {showStatusHistory && (attempt.statusHistory || []).length > 0 ? (
@@ -215,7 +238,26 @@ const UploadedDataList = ({
           </div>
         );
       })}
-    </div>
+      </div>
+
+      <InstructionsDocumentModal
+        open={Boolean(viewingAttempt)}
+        onClose={() => setViewingAttempt(null)}
+        title={documentTitle}
+        subtitle={
+          viewingAttempt?.createdAt
+            ? `Submitted ${new Date(viewingAttempt.createdAt).toLocaleString('en-GB', {
+                day: 'numeric',
+                month: 'short',
+                year: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit',
+              })}`
+            : ''
+        }
+        notes={viewingAttempt?.notes || []}
+      />
+    </>
   );
 };
 

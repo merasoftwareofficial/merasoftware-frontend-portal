@@ -1,12 +1,13 @@
-import React, { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import React, { useState } from "react";
 import { toast } from "sonner";
-import { X } from "lucide-react";
 import SummaryApi from "../../common";
+import Modal from "../Modal";
+import GlassButton from "../GlassButton";
+
 const formInputClassName =
-  "w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-base text-black outline-none transition placeholder:text-slate-400 focus:border-emerald-400 focus:ring-4 focus:ring-emerald-100 disabled:bg-slate-100 disabled:text-slate-500";
-const formLabelClassName = "mb-1.5 block text-base font-semibold text-slate-700";
-const hintClassName = "mt-1.5 text-sm text-slate-500";
+  "w-full rounded-xl border border-[var(--glass-border)] bg-[var(--glass-bg)] px-4 py-2.5 text-sm text-[var(--text-primary)] outline-none transition placeholder:text-[var(--text-muted)] focus:border-[var(--nav-active-bg)] focus:bg-[var(--glass-bg-strong)] disabled:cursor-not-allowed disabled:opacity-60 sm:text-base";
+const formLabelClassName = "mb-1.5 block text-sm font-semibold text-[var(--text-primary)]";
+const hintClassName = "mt-1.5 text-xs text-[var(--text-muted)]";
 
 const KEY_PATTERN = /^[a-z][a-z0-9_]{2,39}$/;
 const keyFromName = (name) => name.toLowerCase().trim().replace(/[^a-z0-9]+/g, "_").replace(/^[^a-z]+|_+$/g, "").slice(0, 40);
@@ -75,20 +76,7 @@ export const ProjectCategoryForm = ({ entry, nextSortOrder, onCancel, onSaved })
 
   return (
     <form aria-busy={isSubmitting} onSubmit={handleSubmit}>
-      <div className="flex items-start justify-between gap-4">
-        <h3 className="text-lg font-bold text-slate-900">{creating ? "New project category" : entry.label}</h3>
-        <button
-          type="button"
-          onClick={onCancel}
-          disabled={isSubmitting}
-          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-slate-200 text-slate-500 transition hover:bg-white hover:text-slate-700"
-          aria-label="Close"
-        >
-          <X size={16} />
-        </button>
-      </div>
-
-      <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div className="sm:col-span-2">
           <label className={formLabelClassName} htmlFor="category-name">Category name</label>
           <input id="category-name" className={formInputClassName} maxLength={60} value={label} onChange={(event) => handleLabelChange(event.target.value)} placeholder="e.g. SEO Services" />
@@ -137,12 +125,18 @@ export const ProjectCategoryForm = ({ entry, nextSortOrder, onCancel, onSaved })
           <p className={hintClassName}>First step on the project timeline, for both admin-created and customer projects.</p>
         </div>
 
-        <div className="sm:col-span-2 rounded-2xl border border-slate-200 bg-slate-50 p-4">
-          <label className="flex items-start gap-3">
-            <input type="checkbox" className="mt-1 h-4 w-4 rounded border-slate-300" checked={customerSelectable} disabled={locked} onChange={(event) => setCustomerSelectable(event.target.checked)} />
+        <div className="sm:col-span-2 rounded-2xl border border-[var(--glass-border)] bg-[var(--glass-bg-subtle)] p-4">
+          <label className="flex cursor-pointer items-start gap-3">
+            <input
+              type="checkbox"
+              className="mt-1 h-4 w-4 rounded border-[var(--glass-border-strong)] accent-[var(--nav-active-bg)]"
+              checked={customerSelectable}
+              disabled={locked}
+              onChange={(event) => setCustomerSelectable(event.target.checked)}
+            />
             <span>
-              <span className="block text-base font-semibold text-slate-800">Customers can order this online</span>
-              <span className="block text-sm text-slate-500">Off = only admin can create projects in this category.</span>
+              <span className="block text-sm font-semibold text-[var(--text-primary)] sm:text-base">Customers can order this online</span>
+              <span className="block text-xs text-[var(--text-muted)] sm:text-sm">Off = only admin can create projects in this category.</span>
             </span>
           </label>
           <div className="mt-4">
@@ -157,50 +151,47 @@ export const ProjectCategoryForm = ({ entry, nextSortOrder, onCancel, onSaved })
                 : "Archived categories are not offered for new projects. Existing projects keep their category."}
             </p>
             {!creating && status === "archived" && entry.status !== "archived" && entry.usage?.projects ? (
-              <p className="mt-1.5 text-sm text-amber-700">{entry.usage.projects} existing project(s) keep this category.</p>
+              <p className="mt-1.5 text-xs font-medium text-amber-700">{entry.usage.projects} existing project(s) keep this category.</p>
             ) : null}
           </div>
         </div>
       </div>
 
       <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-        <button
-          type="button"
+        <GlassButton
+          variant="glass"
+          size="md"
           onClick={onCancel}
           disabled={isSubmitting}
-          className="inline-flex items-center justify-center rounded-2xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700 transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-70"
+          className="disabled:cursor-not-allowed disabled:opacity-60"
         >
           Cancel
-        </button>
-        <button
+        </GlassButton>
+        <GlassButton
           type="submit"
+          variant="primary"
+          size="md"
           disabled={isSubmitting}
-          className="inline-flex items-center justify-center gap-2 rounded-2xl bg-emerald-500 px-4 py-3 text-sm font-bold text-slate-950 transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-70"
+          className="disabled:cursor-not-allowed disabled:opacity-60"
         >
           {isSubmitting ? "Saving..." : creating ? "Create category" : "Save"}
-        </button>
+        </GlassButton>
       </div>
     </form>
   );
 };
 
 export function ProjectCategoryDialog(props) {
-  const ref = useRef(null);
-  useEffect(() => {
-    const previous = document.activeElement;
-    ref.current?.querySelector('input, button')?.focus();
-    return () => { if (previous?.isConnected) previous.focus(); };
-  }, []);
-  return createPortal(<div ref={ref} onKeyDown={event => {
-    event.stopPropagation();
-    if (event.key === "Escape" && !ref.current?.querySelector('form[aria-busy="true"]')) { event.preventDefault(); props.onCancel(); }
-    if (event.key === "Tab") {
-      const controls = [...ref.current.querySelectorAll('input:not(:disabled), button:not(:disabled), select:not(:disabled), textarea:not(:disabled)')];
-      const first = controls[0], last = controls[controls.length - 1];
-      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
-      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
-    }
-  }} role="dialog" aria-modal="true" aria-label="Project category" className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-slate-900/40 p-4">
-    <div className="my-auto w-full max-w-2xl rounded-3xl bg-white p-6 shadow-2xl"><ProjectCategoryForm {...props} /></div>
-  </div>, document.body);
+  const creating = !props.entry;
+  return (
+    <Modal
+      open
+      onClose={props.onCancel}
+      eyebrow={creating ? "Project Setup" : "Edit Category"}
+      title={creating ? "New project category" : props.entry.label}
+      size="lg"
+    >
+      <ProjectCategoryForm {...props} />
+    </Modal>
+  );
 }

@@ -43,6 +43,10 @@ import EditLeadModal from "../components/admin/EditLeadModal";
 import WhatsAppPhoneBadge from "../components/admin/WhatsAppPhoneBadge";
 import AdminWorkspaceList from "../components/admin/AdminWorkspaceList";
 import AdminWorkspaceShell, { AdminWorkspaceHeader } from "../components/admin/AdminWorkspaceShell";
+import Surface from "../components/Surface";
+import GlassButton from "../components/GlassButton";
+import Badge from "../components/Badge";
+import Modal from "../components/Modal";
 import { leadStatusLabel } from "../helpers/leadStatuses";
 import AdminWorkspaceTabs from "../components/admin/AdminWorkspaceTabs";
 import AdminProjectCheckpointDetail from "../components/admin/AdminProjectCheckpointDetail";
@@ -1645,36 +1649,35 @@ const AdminClientWorkspace = () => {
     <>
       <AdminWorkspaceShell>
         <AdminWorkspaceHeader
-          eyebrow={
-            <>
-              <ShieldCheck size={14} />
-              Admin Client Workspace
-            </>
-          }
+          eyebrow="Admin Client Workspace"
           title={dataLoading && !client ? "Loading..." : clientName}
           subtitle={dataLoading && !client ? "" : clientEmail}
           leadingAction={
-            <button
-              type="button"
+            <GlassButton
+              size="sm"
               onClick={handleBack}
-              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-white/5 text-white transition hover:bg-white/10"
+              className="h-11 w-11 shrink-0 !p-0"
               aria-label="Go back"
             >
               <ArrowLeft size={18} />
-            </button>
+            </GlassButton>
           }
           meta={
             <>
-              <AdminInfoPill label="Status" value={dataLoading && !client ? "..." : clientStatus} variant="dark" />
-              {customer?.leadId && customer.clientBehaviour ? <AdminInfoPill label="Current status" value={leadStatusLabel(customer.clientBehaviour)} variant="dark" /> : null}
+              <AdminInfoPill label="Status" value={dataLoading && !client ? "..." : clientStatus} />
+              {customer?.leadId && customer.clientBehaviour ? <AdminInfoPill label="Current status" value={leadStatusLabel(customer.clientBehaviour)} /> : null}
               {customer?.leadId ? (
-                <button type="button" onClick={() => navigate(`/admin-panel/leads/${customer.leadId}`)} className="rounded-xl border border-white/20 px-3 py-2 text-sm font-semibold text-white hover:bg-white/10">View Lead</button>
+                <GlassButton size="sm" onClick={() => navigate(`/admin-panel/leads/${customer.leadId}`)}>View Lead</GlassButton>
               ) : null}
-              <button type="button" onClick={() => setOffersModalOpen(true)} className="rounded-xl border border-white/20 px-3 py-2 text-sm font-semibold text-white hover:bg-white/10">Offers</button>
-              <button type="button" onClick={() => setFollowUpModalOpen(true)} className="rounded-xl border border-emerald-400/40 bg-emerald-500/15 px-3 py-2 text-sm font-semibold text-emerald-100 hover:bg-emerald-500/25">
+              <GlassButton size="sm" onClick={() => setOffersModalOpen(true)}>Offers</GlassButton>
+              <GlassButton
+                size="sm"
+                variant={activeFollowUp ? "primary" : "glass"}
+                onClick={() => setFollowUpModalOpen(true)}
+              >
                 {activeFollowUp ? "Follow-up Active ●" : "Send Follow-up"}
-              </button>
-              <AdminInfoPill label="Joined" value={dataLoading && !client ? "..." : createdAt} variant="dark" />
+              </GlassButton>
+              <AdminInfoPill label="Joined" value={dataLoading && !client ? "..." : createdAt} />
             </>
           }
         />
@@ -1689,12 +1692,12 @@ const AdminClientWorkspace = () => {
         />
 
           {dataLoading ? <DataSpinner floating /> : null}
-          <div className="p-5 sm:p-6" ref={tabContentRef} onKeyDown={handleTabContentKeyDown}>
+          <div className="relative p-4 sm:p-6" ref={tabContentRef} onKeyDown={handleTabContentKeyDown}>
         {activeTab === "overview" && (
           <section className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-3">
-                <h2 className="text-xl font-bold text-slate-900">Client Profile</h2>
+                <h2 className="text-xl font-bold text-[var(--text-primary)]">Client Profile</h2>
                 {customer ? (
                   <div className="flex flex-wrap items-center gap-2">
                     <WhatsAppPhoneBadge phone={customer.phone} fallback="N/A" />
@@ -1707,36 +1710,33 @@ const AdminClientWorkspace = () => {
 
               {accessData && !accessLoading && !accessError ? (
                 <div className="flex flex-wrap items-center gap-2">
-                  <span
-                    className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[13px] font-semibold ${
-                      accessData.isActive !== false
-                        ? "border-emerald-300 bg-emerald-50 text-emerald-800"
-                        : "border-rose-300 bg-rose-50 text-rose-800"
-                    }`}
+                  <Badge
+                    tone={accessData.isActive !== false ? "success" : "error"}
+                    size="sm"
+                    icon={accessData.isActive !== false ? ShieldCheck : ShieldAlert}
                   >
-                    {accessData.isActive !== false ? <ShieldCheck size={13} /> : <ShieldAlert size={13} />}
                     {accessData.isActive !== false ? "Login Active" : "Login Disabled"}
-                  </span>
-                  <button
-                    type="button"
+                  </Badge>
+                  <GlassButton
+                    size="sm"
                     onClick={handleToggleAccountStatus}
                     disabled={statusUpdating}
-                    className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-[13px] font-semibold transition disabled:opacity-60 ${
+                    className={
                       accessData.isActive !== false
-                        ? "border border-rose-300 bg-rose-50 text-rose-800 hover:bg-rose-100"
-                        : "bg-emerald-600 text-white hover:bg-emerald-700"
-                    }`}
+                        ? "border-[var(--danger-border)] bg-[var(--danger-bg)] text-[var(--danger-fg)] hover:bg-[var(--danger-bg-hover)] disabled:opacity-60"
+                        : "border-transparent bg-[var(--nav-active-bg)] text-[var(--nav-active-fg)] hover:opacity-90 disabled:opacity-60"
+                    }
                   >
                     {statusUpdating ? "Updating…" : accessData.isActive !== false ? "Disable Login" : "Enable Login"}
-                  </button>
-                  <button
-                    type="button"
+                  </GlassButton>
+                  <GlassButton
+                    size="sm"
                     onClick={() => setShowTrashConfirm(true)}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-3 py-1.5 text-[13px] font-semibold text-white transition hover:bg-rose-700"
+                    className="border-transparent bg-red-600 text-white hover:bg-red-700"
                   >
                     <Trash2 size={13} />
                     Move to Trash
-                  </button>
+                  </GlassButton>
                 </div>
               ) : null}
             </div>
@@ -1926,7 +1926,7 @@ const AdminClientWorkspace = () => {
               {workListType === "deleted" ? (
                 <div className="space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div role="group" aria-label="Show" className="inline-flex w-fit rounded-xl border border-slate-200 bg-white p-1">
+                    <div role="group" aria-label="Show" className="inline-flex w-fit rounded-xl border border-[var(--glass-border)] bg-[var(--glass-bg-subtle)] p-1">
                       {[["all", "All"], ["projects", "Projects"], ["plans", "Plans"], ["deleted", "Deleted"]].map(([id, label]) => (
                         <button
                           key={id}
@@ -1935,7 +1935,7 @@ const AdminClientWorkspace = () => {
                           onClick={() => setWorkListType(id)}
                           className={[
                             "rounded-lg px-3 py-1.5 text-sm font-semibold transition",
-                            workListType === id ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100",
+                            workListType === id ? "bg-[var(--nav-active-bg)] text-[var(--nav-active-fg)] shadow-sm" : "text-[var(--text-secondary)] hover:bg-[var(--glass-bg-hover)] hover:text-[var(--text-primary)]",
                           ].join(" ")}
                         >
                           {label}
@@ -1964,34 +1964,32 @@ const AdminClientWorkspace = () => {
                 cancellingOrderId={cancellingOrderId}
                 headerAction={
                   <div className="flex flex-wrap gap-2 sm:justify-end">
-                    <button
-                      type="button"
+                    <GlassButton
+                      variant="primary"
+                      size="sm"
                       onClick={() => { setCreateProjectMode("package"); setShowCreateProjectForm(true); }}
-                      className="inline-flex items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-slate-800"
                     >
                       Create from Package
-                    </button>
-                    <button
-                      type="button"
+                    </GlassButton>
+                    <GlassButton
+                      size="sm"
                       onClick={() => { setCreateProjectMode("custom"); setShowCreateProjectForm(true); }}
-                      className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 transition hover:bg-slate-100"
                     >
                       Create Custom Project
-                    </button>
+                    </GlassButton>
                     {!startPlanOpen ? (
-                      <button
-                        type="button"
+                      <GlassButton
+                        size="sm"
                         onClick={() => setStartPlanOpen(true)}
-                        className="inline-flex items-center justify-center rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 transition hover:bg-slate-100"
                       >
                         Start Service Plan
-                      </button>
+                      </GlassButton>
                     ) : null}
                   </div>
                 }
                 toolbar={
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                    <div role="group" aria-label="Show" className="inline-flex w-fit rounded-xl border border-slate-200 bg-white p-1">
+                    <div role="group" aria-label="Show" className="inline-flex w-fit rounded-xl border border-[var(--glass-border)] bg-[var(--glass-bg-subtle)] p-1">
                       {[["all", "All"], ["projects", "Projects"], ["plans", "Plans"], ["deleted", "Deleted"]].map(([id, label]) => (
                         <button
                           key={id}
@@ -2000,19 +1998,19 @@ const AdminClientWorkspace = () => {
                           onClick={() => setWorkListType(id)}
                           className={[
                             "rounded-lg px-3 py-1.5 text-sm font-semibold transition",
-                            workListType === id ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100",
+                            workListType === id ? "bg-[var(--nav-active-bg)] text-[var(--nav-active-fg)] shadow-sm" : "text-[var(--text-secondary)] hover:bg-[var(--glass-bg-hover)] hover:text-[var(--text-primary)]",
                           ].join(" ")}
                         >
                           {label}
                         </button>
                       ))}
                     </div>
-                    <label className="flex items-center gap-2 text-sm font-semibold text-slate-600">
+                    <label className="flex items-center gap-2 text-sm font-semibold text-[var(--text-secondary)]">
                       Sort
                       <select
                         value={workListSort}
                         onChange={(event) => setWorkListSort(event.target.value)}
-                        className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-sm font-semibold text-slate-800"
+                        className="rounded-xl border border-[var(--glass-border)] bg-[var(--glass-bg)] px-3 py-1.5 text-sm font-semibold text-[var(--text-primary)] focus:border-[var(--glass-border-strong)] focus:outline-none"
                       >
                         {Object.entries(WORK_LIST_SORTS).map(([id, option]) => <option key={id} value={id}>{option.label}</option>)}
                       </select>
@@ -2128,147 +2126,136 @@ const AdminClientWorkspace = () => {
       </AdminWorkspaceShell>
 
         {offersModalOpen ? (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 px-4 py-6" onMouseDown={(event) => { if (event.target === event.currentTarget) setOffersModalOpen(false); }}>
-            <div role="dialog" aria-modal="true" aria-label="Client Reserved Offers" className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-[1.5rem] border border-slate-200 bg-white p-6 shadow-2xl">
-              <div className="mb-4 flex items-center justify-between gap-3 border-b border-slate-200 pb-3">
-                <div>
-                  <h3 className="text-lg font-bold text-slate-900">Client Offers</h3>
-                  <p className="mt-0.5 text-xs text-slate-500">Manage reserved offers, extend deadlines, or delete expired offers.</p>
-                </div>
-                <button type="button" onClick={() => setOffersModalOpen(false)} aria-label="Close" className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 text-slate-500 transition hover:bg-slate-50 hover:text-slate-700">
-                  <X size={16} />
-                </button>
-              </div>
-              <ReservedOffersPanel modal customerId={customerId} projects={projectOrders} onChanged={() => setWorkspaceRefreshKey((current) => current + 1)} />
-            </div>
-          </div>
+          <Modal
+            open
+            onClose={() => setOffersModalOpen(false)}
+            title="Client Offers"
+            size="lg"
+          >
+            <p className="mb-4 text-xs text-[var(--text-muted)]">Manage reserved offers, extend deadlines, or delete expired offers.</p>
+            <ReservedOffersPanel modal customerId={customerId} projects={projectOrders} onChanged={() => setWorkspaceRefreshKey((current) => current + 1)} />
+          </Modal>
         ) : null}
 
         {followUpModalOpen ? (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 px-4 py-6" onMouseDown={(event) => { if (event.target === event.currentTarget) setFollowUpModalOpen(false); }}>
-            <div role="dialog" aria-modal="true" aria-label="Send Message or Start Follow-up" className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-[1.5rem] border border-slate-200 bg-white p-6 shadow-2xl">
-              <div className="mb-4 flex items-center justify-between gap-3 border-b border-slate-200 pb-3">
-                <div>
-                  <h3 className="text-lg font-bold text-slate-900">Send Message / Start Follow-up</h3>
-                  <p className="mt-0.5 text-xs text-slate-500">Send a one-time message or schedule a repeat follow-up for {customer?.name || "this client"}.</p>
-                </div>
-                <button type="button" onClick={() => setFollowUpModalOpen(false)} aria-label="Close" className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 text-slate-500 transition hover:bg-slate-50 hover:text-slate-700">
-                  <X size={16} />
-                </button>
-              </div>
-              <div className="space-y-3">
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-600">Channel</label>
-                  <select
-                    value={followUpChannel}
-                    onChange={(e) => setFollowUpChannel(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-slate-400 focus:outline-none"
-                  >
-                    <option value="whatsapp">WhatsApp</option>
-                    <option value="email">Email</option>
-                    <option value="both">WhatsApp + Email</option>
-                  </select>
-                </div>
-                {followUpChannel !== "whatsapp" ? (
-                  <div>
-                    <label className="mb-1 block text-xs font-semibold text-slate-600">Email Subject</label>
-                    <input
-                      type="text"
-                      value={followUpSubject}
-                      onChange={(e) => setFollowUpSubject(e.target.value)}
-                      placeholder="Enter email subject…"
-                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-slate-400 focus:outline-none"
-                    />
-                  </div>
-                ) : null}
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-600">Message</label>
-                  <textarea
-                    rows={4}
-                    value={followUpMessage}
-                    onChange={(e) => setFollowUpMessage(e.target.value)}
-                    placeholder="Write message or warning…"
-                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-slate-400 focus:outline-none"
-                  />
-                </div>
-                <AdminFollowUpControls
-                  value={followUpState}
-                  onChange={setFollowUpState}
-                  orders={projectOrders || []}
-                  activeRule={activeFollowUp}
-                  onStopActive={async () => {
-                    if (!activeFollowUp?.id) return;
+          <Modal
+            open
+            onClose={() => setFollowUpModalOpen(false)}
+            title="Send Message / Start Follow-up"
+            size="md"
+            footer={(
+              <div className="flex justify-end gap-2">
+                <GlassButton size="md" onClick={() => setFollowUpModalOpen(false)}>
+                  Close
+                </GlassButton>
+                <GlassButton
+                  variant="primary"
+                  size="md"
+                  disabled={followUpBusy || !followUpMessage.trim()}
+                  onClick={async () => {
                     setFollowUpBusy(true);
                     try {
-                      const res = await fetch(SummaryApi.stopFollowUp.url, {
+                      const isOnce = followUpState.mode !== "repeat";
+                      const res = await fetch(SummaryApi.startFollowUp.url, {
                         method: "post",
                         credentials: "include",
                         headers: { "content-type": "application/json" },
-                        body: JSON.stringify({ runId: activeFollowUp.id }),
+                        body: JSON.stringify({
+                          clientId: customerId,
+                          orderId: followUpState.orderId || undefined,
+                          channel: followUpChannel,
+                          subject: followUpSubject,
+                          text: followUpMessage,
+                          everyDays: isOnce ? 1 : followUpState.everyDays,
+                          sendTime: followUpState.sendTime,
+                          limitMode: isOnce ? "limited" : followUpState.limitMode,
+                          maxTimes: isOnce ? 1 : followUpState.maxTimes,
+                          stopOn: isOnce ? [] : followUpState.stopOn,
+                          includeStopFooter: followUpState.includeStopFooter,
+                        }),
                       });
                       const json = await res.json();
-                      if (!res.ok || !json?.success) throw new Error(json?.message || "Could not stop follow-up");
-                      setActiveFollowUp(null);
-                      toast.success("Follow-up stopped");
+                      if (!res.ok || !json?.success) throw new Error(json?.message || "Could not schedule follow-up");
+                      if (!isOnce) setActiveFollowUp(json.data);
+                      toast.success(isOnce ? "Message scheduled" : "Repeat follow-up started");
+                      setFollowUpModalOpen(false);
                     } catch (err) {
-                      toast.error(err?.message || "Could not stop follow-up");
+                      toast.error(err?.message || "Could not schedule follow-up");
                     } finally {
                       setFollowUpBusy(false);
                     }
                   }}
-                />
-                <div className="flex justify-end gap-2 pt-2">
-                  <button
-                    type="button"
-                    onClick={() => setFollowUpModalOpen(false)}
-                    className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
-                  >
-                    Close
-                  </button>
-                  <button
-                    type="button"
-                    disabled={followUpBusy || !followUpMessage.trim()}
-                    onClick={async () => {
-                      setFollowUpBusy(true);
-                      try {
-                        const isOnce = followUpState.mode !== "repeat";
-                        const res = await fetch(SummaryApi.startFollowUp.url, {
-                          method: "post",
-                          credentials: "include",
-                          headers: { "content-type": "application/json" },
-                          body: JSON.stringify({
-                            clientId: customerId,
-                            orderId: followUpState.orderId || undefined,
-                            channel: followUpChannel,
-                            subject: followUpSubject,
-                            text: followUpMessage,
-                            everyDays: isOnce ? 1 : followUpState.everyDays,
-                            sendTime: followUpState.sendTime,
-                            limitMode: isOnce ? "limited" : followUpState.limitMode,
-                            maxTimes: isOnce ? 1 : followUpState.maxTimes,
-                            stopOn: isOnce ? [] : followUpState.stopOn,
-                            includeStopFooter: followUpState.includeStopFooter,
-                          }),
-                        });
-                        const json = await res.json();
-                        if (!res.ok || !json?.success) throw new Error(json?.message || "Could not schedule follow-up");
-                        if (!isOnce) setActiveFollowUp(json.data);
-                        toast.success(isOnce ? "Message scheduled" : "Repeat follow-up started");
-                        setFollowUpModalOpen(false);
-                      } catch (err) {
-                        toast.error(err?.message || "Could not schedule follow-up");
-                      } finally {
-                        setFollowUpBusy(false);
-                      }
-                    }}
-                    className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    {followUpBusy ? "Saving…" : followUpState.mode === "repeat" ? "Start Follow-up" : "Send Message"}
-                  </button>
-                </div>
+                  className="disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {followUpBusy ? "Saving…" : followUpState.mode === "repeat" ? "Start Follow-up" : "Send Message"}
+                </GlassButton>
               </div>
+            )}
+          >
+            <p className="mb-3 text-xs text-[var(--text-muted)]">Send a one-time message or schedule a repeat follow-up for {customer?.name || "this client"}.</p>
+            <div className="space-y-3">
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-[var(--text-secondary)]">Channel</label>
+                <select
+                  value={followUpChannel}
+                  onChange={(e) => setFollowUpChannel(e.target.value)}
+                  className="w-full rounded-xl border border-[var(--glass-border)] bg-[var(--glass-bg)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[var(--glass-border-strong)] focus:outline-none"
+                >
+                  <option value="whatsapp">WhatsApp</option>
+                  <option value="email">Email</option>
+                  <option value="both">WhatsApp + Email</option>
+                </select>
+              </div>
+              {followUpChannel !== "whatsapp" ? (
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-[var(--text-secondary)]">Email Subject</label>
+                  <input
+                    type="text"
+                    value={followUpSubject}
+                    onChange={(e) => setFollowUpSubject(e.target.value)}
+                    placeholder="Enter email subject…"
+                    className="w-full rounded-xl border border-[var(--glass-border)] bg-[var(--glass-bg)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--glass-border-strong)] focus:outline-none"
+                  />
+                </div>
+              ) : null}
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-[var(--text-secondary)]">Message</label>
+                <textarea
+                  rows={4}
+                  value={followUpMessage}
+                  onChange={(e) => setFollowUpMessage(e.target.value)}
+                  placeholder="Write message or warning…"
+                  className="w-full rounded-xl border border-[var(--glass-border)] bg-[var(--glass-bg)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--glass-border-strong)] focus:outline-none"
+                />
+              </div>
+              <AdminFollowUpControls
+                value={followUpState}
+                onChange={setFollowUpState}
+                orders={projectOrders || []}
+                activeRule={activeFollowUp}
+                onStopActive={async () => {
+                  if (!activeFollowUp?.id) return;
+                  setFollowUpBusy(true);
+                  try {
+                    const res = await fetch(SummaryApi.stopFollowUp.url, {
+                      method: "post",
+                      credentials: "include",
+                      headers: { "content-type": "application/json" },
+                      body: JSON.stringify({ runId: activeFollowUp.id }),
+                    });
+                    const json = await res.json();
+                    if (!res.ok || !json?.success) throw new Error(json?.message || "Could not stop follow-up");
+                    setActiveFollowUp(null);
+                    toast.success("Follow-up stopped");
+                  } catch (err) {
+                    toast.error(err?.message || "Could not stop follow-up");
+                  } finally {
+                    setFollowUpBusy(false);
+                  }
+                }}
+              />
             </div>
-          </div>
+          </Modal>
         ) : null}
 
         {cancelTarget ? (
@@ -3305,34 +3292,35 @@ const PaymentInvoicesPanel = ({
       </div>
 
       {/* Wallet balance + admin recharge */}
-      <div className="flex flex-col gap-3 rounded-[1.5rem] border border-slate-200 bg-white p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
-        <div className="flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-700">
+      <Surface radius="panel" size="compact" sheen className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+        <div className="relative flex items-center gap-3">
+          <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-[var(--badge-success-border)] bg-[var(--badge-success-bg)] text-[var(--badge-success-fg)]">
             <Wallet size={20} />
           </div>
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">Wallet balance</p>
-            <p className="text-xl font-bold text-slate-900">{loading ? "..." : `₹${walletBalance.toLocaleString("en-IN")}`}</p>
+            <p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)]">Wallet balance</p>
+            <p className="text-xl font-bold text-[var(--text-primary)]">{loading ? "..." : `₹${walletBalance.toLocaleString("en-IN")}`}</p>
           </div>
         </div>
-        <button
-          type="button"
+        <GlassButton
+          variant="primary"
+          size="md"
           onClick={() => setShowRecharge(true)}
-          className="inline-flex items-center justify-center gap-2 rounded-2xl bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-800"
+          className="relative"
         >
           <Wallet size={16} />
           Recharge Wallet
-        </button>
-      </div>
+        </GlassButton>
+      </Surface>
 
       <div className="space-y-4">
         {pendingOrderGroups.length > 0 ? (
-          <div className="rounded-xl border border-slate-200 bg-white">
-            <div className="border-b border-slate-200 px-5 py-3.5">
-              <h2 className="text-sm font-bold uppercase tracking-wide text-slate-500">Pending Project &amp; Plan Payments ({pendingOrderGroups.length})</h2>
-              <p className="mt-0.5 text-xs text-slate-500">Opens directly inside the project or plan for review and approval.</p>
+          <Surface radius="panel" className="overflow-hidden">
+            <div className="border-b border-[var(--glass-border)] bg-[var(--glass-bg-subtle)] px-5 py-3.5">
+              <h2 className="text-xs font-bold uppercase tracking-wide text-[var(--text-secondary)]">Pending Project &amp; Plan Payments ({pendingOrderGroups.length})</h2>
+              <p className="mt-0.5 text-xs text-[var(--text-muted)]">Opens directly inside the project or plan for review and approval.</p>
             </div>
-            <div className="divide-y divide-slate-100">
+            <div className="divide-y divide-[var(--glass-border)]">
               {pendingOrderGroups.map((group) => {
                 const matchedOrder = orderById.get(String(group.key));
                 const isPlan = matchedOrder ? isPlanItem(matchedOrder) : false;
@@ -3343,11 +3331,11 @@ const PaymentInvoicesPanel = ({
                     key={group.key}
                     type="button"
                     onClick={() => (onOpenOrderPayments && matchedOrder ? onOpenOrderPayments(group.key, isPlan) : onOpenGroup?.(group))}
-                    className="flex w-full items-center justify-between gap-4 px-5 py-3.5 text-left transition hover:bg-slate-50"
+                    className="flex w-full items-center justify-between gap-4 px-5 py-3.5 text-left transition hover:bg-[var(--glass-bg-hover)]"
                   >
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-semibold text-slate-900">{group.serviceName}</p>
-                      <p className="mt-0.5 text-xs text-slate-500">
+                      <p className="truncate text-sm font-semibold text-[var(--text-primary)]">{group.serviceName}</p>
+                      <p className="mt-0.5 text-xs text-[var(--text-muted)]">
                         {[
                           pendingCount > 0 ? `${pendingCount} awaiting approval` : null,
                           unpaidCount > 0 ? `${unpaidCount} unpaid invoice${unpaidCount === 1 ? "" : "s"}` : null,
@@ -3355,18 +3343,18 @@ const PaymentInvoicesPanel = ({
                         ].filter(Boolean).join(" · ")}
                       </p>
                     </div>
-                    <span className="shrink-0 text-xs font-semibold text-slate-700">Review →</span>
+                    <span className="shrink-0 text-xs font-semibold text-accent-text">Review →</span>
                   </button>
                 );
               })}
             </div>
-          </div>
+          </Surface>
         ) : null}
 
-        <div className="rounded-xl border border-slate-200 bg-white">
-          <div className="border-b border-slate-200 px-5 py-3.5">
-            <h2 className="text-sm font-bold uppercase tracking-wide text-slate-500">Wallet &amp; Account Ledger</h2>
-            <p className="mt-0.5 text-xs text-slate-500">
+        <Surface radius="panel" className="overflow-hidden">
+          <div className="border-b border-[var(--glass-border)] bg-[var(--glass-bg-subtle)] px-5 py-3.5">
+            <h2 className="text-xs font-bold uppercase tracking-wide text-[var(--text-secondary)]">Wallet &amp; Account Ledger</h2>
+            <p className="mt-0.5 text-xs text-[var(--text-muted)]">
               Account-level wallet recharges and general payments. Project-specific payments are managed inside each project under Projects &amp; Plans.
             </p>
           </div>
@@ -3374,88 +3362,86 @@ const PaymentInvoicesPanel = ({
             <button
               type="button"
               onClick={() => onOpenGroup?.(generalGroup)}
-              className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left transition hover:bg-slate-50"
+              className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left transition hover:bg-[var(--glass-bg-hover)]"
             >
               <div className="min-w-0">
-                <p className="truncate text-sm font-semibold text-slate-900">{generalGroup.serviceName}</p>
-                <p className="mt-0.5 text-xs text-slate-500">
+                <p className="truncate text-sm font-semibold text-[var(--text-primary)]">{generalGroup.serviceName}</p>
+                <p className="mt-0.5 text-xs text-[var(--text-muted)]">
                   {generalGroup.items.length} {generalGroup.items.length === 1 ? "record" : "records"} · Last activity {formatDateTime(generalGroup.items[0]?.date)}
                 </p>
               </div>
-              <span className="shrink-0 text-xs font-semibold text-slate-700">Open ledger →</span>
+              <span className="shrink-0 text-xs font-semibold text-accent-text">Open ledger →</span>
             </button>
           ) : (
-            <div className="px-5 py-5 text-sm text-slate-500">
+            <div className="px-5 py-5 text-sm text-[var(--text-muted)]">
               {loading ? "Loading..." : "No general wallet transactions recorded yet."}
             </div>
           )}
-        </div>
+        </Surface>
       </div>
 
       {/* Admin recharge modal */}
       {showRecharge && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm" onClick={resetRecharge}>
-          <div className="w-full max-w-md rounded-[2rem] bg-white p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
-            <div className="mb-5 flex items-start justify-between">
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-emerald-600">Wallet recharge</p>
-                <h3 className="mt-1 text-xl font-bold text-slate-900">Add money to client wallet</h3>
-                <p className="mt-1 text-sm text-slate-500">Credited instantly — no approval needed. Appears in the client's wallet history.</p>
-              </div>
-            </div>
-
-            <div className="space-y-4">
-              <label className="block">
-                <span className="text-sm font-semibold text-slate-700">Amount (₹)</span>
-                <input
-                  type="number"
-                  min="1"
-                  value={rechargeAmount}
-                  onChange={(e) => setRechargeAmount(e.target.value)}
-                  placeholder="e.g. 500"
-                  className="mt-2 w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none focus:border-emerald-400"
-                />
-              </label>
-              {/* Wallet is not offered: a wallet cannot be recharged from itself. */}
-              <PaymentMethodFields
-                entry={rechargeEntry}
-                onChange={setRechargeEntry}
-                methods={["upi", "bank_transfer", "cheque", "cash", "bonus"]}
-                disabled={recharging}
-                inputClassName="mt-2 w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none focus:border-emerald-400"
-              />
-              <label className="block">
-                <span className="text-sm font-semibold text-slate-700">Note (optional)</span>
-                <textarea
-                  value={rechargeNote}
-                  onChange={(e) => setRechargeNote(e.target.value)}
-                  rows={2}
-                  placeholder={rechargeEntry.method === "bonus" ? "e.g. Loyalty bonus / Goodwill credit" : "e.g. Cash collected in person"}
-                  className="mt-2 w-full resize-none rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none focus:border-emerald-400"
-                />
-              </label>
-            </div>
-
-            <div className="mt-6 flex gap-3">
-              <button
-                type="button"
+        <Modal
+          open
+          onClose={() => !recharging && resetRecharge()}
+          title="Add money to client wallet"
+          size="sm"
+          footer={(
+            <div className="flex gap-3">
+              <GlassButton
+                size="md"
                 onClick={resetRecharge}
                 disabled={recharging}
-                className="flex-1 rounded-2xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-60"
+                className="flex-1 disabled:opacity-60"
               >
                 Cancel
-              </button>
-              <button
-                type="button"
+              </GlassButton>
+              <GlassButton
+                variant="primary"
+                size="md"
                 onClick={handleRecharge}
                 disabled={recharging}
-                className="flex-1 rounded-2xl bg-emerald-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
+                className="flex-1 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {recharging ? "Recharging…" : "Recharge"}
-              </button>
+              </GlassButton>
             </div>
+          )}
+        >
+          <p className="mb-4 text-xs text-[var(--text-muted)]">Credited instantly — no approval needed. Appears in the client's wallet history.</p>
+          <div className="space-y-4">
+            <label className="block">
+              <span className="text-sm font-semibold text-[var(--text-primary)]">Amount (₹)</span>
+              <input
+                type="number"
+                min="1"
+                value={rechargeAmount}
+                onChange={(e) => setRechargeAmount(e.target.value)}
+                placeholder="e.g. 500"
+                className="mt-2 w-full rounded-2xl border border-[var(--glass-border)] bg-[var(--glass-bg)] px-4 py-2.5 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--glass-border-strong)]"
+              />
+            </label>
+            {/* Wallet is not offered: a wallet cannot be recharged from itself. */}
+            <PaymentMethodFields
+              entry={rechargeEntry}
+              onChange={setRechargeEntry}
+              methods={["upi", "bank_transfer", "cheque", "cash", "bonus"]}
+              disabled={recharging}
+              inputClassName="mt-2 w-full rounded-2xl border border-[var(--glass-border)] bg-[var(--glass-bg)] px-4 py-2.5 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--glass-border-strong)]"
+            />
+            <label className="block">
+              <span className="text-sm font-semibold text-[var(--text-primary)]">Note (optional)</span>
+              <textarea
+                value={rechargeNote}
+                onChange={(e) => setRechargeNote(e.target.value)}
+                rows={2}
+                placeholder={rechargeEntry.method === "bonus" ? "e.g. Loyalty bonus / Goodwill credit" : "e.g. Cash collected in person"}
+                className="mt-2 w-full resize-none rounded-2xl border border-[var(--glass-border)] bg-[var(--glass-bg)] px-4 py-2.5 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--glass-border-strong)]"
+              />
+            </label>
           </div>
-        </div>
+        </Modal>
       )}
     </section>
   );
@@ -4126,14 +4112,14 @@ const PaymentOrderHistorySubpage = ({ customerId, orderId, onBack, embedded = fa
                   amount: nextUnpaidInstallment.amount,
                   label: `Installment ${nextUnpaidInstallment.installmentNumber} of ${order.installments.length}`,
                 })}
-                className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-700"
+                className="rounded-xl bg-[var(--nav-active-bg)] px-3.5 py-2 text-xs font-semibold text-[var(--nav-active-fg)] shadow-[var(--nav-active-shadow)] transition hover:opacity-90"
               >
                 Record Installment #{nextUnpaidInstallment.installmentNumber} ({formatCurrency(nextUnpaidInstallment.amount)})
               </button>
             ) : null}
             {finalInvoice ? (
               <div className="flex flex-wrap items-center gap-1.5">
-                <span className="mr-1 text-xs font-medium text-slate-500">Summary PDF:</span>
+                <span className="mr-1 text-xs font-medium text-[var(--text-secondary)]">Summary PDF:</span>
                 <button type="button" onClick={handleFinalInvoiceView} disabled={Boolean(finalInvoiceAction)} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"><Eye size={12} />View</button>
                 <button type="button" onClick={handleFinalInvoiceDownload} disabled={Boolean(finalInvoiceAction)} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"><Download size={12} />{finalInvoiceAction === "download" ? "…" : "Download"}</button>
                 <button type="button" onClick={handleFinalInvoiceNativeShare} disabled={Boolean(finalInvoiceAction)} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"><Share2 size={12} />{finalInvoiceAction === "nativeShare" ? "…" : "Share"}</button>
@@ -4210,14 +4196,14 @@ const PaymentOrderHistorySubpage = ({ customerId, orderId, onBack, embedded = fa
                   amount: nextUnpaidInstallment.amount,
                   label: `Installment ${nextUnpaidInstallment.installmentNumber} of ${order.installments.length}`,
                 })}
-                className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-700"
+                className="rounded-xl bg-[var(--nav-active-bg)] px-3.5 py-2 text-xs font-semibold text-[var(--nav-active-fg)] shadow-[var(--nav-active-shadow)] transition hover:opacity-90"
               >
                 Record Installment #{nextUnpaidInstallment.installmentNumber} ({formatCurrency(nextUnpaidInstallment.amount)})
               </button>
             ) : null}
             {finalInvoice ? (
                 <>
-                  <h2 className="text-sm font-bold uppercase tracking-wide text-slate-500">Summary</h2>
+                  <h2 className="text-sm font-bold uppercase tracking-wide text-[var(--text-secondary)]">Summary</h2>
                   <div className="mt-4 rounded-2xl border border-emerald-200 bg-emerald-50/40 p-4">
                     <p className="text-xs font-bold uppercase tracking-[0.16em] text-emerald-700">{finalInvoice.invoiceType === "service_statement" ? "Total for this plan" : "Total for this project"}</p>
                     <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -4249,10 +4235,10 @@ const PaymentOrderHistorySubpage = ({ customerId, orderId, onBack, embedded = fa
       )}
 
       {actionTarget ? (
-            <div className="fixed inset-0 z-[70] flex items-end bg-slate-950/45 p-4 backdrop-blur-sm sm:items-center sm:justify-center" onClick={closeAction}>
-              <div className="w-full max-w-xl rounded-[2rem] bg-white p-5 shadow-2xl sm:p-6" onClick={(event) => event.stopPropagation()}>
-                <p className="text-xs font-bold uppercase tracking-[0.16em] text-emerald-700">Payment review</p>
-                <h2 className="mt-2 text-xl font-bold text-slate-900">
+            <div className="fixed inset-0 z-[70] flex items-end bg-slate-950/45 p-3 backdrop-blur-sm sm:items-center sm:justify-center sm:p-4" onClick={closeAction}>
+              <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-[2rem] border border-[var(--glass-border)] bg-[var(--menu-bg)] p-5 text-[var(--text-primary)] shadow-2xl backdrop-blur-xl sm:p-6" onClick={(event) => event.stopPropagation()}>
+                <p className="text-xs font-bold uppercase tracking-[0.16em] text-accent-text">Payment review</p>
+                <h2 className="mt-2 text-xl font-bold text-[var(--text-primary)]">
                   {actionTarget.type === "transaction"
                     ? "Review submitted payment"
                     : actionTarget.type === "planInvoice"
@@ -4339,8 +4325,8 @@ const CompactWorkspaceCard = ({ title, subtitle, items, emptyText, onRowClick, o
     <div>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-xl font-bold text-slate-900">{title}</h2>
-          <p className="mt-1 text-sm text-slate-500">{subtitle}</p>
+          <h2 className="text-xl font-bold text-[var(--text-primary)]">{title}</h2>
+          <p className="mt-1 text-sm text-[var(--text-secondary)]">{subtitle}</p>
         </div>
         {headerAction ? <div className="shrink-0">{headerAction}</div> : null}
       </div>
@@ -4422,13 +4408,10 @@ const CompactWorkspaceRow = React.forwardRef(
             }
           }
         }}
-        className={[
-          "group grid w-full cursor-pointer grid-cols-12 gap-3 px-5 py-4 text-left transition outline-none hover:bg-slate-100 focus:bg-slate-100 sm:px-6",
-          index % 2 === 0 ? "bg-white" : "bg-slate-50",
-        ].join(" ")}
+        className="group grid w-full cursor-pointer grid-cols-12 items-center gap-2.5 px-4 py-3.5 text-left transition outline-none hover:bg-[var(--glass-bg-hover)] focus-visible:bg-[var(--glass-bg-hover)] sm:gap-3 sm:px-6 sm:py-4"
       >
         <div className="col-span-12 lg:col-span-5">
-          <p className="truncate text-base font-semibold text-slate-900">{index + 1}. {getWorkspaceItemName(item)}</p>
+          <p className="truncate text-sm font-semibold text-[var(--text-primary)] sm:text-base">{index + 1}. {getWorkspaceItemName(item)}</p>
         </div>
 
         <div className="col-span-12 lg:col-span-4 lg:flex lg:items-center">
@@ -5277,10 +5260,10 @@ const CreateProjectForClientForm = ({ clientName, customerId, onCancel, onCreate
       {selectedPackage && !isMonthly && !isFree ? (
         <div className="space-y-2">
           <p className={projectFormLabelClassName}>How the client pays</p>
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
             {packagePaymentOptions.map(option => (
               <button key={option} type="button" aria-pressed={currentPaymentOption === option} onClick={() => choosePaymentOption(option)}
-                className={`h-11 rounded-2xl border text-sm font-semibold transition ${currentPaymentOption === option ? "border-emerald-500 bg-emerald-50 text-emerald-800" : "border-slate-300 bg-white text-slate-700 hover:bg-slate-100"}`}>
+                className={`h-11 rounded-2xl border text-sm font-semibold transition ${currentPaymentOption === option ? "border-transparent bg-[var(--nav-active-bg)] text-[var(--nav-active-fg)] shadow-[var(--nav-active-shadow)]" : "border-[var(--glass-border-strong)] bg-[var(--glass-bg)] text-[var(--text-primary)] hover:bg-[var(--glass-bg-hover)]"}`}>
                 {paymentOptionLabel[option] || option}
               </button>
             ))}

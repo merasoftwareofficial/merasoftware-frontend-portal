@@ -63,9 +63,9 @@ const AdminWorkspaceList = ({ columns, loading, emptyText, items, renderRow, foo
   };
 
   return (
-    <div className="overflow-hidden rounded-[1.5rem] border border-slate-200">
+    <div className="overflow-hidden rounded-[1.5rem] border border-[var(--glass-border)] bg-[var(--glass-bg-subtle)]">
       <UpdatingSign show={updating && !loading} />
-      <div className="grid grid-cols-12 gap-3 border-b border-slate-200 bg-slate-50 px-5 py-3 text-[11px] font-semibold uppercase tracking-[0.2em] text-slate-500 sm:px-6">
+      <div className="hidden grid-cols-12 gap-3 border-b border-[var(--glass-border)] bg-[var(--glass-bg)] px-5 py-3 text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)] lg:grid lg:px-6">
         {columns.map((column) => (
           <div key={column.label} className={column.className}>
             {column.sortKey ? (
@@ -75,7 +75,7 @@ const AdminWorkspaceList = ({ columns, loading, emptyText, items, renderRow, foo
                 aria-label={`Sort by ${column.label}`}
                 aria-pressed={sort?.key === column.sortKey}
                 // focus-visible: the ring is for keyboard users only, so a mouse click leaves no box.
-                className={["inline-flex cursor-pointer items-center gap-1 rounded uppercase tracking-[0.2em] outline-none transition focus-visible:ring-2 focus-visible:ring-emerald-300", sort?.key === column.sortKey ? "font-extrabold text-emerald-600" : "font-semibold text-slate-500 hover:text-emerald-600"].join(" ")}
+                className={["inline-flex cursor-pointer items-center gap-1 rounded uppercase tracking-wide outline-none transition focus-visible:ring-2 focus-visible:ring-[var(--nav-active-bg)]", sort?.key === column.sortKey ? "font-extrabold text-accent-text" : "font-semibold text-[var(--text-secondary)] hover:text-accent-text"].join(" ")}
               >
                 {column.label}
                 {sortIcon(column.sortKey)}
@@ -88,9 +88,9 @@ const AdminWorkspaceList = ({ columns, loading, emptyText, items, renderRow, foo
       {loading ? (
         <DataSpinner />
       ) : items.length === 0 ? (
-        <div className="px-5 py-10 text-center text-sm text-slate-500 sm:px-6">{emptyText}</div>
+        <div className="px-5 py-10 text-center text-sm text-[var(--text-muted)] sm:px-6">{emptyText}</div>
       ) : (
-        <div className="divide-y divide-slate-200 bg-white" onKeyDown={handleContainerKeyDown}>
+        <div className="divide-y divide-[var(--glass-border)]" onKeyDown={handleContainerKeyDown}>
           {(() => {
             rowRefs.current = [];
             let navigableIndex = -1;
@@ -112,7 +112,7 @@ const AdminWorkspaceList = ({ columns, loading, emptyText, items, renderRow, foo
         </div>
       )}
 
-      {footer && !loading ? <div className="border-t border-slate-200 px-5 py-3 text-sm text-slate-500 sm:px-6">{footer}</div> : null}
+      {footer && !loading ? <div className="border-t border-[var(--glass-border)] px-5 py-3 text-sm text-[var(--text-secondary)] sm:px-6">{footer}</div> : null}
     </div>
   );
 };

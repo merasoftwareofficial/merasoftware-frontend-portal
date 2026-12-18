@@ -2,9 +2,13 @@ import { useResource } from '../hooks/useResource';
 import { invalidatePortalResources } from '../hooks/usePortalUpdates';
 import React, { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { ListChecks, Plus, X } from "lucide-react";
+import { Plus } from "lucide-react";
 import SummaryApi from "../common";
-import AdminWorkspaceShell, { AdminWorkspaceHeader } from "../components/admin/AdminWorkspaceShell";
+import AdminPageHeader from "../components/admin/AdminPageHeader";
+import Surface from "../components/Surface";
+import GlassButton from "../components/GlassButton";
+import Badge from "../components/Badge";
+import Modal from "../components/Modal";
 import useProjectCategories from "../hooks/useProjectCategories";
 
 const FEATURE_UPGRADE_CATEGORY = "feature_upgrades";
@@ -16,8 +20,8 @@ const CATEGORY_SCOPE_ALL = "all";
 const CATEGORY_SCOPE_SELECTED = "selected";
 
 const formInputClassName =
-  "w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-base text-black outline-none transition placeholder:text-slate-400 focus:border-emerald-400 focus:ring-4 focus:ring-emerald-100";
-const formLabelClassName = "mb-1.5 block text-base font-semibold text-slate-700";
+  "w-full rounded-xl border border-[var(--glass-border)] bg-[var(--glass-bg)] px-4 py-2.5 text-sm text-[var(--text-primary)] outline-none transition placeholder:text-[var(--text-muted)] focus:border-[var(--nav-active-bg)] focus:bg-[var(--glass-bg-strong)] sm:text-base";
+const formLabelClassName = "mb-1.5 block text-sm font-semibold text-[var(--text-primary)]";
 
 const FeatureEditForm = ({ feature, categories, onCancel, onSaved, onDeleted }) => {
   const isEditing = Boolean(feature?._id);
@@ -130,21 +134,7 @@ const FeatureEditForm = ({ feature, categories, onCancel, onSaved, onDeleted }) 
 
   return (
     <form onSubmit={handleSubmit}>
-      <div className="flex items-start justify-between gap-4">
-        <h3 className="text-lg font-bold text-slate-900">
-          {isEditing ? "Edit Feature" : "Add Feature"}
-        </h3>
-        <button
-          type="button"
-          onClick={onCancel}
-          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-slate-200 text-slate-500 transition hover:bg-white hover:text-slate-700"
-          aria-label="Close"
-        >
-          <X size={16} />
-        </button>
-      </div>
-
-      <div className="mt-6 grid grid-cols-1 gap-5">
+      <div className="grid grid-cols-1 gap-4">
         <div>
           <label className={formLabelClassName}>Feature Name *</label>
           <input
@@ -188,23 +178,23 @@ const FeatureEditForm = ({ feature, categories, onCancel, onSaved, onDeleted }) 
             value={termsText}
             onChange={(event) => setTermsText(event.target.value)}
           />
-          <p className="mt-1 text-xs text-slate-500">Packages and custom projects that include this add-on show these terms automatically.</p>
+          <p className="mt-1 text-xs text-[var(--text-muted)]">Packages and custom projects that include this add-on show these terms automatically.</p>
         </div>
 
-        <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+        <div className="rounded-2xl border border-[var(--glass-border)] bg-[var(--glass-bg-subtle)] p-4">
           <span className={formLabelClassName}>How is this feature charged?</span>
-          <div className="mt-1 space-y-2">
+          <div className="mt-1 space-y-2.5">
             <label className="flex cursor-pointer items-start gap-2.5">
               <input
                 type="radio"
                 name="feature-quantity-mode"
                 checked={!isQuantityBased}
                 onChange={() => setIsQuantityBased(false)}
-                className="mt-1 h-4 w-4 border-slate-300"
+                className="mt-1 h-4 w-4 accent-[var(--nav-active-bg)]"
               />
               <span>
-                <span className="block text-sm font-semibold text-slate-800">Single feature</span>
-                <span className="block text-xs text-slate-500">
+                <span className="block text-sm font-semibold text-[var(--text-primary)]">Single feature</span>
+                <span className="block text-xs text-[var(--text-muted)]">
                   Selected once and charged at its own price.
                 </span>
               </span>
@@ -215,11 +205,11 @@ const FeatureEditForm = ({ feature, categories, onCancel, onSaved, onDeleted }) 
                 name="feature-quantity-mode"
                 checked={isQuantityBased}
                 onChange={() => setIsQuantityBased(true)}
-                className="mt-1 h-4 w-4 border-slate-300"
+                className="mt-1 h-4 w-4 accent-[var(--nav-active-bg)]"
               />
               <span>
-                <span className="block text-sm font-semibold text-slate-800">Quantity-based feature</span>
-                <span className="block text-xs text-slate-500">
+                <span className="block text-sm font-semibold text-[var(--text-primary)]">Quantity-based feature</span>
+                <span className="block text-xs text-[var(--text-muted)]">
                   The project form shows a +/- counter and charges price x quantity.
                 </span>
               </span>
@@ -227,7 +217,7 @@ const FeatureEditForm = ({ feature, categories, onCancel, onSaved, onDeleted }) 
           </div>
         </div>
 
-        <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+        <div className="rounded-2xl border border-[var(--glass-border)] bg-[var(--glass-bg-subtle)] p-4">
           <span className={formLabelClassName}>Available for</span>
           <div className="mt-1 space-y-2">
             <label className="flex cursor-pointer items-center gap-2.5">
@@ -236,9 +226,9 @@ const FeatureEditForm = ({ feature, categories, onCancel, onSaved, onDeleted }) 
                 name="feature-category-scope"
                 checked={categoryScope === CATEGORY_SCOPE_ALL}
                 onChange={() => setCategoryScope(CATEGORY_SCOPE_ALL)}
-                className="h-4 w-4 border-slate-300"
+                className="h-4 w-4 accent-[var(--nav-active-bg)]"
               />
-              <span className="text-sm font-semibold text-slate-800">All categories</span>
+              <span className="text-sm font-semibold text-[var(--text-primary)]">All categories</span>
             </label>
             <label className="flex cursor-pointer items-center gap-2.5">
               <input
@@ -246,38 +236,38 @@ const FeatureEditForm = ({ feature, categories, onCancel, onSaved, onDeleted }) 
                 name="feature-category-scope"
                 checked={categoryScope === CATEGORY_SCOPE_SELECTED}
                 onChange={() => setCategoryScope(CATEGORY_SCOPE_SELECTED)}
-                className="h-4 w-4 border-slate-300"
+                className="h-4 w-4 accent-[var(--nav-active-bg)]"
               />
-              <span className="text-sm font-semibold text-slate-800">Selected categories</span>
+              <span className="text-sm font-semibold text-[var(--text-primary)]">Selected categories</span>
             </label>
           </div>
 
           {categoryScope === CATEGORY_SCOPE_SELECTED ? (
-            <div className="mt-3 grid grid-cols-1 gap-2 border-t border-slate-200 pt-3 sm:grid-cols-2">
+            <div className="mt-3 grid grid-cols-1 gap-2 border-t border-[var(--glass-border)] pt-3 sm:grid-cols-2">
               {categoryChoices.map((option) => (
                 <label key={option.category} className="flex cursor-pointer items-center gap-2.5">
                   <input
                     type="checkbox"
                     checked={selectedCategories.includes(option.category)}
                     onChange={() => toggleCategory(option.category)}
-                    className="h-4 w-4 rounded border-slate-300"
+                    className="h-4 w-4 rounded border-[var(--glass-border-strong)] accent-[var(--nav-active-bg)]"
                   />
-                  <span className="text-sm text-slate-700">{option.label}{option.status === "archived" ? " (archived)" : ""}</span>
+                  <span className="text-sm text-[var(--text-primary)]">{option.label}{option.status === "archived" ? " (archived)" : ""}</span>
                 </label>
               ))}
             </div>
           ) : null}
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2.5">
           <input
             id="feature-hidden"
             type="checkbox"
             checked={isHidden}
             onChange={(event) => setIsHidden(event.target.checked)}
-            className="h-4 w-4 rounded border-slate-300"
+            className="h-4 w-4 rounded border-[var(--glass-border-strong)] accent-[var(--nav-active-bg)]"
           />
-          <label htmlFor="feature-hidden" className="text-sm font-semibold text-slate-700">
+          <label htmlFor="feature-hidden" className="cursor-pointer text-sm font-semibold text-[var(--text-primary)]">
             Hidden (not shown to clients)
           </label>
         </div>
@@ -285,33 +275,37 @@ const FeatureEditForm = ({ feature, categories, onCancel, onSaved, onDeleted }) 
 
       <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
         {isEditing ? (
-          <button
-            type="button"
+          <GlassButton
+            variant="glass"
+            size="md"
             onClick={handleDelete}
             disabled={isDeleting || isSubmitting}
-            className="inline-flex items-center justify-center rounded-2xl border border-red-200 px-4 py-3 text-sm font-semibold text-red-600 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-70"
+            className="border-[var(--danger-border)] text-[var(--danger-fg)] hover:bg-[var(--danger-bg)] disabled:cursor-not-allowed disabled:opacity-60"
           >
             {isDeleting ? "Deleting..." : "Delete"}
-          </button>
+          </GlassButton>
         ) : (
           <span />
         )}
         <div className="flex flex-col-reverse gap-3 sm:flex-row">
-          <button
-            type="button"
+          <GlassButton
+            variant="glass"
+            size="md"
             onClick={onCancel}
             disabled={isSubmitting || isDeleting}
-            className="inline-flex items-center justify-center rounded-2xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700 transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-70"
+            className="disabled:cursor-not-allowed disabled:opacity-60"
           >
             Cancel
-          </button>
-          <button
+          </GlassButton>
+          <GlassButton
             type="submit"
+            variant="primary"
+            size="md"
             disabled={isSubmitting || isDeleting}
-            className="inline-flex items-center justify-center gap-2 rounded-2xl bg-emerald-500 px-4 py-3 text-sm font-bold text-slate-950 transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-70"
+            className="disabled:cursor-not-allowed disabled:opacity-60"
           >
             {isSubmitting ? "Saving..." : "Save"}
-          </button>
+          </GlassButton>
         </div>
       </div>
     </form>
@@ -352,104 +346,110 @@ const AdminFeatureProductsPage = () => {
   };
 
   return (
-    <>
-      <AdminWorkspaceShell>
-        <AdminWorkspaceHeader
-          icon={ListChecks}
+    <div className="relative min-h-[calc(100vh-4rem)] overflow-hidden px-4 py-5 sm:px-6 sm:py-8 lg:px-8">
+      <div className="pointer-events-none absolute inset-0 bg-[var(--scrim)]" />
+
+      <div className="relative mx-auto flex max-w-7xl flex-col gap-6 sm:gap-8">
+        <AdminPageHeader
           title="Features"
           subtitle="Manage the Additional Features / Upgrades products (feature_upgrades) used across the customer storefront and the admin Create Project for Client form."
+          actions={(
+            <GlassButton
+              variant="primary"
+              size="md"
+              onClick={handleAddFeature}
+            >
+              <Plus size={16} />
+              Add Feature
+            </GlassButton>
+          )}
         />
 
-        <div className="border-b border-slate-200 bg-white px-5 py-4 sm:px-6">
-          <div className="flex justify-start">
-            <button
-              type="button"
-              onClick={handleAddFeature}
-              className="inline-flex items-center justify-center gap-2 rounded-2xl bg-emerald-500 px-4 py-3 text-sm font-bold text-slate-950 transition hover:bg-emerald-400"
-            >
-              <Plus size={17} />
-              Add Feature
-            </button>
+        <Surface radius="panel" sheen className="overflow-hidden">
+          <div className="relative flex items-center justify-between border-b border-[var(--glass-border)] bg-[var(--glass-bg-subtle)] px-4 py-3.5 sm:px-6">
+            <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[var(--text-muted)]">
+              {loading ? "Loading..." : `${features.length} ${features.length === 1 ? "feature" : "features"}`}
+            </p>
           </div>
-        </div>
 
-        <div className="p-5 sm:p-6">
-          {loading ? (
-            <p className="text-sm text-slate-500">Loading features...</p>
-          ) : features.length === 0 ? (
-            <p className="text-sm text-slate-500">No features yet. Click "Add Feature" above.</p>
-          ) : (
-            <div className="overflow-hidden rounded-2xl border border-slate-200">
-              <div className="grid grid-cols-12 gap-3 bg-slate-100 px-5 py-3 text-xs font-bold uppercase tracking-[0.14em] text-slate-600">
-                <div className="col-span-6">Feature</div>
-                <div className="col-span-3">Price (₹)</div>
-                <div className="col-span-2">Status</div>
-                <div className="col-span-1 text-right">Open</div>
+          <div className="relative p-3 sm:p-6">
+            {loading ? (
+              <p className="py-8 text-center text-sm text-[var(--text-muted)]">Loading features...</p>
+            ) : features.length === 0 ? (
+              <p className="py-8 text-center text-sm text-[var(--text-muted)]">No features yet. Click &quot;Add Feature&quot; above.</p>
+            ) : (
+              <div className="overflow-hidden rounded-2xl border border-[var(--glass-border)] bg-[var(--glass-bg-subtle)]">
+                <div className="hidden grid-cols-12 gap-3 border-b border-[var(--glass-border)] bg-[var(--glass-bg)] px-5 py-3 text-xs font-bold uppercase tracking-[0.14em] text-[var(--text-muted)] md:grid">
+                  <div className="col-span-6">Feature</div>
+                  <div className="col-span-3">Price (₹)</div>
+                  <div className="col-span-2">Status</div>
+                  <div className="col-span-1 text-right">Open</div>
+                </div>
+                <div className="divide-y divide-[var(--glass-border)]">
+                  {features.map((feature, index) => (
+                    <button
+                      key={feature._id}
+                      type="button"
+                      onClick={() => handleFeatureOpen(feature)}
+                      className="grid w-full grid-cols-1 gap-2.5 px-4 py-3.5 text-left transition outline-none hover:bg-[var(--glass-bg-hover)] focus-visible:bg-[var(--glass-bg-hover)] sm:px-5 sm:py-4 md:grid-cols-12 md:items-center md:gap-3"
+                    >
+                      <div className="md:col-span-6">
+                        <p className="text-sm font-bold text-[var(--text-primary)] sm:text-base">{index + 1}. {feature.serviceName}</p>
+                        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                          <Badge tone={feature.isQuantityBased ? "pending" : "neutral"} size="sm">
+                            {feature.isQuantityBased ? "Quantity-based" : "Single"}
+                          </Badge>
+                          <Badge tone="neutral" size="sm">
+                            {feature.compatibleWith?.length
+                              ? feature.compatibleWith.map(categoryLabel).join(", ")
+                              : "All categories"}
+                          </Badge>
+                        </div>
+                        {feature.packageIncludes?.length ? (
+                          <p className="mt-1.5 truncate text-xs text-[var(--text-secondary)]">{feature.packageIncludes.join(", ")}</p>
+                        ) : null}
+                      </div>
+                      <div className="md:col-span-3">
+                        <p className="text-sm font-semibold text-[var(--text-primary)]">
+                          ₹{feature.sellingPrice ?? feature.price}
+                          {feature.isQuantityBased ? (
+                            <span className="ml-1 text-xs font-normal text-[var(--text-muted)]">/ unit</span>
+                          ) : null}
+                        </p>
+                      </div>
+                      <div className="md:col-span-2">
+                        <Badge tone={feature.isHidden ? "neutral" : "success"} size="sm">
+                          {feature.isHidden ? "Hidden" : "Visible"}
+                        </Badge>
+                      </div>
+                      <div className="hidden justify-end md:col-span-1 md:flex">
+                        <span className="text-xs font-semibold text-[var(--text-muted)]">Open</span>
+                      </div>
+                    </button>
+                  ))}
+                </div>
               </div>
-              {features.map((feature, index) => (
-                <button
-                  key={feature._id}
-                  type="button"
-                  onClick={() => handleFeatureOpen(feature)}
-                  className={`grid w-full grid-cols-12 items-center gap-3 px-5 py-4 text-left transition hover:bg-slate-100 ${index % 2 === 0 ? "bg-white" : "bg-slate-50"}`}
-                >
-                  <div className="col-span-6">
-                    <p className="text-sm font-semibold text-slate-900">{index + 1}. {feature.serviceName}</p>
-                    <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                      <span
-                        className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                          feature.isQuantityBased
-                            ? "bg-amber-100 text-amber-800"
-                            : "bg-slate-100 text-slate-600"
-                        }`}
-                      >
-                        {feature.isQuantityBased ? "Quantity-based" : "Single"}
-                      </span>
-                      <span className="inline-flex rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
-                        {feature.compatibleWith?.length
-                          ? feature.compatibleWith.map(categoryLabel).join(", ")
-                          : "All categories"}
-                      </span>
-                    </div>
-                    {feature.packageIncludes?.length ? (
-                      <p className="mt-1 truncate text-xs text-slate-500">{feature.packageIncludes.join(", ")}</p>
-                    ) : null}
-                  </div>
-                  <div className="col-span-3">
-                    <p className="text-sm font-semibold text-slate-900">
-                      ₹{feature.sellingPrice ?? feature.price}
-                      {feature.isQuantityBased ? (
-                        <span className="ml-1 text-xs font-normal text-slate-500">/ unit</span>
-                      ) : null}
-                    </p>
-                  </div>
-                  <div className="col-span-2">
-                    <span className="inline-flex rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-800">{feature.isHidden ? "Hidden" : "Visible"}</span>
-                  </div>
-                  <div className="col-span-1 flex justify-end">
-                    <span className="text-xs font-semibold text-slate-500">Open</span>
-                  </div>
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-
-        {isFormOpen ? (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
-            <div className="w-full max-w-lg rounded-3xl bg-white p-6 shadow-2xl">
-              <FeatureEditForm
-                feature={editingFeature}
-                categories={categories}
-                onCancel={closeForm}
-                onSaved={handleFeatureSaved}
-                onDeleted={handleFeatureSaved}
-              />
-            </div>
+            )}
           </div>
-        ) : null}
-      </AdminWorkspaceShell>
-    </>
+        </Surface>
+
+        <Modal
+          open={isFormOpen}
+          onClose={closeForm}
+          eyebrow="Project Setup"
+          title={editingFeature ? "Edit Feature" : "Add Feature"}
+          size="md"
+        >
+          <FeatureEditForm
+            feature={editingFeature}
+            categories={categories}
+            onCancel={closeForm}
+            onSaved={handleFeatureSaved}
+            onDeleted={handleFeatureSaved}
+          />
+        </Modal>
+      </div>
+    </div>
   );
 };
 

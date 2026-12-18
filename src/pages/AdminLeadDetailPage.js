@@ -8,6 +8,10 @@ import SummaryApi from "../common";
 import AdminWorkspaceShell, { AdminWorkspaceHeader } from "../components/admin/AdminWorkspaceShell";
 import AdminInfoPill from "../components/admin/AdminInfoPill";
 import EditLeadModal from "../components/admin/EditLeadModal";
+import Surface from "../components/Surface";
+import GlassButton from "../components/GlassButton";
+import Modal from "../components/Modal";
+import Badge from "../components/Badge";
 import KeyboardSelect from "../components/KeyboardSelect";
 import KeyboardHint from "../components/KeyboardHint";
 import { goToAdminReturn } from "../helpers/adminReturnNavigation";
@@ -800,55 +804,55 @@ const AdminLeadDetailPage = () => {
           title={shownLead?.name || shownLead?.businessName || shownLead?.phone || (loading ? "Loading..." : "Lead")}
           subtitle={[shownLead?.name ? shownLead?.businessName : "", shownLead?.email || shownLead?.phone].filter(Boolean).join(" · ")}
           leadingAction={
-            <button
-              type="button"
+            <GlassButton
+              size="sm"
               onClick={() => goToAdminReturn(navigate, location, "/admin-panel/leads")}
-              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-white/5 text-white transition hover:bg-white/10"
+              className="h-11 w-11 shrink-0 !p-0"
               aria-label="Go back"
             >
               <ArrowLeft size={18} />
-            </button>
+            </GlassButton>
           }
           meta={
             <>
-              <AdminInfoPill label={isConverted ? "Identity" : "Status"} value={isConverted ? "Client" : shownLead || !loading ? leadStatusLabel(shownLead?.status) : "..."} variant="dark" />
-              <AdminInfoPill label="Source" value={shownLead?.source || (loading ? "..." : "N/A")} variant="dark" />
-              <AdminInfoPill label="Added" value={lead?.createdAt ? new Date(lead.createdAt).toLocaleDateString("en-IN") : loading ? "..." : "N/A"} variant="dark" />
+              <AdminInfoPill label={isConverted ? "Identity" : "Status"} value={isConverted ? "Client" : shownLead || !loading ? leadStatusLabel(shownLead?.status) : "..."} />
+              <AdminInfoPill label="Source" value={shownLead?.source || (loading ? "..." : "N/A")} />
+              <AdminInfoPill label="Added" value={lead?.createdAt ? new Date(lead.createdAt).toLocaleDateString("en-IN") : loading ? "..." : "N/A"} />
             </>
           }
           actions={
             actionsOpen ? (
-              <button
-                type="button"
+              <GlassButton
+                size="md"
                 onClick={() => setEditLeadMode("edit")}
-                className="inline-flex w-full items-center justify-center gap-2 rounded-2xl border border-white/10 bg-white/10 px-4 py-3 text-sm font-semibold text-white transition hover:bg-white/15 lg:w-auto"
+                className="w-full lg:w-auto"
               >
                 <Pencil size={16} />
                 {isConverted ? "Edit Details" : "Edit Lead"}
-              </button>
+              </GlassButton>
             ) : null
           }
         />
 
         {/* Hidden, not removed: a note being typed survives while too-old data is replaced. */}
         {loading ? <DataSpinner floating /> : null}
-        <div hidden={expired} data-lead-body="1" className={expired ? "" : "grid grid-cols-1 gap-6 p-5 sm:p-6 lg:grid-cols-3"}>
+        <div hidden={expired} data-lead-body="1" className={expired ? "" : "grid grid-cols-1 gap-5 p-4 sm:gap-6 sm:p-6 lg:grid-cols-3"}>
           {/* Left: lead info + pipeline */}
-          <div className="space-y-6 lg:col-span-1">
-            <div className="rounded-3xl border border-slate-200 bg-white p-5">
-              <h3 className="text-sm font-bold uppercase tracking-wide text-slate-500">Contact</h3>
+          <div className="space-y-5 sm:space-y-6 lg:col-span-1">
+            <Surface size="card" radius="panel" sheen>
+              <h3 className="text-xs font-bold uppercase tracking-wide text-[var(--text-secondary)]">Contact</h3>
               <div className="mt-3 space-y-3">
                 {lead?.nameFromWhatsapp ? (
-                  <p className="text-xs font-medium text-amber-700">Name taken from WhatsApp, not confirmed. Save it in Edit Lead to confirm.</p>
+                  <p className="text-xs font-medium text-[var(--badge-pending-fg)]">Name taken from WhatsApp, not confirmed. Save it in Edit Lead to confirm.</p>
                 ) : null}
                 {lead?.businessName ? (
-                  <div className="flex items-center gap-3 text-sm text-slate-800">
-                    <Building2 size={16} className="text-slate-400" />
+                  <div className="flex items-center gap-3 text-sm text-[var(--text-primary)]">
+                    <Building2 size={16} className="shrink-0 text-[var(--text-muted)]" />
                     <span className="truncate">{lead.businessName}</span>
                   </div>
                 ) : null}
-                <div className="flex items-center gap-3 text-sm text-slate-800">
-                  <Mail size={16} className="text-slate-400" />
+                <div className="flex items-center gap-3 text-sm text-[var(--text-primary)]">
+                  <Mail size={16} className="shrink-0 text-[var(--text-muted)]" />
                   <span className="truncate">{contactEmail || (loading ? "..." : "N/A")}</span>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -859,74 +863,70 @@ const AdminLeadDetailPage = () => {
                 </div>
               </div>
               {lead?.inquiry ? (
-                <div className="mt-4 border-t border-slate-100 pt-4 text-sm text-slate-700">
-                  <h4 className="text-xs font-bold uppercase tracking-wide text-slate-500">WhatsApp ad message</h4>
-                  <p className="mt-2 break-words text-slate-800">{lead.inquiry.message}</p>
-                  <p className="mt-2 text-xs text-slate-500">
+                <div className="mt-4 border-t border-[var(--glass-border)] pt-4 text-sm text-[var(--text-secondary)]">
+                  <h4 className="text-xs font-bold uppercase tracking-wide text-[var(--text-secondary)]">WhatsApp ad message</h4>
+                  <p className="mt-2 break-words text-[var(--text-primary)]">{lead.inquiry.message}</p>
+                  <p className="mt-2 text-xs text-[var(--text-muted)]">
                     {lead.inquiry.firstAt ? new Date(lead.inquiry.firstAt).toLocaleString("en-IN") : ""}
                     {lead.inquiry.lastAt && lead.inquiry.lastAt !== lead.inquiry.firstAt ? ` · last message ${new Date(lead.inquiry.lastAt).toLocaleString("en-IN")}` : ""}
                   </p>
-                  {lead.inquiry.profileName ? <p className="mt-1 text-xs text-slate-500">WhatsApp name: {lead.inquiry.profileName} (may not be their real name)</p> : null}
+                  {lead.inquiry.profileName ? <p className="mt-1 text-xs text-[var(--text-muted)]">WhatsApp name: {lead.inquiry.profileName} (may not be their real name)</p> : null}
                 </div>
               ) : null}
               {lead?.notes ? (
-                <div className="mt-4 border-t border-slate-100 pt-4">
-                  <h4 className="text-xs font-bold uppercase tracking-wide text-slate-500">Notes</h4>
-                  <p className="mt-2 whitespace-pre-wrap text-sm text-slate-700">{lead.notes}</p>
+                <div className="mt-4 border-t border-[var(--glass-border)] pt-4">
+                  <h4 className="text-xs font-bold uppercase tracking-wide text-[var(--text-secondary)]">Notes</h4>
+                  <p className="mt-2 whitespace-pre-wrap text-sm text-[var(--text-primary)]">{lead.notes}</p>
                 </div>
               ) : null}
               {shownLead ? (
-                <div className="mt-4 border-t border-slate-100 pt-4">
-                  <div className="flex items-center justify-between gap-2">
+                <div className="mt-4 border-t border-[var(--glass-border)] pt-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <h4 className="text-xs font-bold uppercase tracking-wide text-slate-500">Offer Subscription</h4>
-                      <p className="mt-0.5 text-xs text-slate-500">
+                      <h4 className="text-xs font-bold uppercase tracking-wide text-[var(--text-secondary)]">Offer Subscription</h4>
+                      <p className="mt-0.5 text-xs text-[var(--text-muted)]">
                         {shownLead.offerSubscribedAt ? "Subscribed to offer campaigns." : "Not in offer subscription."}
                       </p>
                     </div>
-                    <button
-                      type="button"
+                    <GlassButton
+                      size="sm"
+                      variant={shownLead.offerSubscribedAt ? "glass" : "primary"}
                       disabled={!actionsOpen || offerSubSaving}
                       onClick={handleToggleOfferSubscription}
-                      className={[
-                        "rounded-xl px-3 py-1.5 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-50",
-                        shownLead.offerSubscribedAt
-                          ? "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-                          : "bg-teal-600 text-white hover:bg-teal-700",
-                      ].join(" ")}
+                      className="disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       {offerSubSaving ? "Saving..." : shownLead.offerSubscribedAt ? "Remove" : "Add to Offer Subscription"}
-                    </button>
+                    </GlassButton>
                   </div>
                 </div>
               ) : null}
               {isConverted ? (
-                <div className="mt-4 border-t border-slate-100 pt-4">
+                <div className="mt-4 border-t border-[var(--glass-border)] pt-4">
                   {lead.clientAvailable !== false ? (
-                    <button
-                      type="button"
+                    <GlassButton
+                      size="md"
                       onClick={() => navigate(`/admin-panel/clients/${lead.convertedToUserId}`)}
-                      className="inline-flex w-full items-center justify-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm font-semibold text-emerald-700 transition hover:bg-emerald-100"
+                      className="w-full"
                     >
                       <UserCheck size={16} />
                       View Client
-                    </button>
+                    </GlassButton>
                   ) : (
-                    <p className="text-xs text-slate-500">Linked client is unavailable.</p>
+                    <p className="text-xs text-[var(--text-muted)]">Linked client is unavailable.</p>
                   )}
                 </div>
               ) : null}
-            </div>
+            </Surface>
 
-            <div className="rounded-3xl border border-slate-200 bg-white p-5">
+            <Surface size="card" radius="panel" sheen>
               <div className="flex items-center justify-between gap-2">
-                <h3 className="text-sm font-bold uppercase tracking-wide text-slate-500">Send Message</h3>
-                {tplNotice ? <span className="text-xs font-semibold text-emerald-700">{tplNotice}</span> : null}
+                <h3 className="text-xs font-bold uppercase tracking-wide text-[var(--text-secondary)]">Send Message</h3>
+                {tplNotice ? <span className="text-xs font-semibold text-accent-text">{tplNotice}</span> : null}
               </div>
 
               <div className="mt-3 space-y-3">
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-600">Message source</label>
+                  <label className="mb-1 block text-xs font-semibold text-[var(--text-secondary)]">Message source</label>
                   <select
                     value={msgSourceMode}
                     onChange={(e) => {
@@ -945,7 +945,7 @@ const AdminLeadDetailPage = () => {
                         setMsgText("");
                       }
                     }}
-                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-slate-400 focus:outline-none"
+                    className="w-full rounded-xl border border-[var(--glass-border)] bg-[var(--glass-bg)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[var(--glass-border-strong)] focus:outline-none"
                   >
                     <option value="template">Saved Templates (Client)</option>
                     <option value="system">System Messages</option>
@@ -956,11 +956,11 @@ const AdminLeadDetailPage = () => {
                   <>
                     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                       <div>
-                        <label className="mb-1 block text-xs font-semibold text-slate-600">Saved template</label>
+                        <label className="mb-1 block text-xs font-semibold text-[var(--text-secondary)]">Saved template</label>
                         <select
                           value={selectedTplId}
                           onChange={(e) => handleSelectClientTemplate(e.target.value)}
-                          className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-slate-400 focus:outline-none"
+                          className="w-full rounded-xl border border-[var(--glass-border)] bg-[var(--glass-bg)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[var(--glass-border-strong)] focus:outline-none"
                         >
                           <option value="">Custom / Select saved…</option>
                           {savedClientTemplates.map((t) => (
@@ -969,11 +969,11 @@ const AdminLeadDetailPage = () => {
                         </select>
                       </div>
                       <div>
-                        <label className="mb-1 block text-xs font-semibold text-slate-600">Channel</label>
+                        <label className="mb-1 block text-xs font-semibold text-[var(--text-secondary)]">Channel</label>
                         <select
                           value={msgChannel}
                           onChange={(e) => { setMsgChannel(e.target.value); setTplNotice(""); }}
-                          className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-slate-400 focus:outline-none"
+                          className="w-full rounded-xl border border-[var(--glass-border)] bg-[var(--glass-bg)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[var(--glass-border-strong)] focus:outline-none"
                         >
                           <option value="whatsapp">WhatsApp only</option>
                           <option value="email">Email only</option>
@@ -987,21 +987,21 @@ const AdminLeadDetailPage = () => {
                         type="button"
                         disabled={activeClientTpl ? !tplIsDirty : !msgText.trim()}
                         onClick={handleTemplateSave}
-                        className="rounded-lg border border-slate-300 bg-slate-900 px-2.5 py-1 text-xs font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
+                        className="rounded-lg bg-[var(--nav-active-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--nav-active-fg)] transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
                       >
                         Save
                       </button>
                       <button
                         type="button"
                         onClick={() => { setTplPromptMode("save_as"); setTplPromptName(activeClientTpl ? `${activeClientTpl.name} copy` : ""); setTplPromptError(""); }}
-                        className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                        className="rounded-lg border border-[var(--glass-border)] bg-[var(--glass-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--glass-bg-hover)]"
                       >
                         Save as new
                       </button>
                       <button
                         type="button"
                         onClick={() => { setTplPromptMode("new"); setTplPromptName(""); setTplPromptError(""); }}
-                        className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                        className="rounded-lg border border-[var(--glass-border)] bg-[var(--glass-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--glass-bg-hover)]"
                       >
                         + New
                       </button>
@@ -1009,7 +1009,7 @@ const AdminLeadDetailPage = () => {
                         type="button"
                         disabled={!activeClientTpl}
                         onClick={() => { if (!activeClientTpl) return; setTplPromptMode("rename"); setTplPromptName(activeClientTpl.name); setTplPromptError(""); }}
-                        className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                        className="rounded-lg border border-[var(--glass-border)] bg-[var(--glass-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--glass-bg-hover)] disabled:cursor-not-allowed disabled:opacity-40"
                       >
                         Rename
                       </button>
@@ -1017,7 +1017,7 @@ const AdminLeadDetailPage = () => {
                         <button
                           type="button"
                           onClick={handleDeleteClientTemplate}
-                          className="rounded-lg border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-semibold text-red-700 hover:bg-red-100"
+                          className="rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--danger-fg)] hover:bg-[var(--danger-bg-hover)]"
                         >
                           Delete
                         </button>
@@ -1025,8 +1025,8 @@ const AdminLeadDetailPage = () => {
                     </div>
 
                     {tplPromptMode ? (
-                      <div className="rounded-xl border border-slate-200 bg-slate-50 p-2.5 space-y-2">
-                        <label className="block text-xs font-semibold text-slate-700">
+                      <div className="space-y-2 rounded-xl border border-[var(--glass-border)] bg-[var(--glass-bg-subtle)] p-2.5">
+                        <label className="block text-xs font-semibold text-[var(--text-primary)]">
                           {tplPromptMode === "new" ? "New template name" : tplPromptMode === "save_as" ? "Save copy as" : "Rename to"}
                         </label>
                         <div className="flex items-center gap-1.5">
@@ -1040,12 +1040,12 @@ const AdminLeadDetailPage = () => {
                               if (e.key === "Escape") { e.preventDefault(); setTplPromptMode(""); setTplPromptError(""); }
                             }}
                             placeholder="Enter template name..."
-                            className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:border-slate-400 focus:outline-none"
+                            className="min-w-0 flex-1 rounded-lg border border-[var(--glass-border)] bg-[var(--glass-bg)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] focus:border-[var(--glass-border-strong)] focus:outline-none"
                           />
-                          <button type="button" disabled={!tplPromptName.trim()} onClick={handleConfirmTplPrompt} className="rounded-lg bg-slate-900 px-2.5 py-1.5 text-xs font-semibold text-white disabled:opacity-40">Save</button>
-                          <button type="button" onClick={() => { setTplPromptMode(""); setTplPromptError(""); }} className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600">Cancel</button>
+                          <button type="button" disabled={!tplPromptName.trim()} onClick={handleConfirmTplPrompt} className="rounded-lg bg-[var(--nav-active-bg)] px-2.5 py-1.5 text-xs font-semibold text-[var(--nav-active-fg)] disabled:opacity-40">Save</button>
+                          <button type="button" onClick={() => { setTplPromptMode(""); setTplPromptError(""); }} className="rounded-lg border border-[var(--glass-border)] bg-[var(--glass-bg)] px-2.5 py-1.5 text-xs font-semibold text-[var(--text-secondary)]">Cancel</button>
                         </div>
-                        {tplPromptError ? <p className="text-xs font-medium text-red-600">{tplPromptError}</p> : null}
+                        {tplPromptError ? <p className="text-xs font-medium text-[var(--danger-fg)]">{tplPromptError}</p> : null}
                       </div>
                     ) : null}
                   </>
@@ -1053,11 +1053,11 @@ const AdminLeadDetailPage = () => {
                   <div className="space-y-2">
                     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                       <div>
-                        <label className="mb-1 block text-xs font-semibold text-slate-600">System message</label>
+                        <label className="mb-1 block text-xs font-semibold text-[var(--text-secondary)]">System message</label>
                         <select
                           value={selectedSysKey}
                           onChange={(e) => handleSelectSystemMessage(e.target.value)}
-                          className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-slate-400 focus:outline-none"
+                          className="w-full rounded-xl border border-[var(--glass-border)] bg-[var(--glass-bg)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[var(--glass-border-strong)] focus:outline-none"
                         >
                           {systemMessageOptions.length === 0 ? (
                             <option value="">No system messages available</option>
@@ -1071,11 +1071,11 @@ const AdminLeadDetailPage = () => {
                         </select>
                       </div>
                       <div>
-                        <label className="mb-1 block text-xs font-semibold text-slate-600">Channel</label>
+                        <label className="mb-1 block text-xs font-semibold text-[var(--text-secondary)]">Channel</label>
                         <select
                           value={msgChannel}
                           onChange={(e) => { setMsgChannel(e.target.value); setTplNotice(""); }}
-                          className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-slate-400 focus:outline-none"
+                          className="w-full rounded-xl border border-[var(--glass-border)] bg-[var(--glass-bg)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[var(--glass-border-strong)] focus:outline-none"
                         >
                           <option value="whatsapp">WhatsApp only</option>
                           <option value="email">Email only</option>
@@ -1089,7 +1089,7 @@ const AdminLeadDetailPage = () => {
                         type="button"
                         disabled={libBusy || !activeSysOpt || !sysIsDirty || !msgText.trim()}
                         onClick={handleSystemSave}
-                        className="rounded-lg border border-slate-300 bg-slate-900 px-2.5 py-1 text-xs font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
+                        className="rounded-lg bg-[var(--nav-active-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--nav-active-fg)] transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
                       >
                         Save
                       </button>
@@ -1097,15 +1097,15 @@ const AdminLeadDetailPage = () => {
                         type="button"
                         disabled={libBusy || !activeSysOpt || Boolean(activeSysOpt.system)}
                         onClick={() => { if (!activeSysOpt || activeSysOpt.system) return; setTplPromptMode("rename"); setTplPromptName(activeSysOpt.templateName || activeSysOpt.label); setTplPromptError(""); }}
-                        className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                        className="rounded-lg border border-[var(--glass-border)] bg-[var(--glass-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--glass-bg-hover)] disabled:cursor-not-allowed disabled:opacity-40"
                       >
                         Rename
                       </button>
                     </div>
 
                     {tplPromptMode === "rename" ? (
-                      <div className="rounded-xl border border-slate-200 bg-slate-50 p-2.5 space-y-2">
-                        <label className="block text-xs font-semibold text-slate-700">Rename to</label>
+                      <div className="space-y-2 rounded-xl border border-[var(--glass-border)] bg-[var(--glass-bg-subtle)] p-2.5">
+                        <label className="block text-xs font-semibold text-[var(--text-primary)]">Rename to</label>
                         <div className="flex items-center gap-1.5">
                           <input
                             type="text"
@@ -1117,17 +1117,17 @@ const AdminLeadDetailPage = () => {
                               if (e.key === "Escape") { e.preventDefault(); setTplPromptMode(""); setTplPromptError(""); }
                             }}
                             placeholder="Enter template name..."
-                            className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:border-slate-400 focus:outline-none"
+                            className="min-w-0 flex-1 rounded-lg border border-[var(--glass-border)] bg-[var(--glass-bg)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] focus:border-[var(--glass-border-strong)] focus:outline-none"
                           />
-                          <button type="button" disabled={libBusy || !tplPromptName.trim()} onClick={handleConfirmTplPrompt} className="rounded-lg bg-slate-900 px-2.5 py-1.5 text-xs font-semibold text-white disabled:opacity-40">Save</button>
-                          <button type="button" onClick={() => { setTplPromptMode(""); setTplPromptError(""); }} className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600">Cancel</button>
+                          <button type="button" disabled={libBusy || !tplPromptName.trim()} onClick={handleConfirmTplPrompt} className="rounded-lg bg-[var(--nav-active-bg)] px-2.5 py-1.5 text-xs font-semibold text-[var(--nav-active-fg)] disabled:opacity-40">Save</button>
+                          <button type="button" onClick={() => { setTplPromptMode(""); setTplPromptError(""); }} className="rounded-lg border border-[var(--glass-border)] bg-[var(--glass-bg)] px-2.5 py-1.5 text-xs font-semibold text-[var(--text-secondary)]">Cancel</button>
                         </div>
-                        {tplPromptError ? <p className="text-xs font-medium text-red-600">{tplPromptError}</p> : null}
+                        {tplPromptError ? <p className="text-xs font-medium text-[var(--danger-fg)]">{tplPromptError}</p> : null}
                       </div>
                     ) : null}
 
                     {activeSysOpt?.note ? (
-                      <p className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs text-amber-800">
+                      <p className="rounded-lg border border-[var(--badge-pending-border)] bg-[var(--badge-pending-bg)] px-2.5 py-1.5 text-xs text-[var(--badge-pending-fg)]">
                         {activeSysOpt.note}
                       </p>
                     ) : null}
@@ -1142,35 +1142,35 @@ const AdminLeadDetailPage = () => {
                 )}
 
                 {lead?.contactBlock ? (
-                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-2.5">
-                    <span className="inline-flex rounded-full border border-slate-300 bg-slate-200 px-3 py-1 text-xs font-semibold text-slate-700">{lead.contactBlock.label}</span>
-                    <p className="mt-1.5 text-xs text-slate-500">{lead.contactBlock.message}</p>
+                  <div className="rounded-xl border border-[var(--glass-border)] bg-[var(--glass-bg-subtle)] p-2.5">
+                    <Badge tone="neutral" size="sm">{lead.contactBlock.label}</Badge>
+                    <p className="mt-1.5 text-xs text-[var(--text-muted)]">{lead.contactBlock.message}</p>
                   </div>
                 ) : null}
-                {lead?.nameFromWhatsapp ? <p className="text-xs font-medium text-amber-700">Name not confirmed: messages go without a name until you save it in Edit Lead.</p> : null}
+                {lead?.nameFromWhatsapp ? <p className="text-xs font-medium text-[var(--badge-pending-fg)]">Name not confirmed: messages go without a name until you save it in Edit Lead.</p> : null}
 
                 {msgChannel !== "whatsapp" ? (
                   <div>
-                    <label className="mb-1 block text-xs font-semibold text-slate-600">Email subject</label>
+                    <label className="mb-1 block text-xs font-semibold text-[var(--text-secondary)]">Email subject</label>
                     <input
                       type="text"
                       maxLength={300}
                       value={msgSubject}
                       onChange={(e) => { setMsgSubject(e.target.value); setTplNotice(""); }}
                       placeholder="Enter email subject..."
-                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-slate-400 focus:outline-none"
+                      className="w-full rounded-xl border border-[var(--glass-border)] bg-[var(--glass-bg)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--glass-border-strong)] focus:outline-none"
                     />
                   </div>
                 ) : null}
 
                 {clientOrders.length > 0 ? (
                   <div>
-                    <label className="mb-1 block text-xs font-semibold text-slate-600">Project / Plan (for variables)</label>
+                    <label className="mb-1 block text-xs font-semibold text-[var(--text-secondary)]">Project / Plan (for variables)</label>
                     <select
                       aria-label="Project or Plan for variables"
                       value={selectedClientOrder?.id || ""}
                       onChange={(e) => { setSelectedOrderId(e.target.value); setCustomVarValues({}); }}
-                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-slate-400 focus:outline-none"
+                      className="w-full rounded-xl border border-[var(--glass-border)] bg-[var(--glass-bg)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[var(--glass-border-strong)] focus:outline-none"
                     >
                       {clientOrders.map((ord) => (
                         <option key={ord.id} value={ord.id}>{ord.label}</option>
@@ -1180,7 +1180,7 @@ const AdminLeadDetailPage = () => {
                 ) : null}
 
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-600">Message</label>
+                  <label className="mb-1 block text-xs font-semibold text-[var(--text-secondary)]">Message</label>
                   <LeadRichMessageEditor
                     value={msgText}
                     onChange={(next) => { setMsgText(next); setTplNotice(""); }}
@@ -1190,20 +1190,20 @@ const AdminLeadDetailPage = () => {
                 </div>
 
                 {missingVars.length > 0 ? (
-                  <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-3">
-                    <p className="text-xs font-semibold text-amber-900">
+                  <div className="space-y-2 rounded-xl border border-[var(--badge-pending-border)] bg-[var(--badge-pending-bg)] p-3">
+                    <p className="text-xs font-semibold text-[var(--badge-pending-fg)]">
                       Fill missing details (or send without them):
                     </p>
                     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                       {missingVars.map((k) => (
                         <label key={k} className="block">
-                          <span className="mb-0.5 block text-[11px] font-medium text-amber-800">{`{{${k}}}`}</span>
+                          <span className="mb-0.5 block text-[11px] font-medium text-[var(--badge-pending-fg)]">{`{{${k}}}`}</span>
                           <input
                             type="text"
                             value={customVarValues[k] || ""}
                             onChange={(e) => setCustomVarValues((curr) => ({ ...curr, [k]: e.target.value }))}
                             placeholder={`Enter ${k}...`}
-                            className="w-full rounded-lg border border-amber-300 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:border-amber-500 focus:outline-none"
+                            className="w-full rounded-lg border border-[var(--glass-border)] bg-[var(--glass-bg)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] focus:border-[var(--glass-border-strong)] focus:outline-none"
                           />
                         </label>
                       ))}
@@ -1235,8 +1235,9 @@ const AdminLeadDetailPage = () => {
                 />
 
                 <div className="flex flex-col gap-2">
-                  <button
-                    type="button"
+                  <GlassButton
+                    variant="primary"
+                    size="md"
                     onClick={async () => {
                       if (followUpState.mode === "repeat") {
                         setMessageBusy(true);
@@ -1273,58 +1274,59 @@ const AdminLeadDetailPage = () => {
                       handleInlineSend(false);
                     }}
                     disabled={messageBusy || !actionsOpen || Boolean(lead?.contactBlock) || !msgText.trim()}
-                    className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="w-full disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <Send size={15} />
                     {messageBusy ? "Sending…" : followUpState.mode === "repeat" ? "Start Follow-up" : "Send Message"}
-                  </button>
+                  </GlassButton>
                   {missingVars.some((k) => !String(customVarValues[k] || "").trim()) ? (
-                    <button
-                      type="button"
+                    <GlassButton
+                      size="sm"
                       onClick={() => handleInlineSend(true)}
                       disabled={messageBusy || !actionsOpen || Boolean(lead?.contactBlock) || !msgText.trim()}
-                      className="inline-flex w-full items-center justify-center rounded-2xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                      className="w-full disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       Skip missing variables &amp; send
-                    </button>
+                    </GlassButton>
                   ) : null}
                 </div>
               </div>
-            </div>
+            </Surface>
 
             {offerTargets.length ? (
-              <div className="rounded-3xl border border-slate-200 bg-white p-5">
-                <h3 className="text-sm font-bold uppercase tracking-wide text-slate-500">Offers</h3>
+              <Surface size="card" radius="panel" sheen>
+                <h3 className="text-xs font-bold uppercase tracking-wide text-[var(--text-secondary)]">Offers</h3>
                 <ul className="mt-3 space-y-2">
                   {offerTargets.map((row) => (
-                    <li key={row.offerSlug} className="flex items-center justify-between gap-2 text-sm text-slate-800">
+                    <li key={row.offerSlug} className="flex items-center justify-between gap-2 text-sm text-[var(--text-primary)]">
                       <span className="min-w-0 break-words">{row.offerTitle || row.offerSlug}</span>
                       <span className={["inline-flex shrink-0 rounded-full border px-3 py-1 text-xs font-semibold", leadStatusStyle(row.stage)].join(" ")}>{leadStatusLabel(row.stage)}</span>
                     </li>
                   ))}
                 </ul>
-              </div>
+              </Surface>
             ) : null}
 
             <LeadProposals lead={lead} loading={loading} readOnly={isConverted} actionsOpen={actionsOpen} onChanged={fetchLead} />
 
             {!isConverted ? (
-              <div className="rounded-3xl border border-slate-200 bg-white p-5">
-                <h3 className="text-sm font-bold uppercase tracking-wide text-slate-500">Convert</h3>
-                <p className="mt-2 text-xs text-slate-500">
-                  Creates a customer account (default password <span className="font-semibold">1234</span>). Requires phone and email.
+              <Surface size="card" radius="panel" sheen>
+                <h3 className="text-xs font-bold uppercase tracking-wide text-[var(--text-secondary)]">Convert</h3>
+                <p className="mt-2 text-xs text-[var(--text-muted)]">
+                  Creates a customer account (default password <span className="font-semibold text-[var(--text-primary)]">1234</span>). Requires phone and email.
                 </p>
-                <button
-                  type="button"
+                <GlassButton
+                  variant="primary"
+                  size="md"
                   onClick={requestConvert}
                   disabled={converting || !actionsOpen}
-                  className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
+                  className="mt-3 w-full disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   <UserCheck size={16} />
                   Convert to Client
-                </button>
+                </GlassButton>
                 {lead && !isReadyToConvert(lead) ? (
-                  <p className="mt-2 text-xs text-amber-600">
+                  <p className="mt-2 text-xs text-[var(--badge-pending-fg)]">
                     {!lead.name?.trim()
                       ? "Name missing — Convert will ask for it."
                       : lead.nameFromWhatsapp
@@ -1334,20 +1336,20 @@ const AdminLeadDetailPage = () => {
                           : "Valid email missing — Convert will ask for it."}
                   </p>
                 ) : null}
-              </div>
+              </Surface>
             ) : null}
           </div>
 
           {/* Right: follow-up log */}
           <div className="lg:col-span-2">
-            <div className="rounded-3xl border border-slate-200 bg-white p-5">
-              <h3 className="text-sm font-bold uppercase tracking-wide text-slate-500">Follow-ups</h3>
+            <Surface size="card" radius="panel" sheen>
+              <h3 className="text-xs font-bold uppercase tracking-wide text-[var(--text-secondary)]">Follow-ups</h3>
 
               {lead ? (
                 <form onSubmit={handleAddFollowUp} className="mt-3 space-y-3">
                   {offerTargets.length ? (
                     <div>
-                      <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">For</label>
+                      <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]">For</label>
                       <KeyboardSelect
                         value={followUpOffer}
                         onChange={chooseFollowUpOffer}
@@ -1360,7 +1362,7 @@ const AdminLeadDetailPage = () => {
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     {/* Stage badge (dropdown) — colored so the timeline flow is readable. */}
                     <div>
-                      <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">
+                      <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
                         {isConverted && !chosenTarget ? "Status" : "Stage"}
                       </label>
                       <KeyboardSelect
@@ -1376,8 +1378,8 @@ const AdminLeadDetailPage = () => {
 
                     {/* Optional attachment for this follow-up. */}
                     <div>
-                      <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">
-                        Attachment <span className="font-normal normal-case text-slate-400">(optional)</span>
+                      <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
+                        Attachment <span className="font-normal normal-case text-[var(--text-muted)]">(optional)</span>
                       </label>
                       <input
                         ref={followUpFileRef}
@@ -1388,7 +1390,7 @@ const AdminLeadDetailPage = () => {
                           event.preventDefault();
                           followUpNoteRef.current?.focus();
                         }}
-                        className="peer block w-full rounded-2xl border border-slate-200 bg-slate-50 py-2.5 pl-3 text-sm text-slate-700 file:mr-3 file:rounded-xl file:border-0 file:bg-slate-100 file:px-4 file:py-2 file:text-sm file:font-semibold file:text-slate-700 hover:file:bg-slate-200"
+                        className="peer block w-full rounded-2xl border border-[var(--glass-border)] bg-[var(--glass-bg)] py-2 pl-3 text-sm text-[var(--text-secondary)] file:mr-3 file:rounded-xl file:border-0 file:bg-[var(--glass-bg-strong)] file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-[var(--text-primary)] hover:file:bg-[var(--glass-bg-hover)]"
                       />
                       <KeyboardHint id="hint-followup-attachment" hint="Space to browse files · Enter to continue" />
                     </div>
@@ -1403,21 +1405,23 @@ const AdminLeadDetailPage = () => {
                       onChange={(e) => setFollowUpNote(e.target.value)}
                       placeholder="Add a follow-up note (call summary, next step, etc.)"
                       rows={3}
-                      className="peer w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-emerald-400 focus:bg-white focus:ring-4 focus:ring-emerald-100"
+                      className="peer w-full rounded-2xl border border-[var(--glass-border)] bg-[var(--glass-bg)] px-4 py-2.5 text-sm text-[var(--text-primary)] outline-none transition placeholder:text-[var(--text-muted)] focus:border-[var(--glass-border-strong)] focus:bg-[var(--glass-bg-strong)]"
                     />
                     <KeyboardHint id="hint-followup-note" hint="Enter for next field · Shift+Enter for new line" />
                   </div>
 
                   <div className="flex justify-end">
-                    <button
+                    <GlassButton
                       ref={followUpSubmitRef}
+                      variant="primary"
+                      size="md"
                       type="submit"
                       disabled={followUpSaving || !actionsOpen}
-                      className="inline-flex items-center gap-2 rounded-2xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700 focus:animate-pulse focus:outline-none focus:ring-4 focus:ring-emerald-300 disabled:opacity-60"
+                      className="disabled:opacity-60"
                     >
                       <MessageSquarePlus size={16} />
                       {followUpSaving ? "Adding..." : "Add Follow-up"}
-                    </button>
+                    </GlassButton>
                   </div>
                 </form>
               ) : null}
@@ -1431,8 +1435,10 @@ const AdminLeadDetailPage = () => {
                       aria-pressed={timelineTab === tab.id}
                       onClick={() => setTimelineTab(tab.id)}
                       className={[
-                        "rounded-full px-4 py-1.5 text-xs font-semibold transition",
-                        timelineTab === tab.id ? "bg-emerald-600 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200",
+                        "rounded-full px-3.5 py-1.5 text-xs font-semibold transition",
+                        timelineTab === tab.id
+                          ? "bg-[var(--nav-active-bg)] text-[var(--nav-active-fg)] shadow-[var(--nav-active-shadow)]"
+                          : "border border-[var(--glass-border)] bg-[var(--glass-bg)] text-[var(--text-secondary)] hover:bg-[var(--glass-bg-hover)] hover:text-[var(--text-primary)]",
                       ].join(" ")}
                     >
                       {tab.label}
@@ -1443,12 +1449,12 @@ const AdminLeadDetailPage = () => {
 
               <div className="mt-5 space-y-3">
                 {followUps.length === 0 ? (
-                  <p className="rounded-2xl bg-slate-50 px-4 py-6 text-center text-sm text-slate-500">
+                  <p className="rounded-2xl border border-[var(--glass-border)] bg-[var(--glass-bg-subtle)] px-4 py-6 text-center text-sm text-[var(--text-muted)]">
                     {loading ? "Loading..." : "No follow-ups yet."}
                   </p>
                 ) : (
                   followUps.map((item, index) => (
-                    <div key={item._id || index} className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                    <div key={item._id || index} className="rounded-2xl border border-[var(--glass-border)] bg-[var(--glass-bg-subtle)] p-4">
                       {editingFollowUpId === item._id ? (
                         <form onSubmit={handleSaveEditFollowUp} className="space-y-3">
                           <div>
@@ -1471,28 +1477,30 @@ const AdminLeadDetailPage = () => {
                               value={editNote}
                               onChange={(e) => setEditNote(e.target.value)}
                               rows={3}
-                              className="peer w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-emerald-400 focus:ring-4 focus:ring-emerald-100"
+                              className="peer w-full rounded-2xl border border-[var(--glass-border)] bg-[var(--glass-bg)] px-4 py-2.5 text-sm text-[var(--text-primary)] outline-none transition focus:border-[var(--glass-border-strong)]"
                             />
                             <KeyboardHint id="hint-editfollowup-note" hint="Enter for next field · Shift+Enter for new line" />
                           </div>
                           <div className="flex justify-end gap-2">
-                            <button
-                              type="button"
+                            <GlassButton
+                              size="sm"
                               onClick={cancelEditFollowUp}
                               disabled={editSaving}
-                              className="inline-flex items-center gap-1.5 rounded-2xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-100 disabled:opacity-60"
+                              className="disabled:opacity-60"
                             >
                               <X size={14} />
                               Cancel
-                            </button>
-                            <button
+                            </GlassButton>
+                            <GlassButton
                               ref={editSubmitRef}
+                              variant="primary"
+                              size="sm"
                               type="submit"
                               disabled={editSaving}
-                              className="inline-flex items-center gap-1.5 rounded-2xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700 focus:animate-pulse focus:outline-none focus:ring-4 focus:ring-emerald-300 disabled:opacity-60"
+                              className="disabled:opacity-60"
                             >
                               {editSaving ? "Saving..." : "Save"}
-                            </button>
+                            </GlassButton>
                           </div>
                         </form>
                       ) : (
@@ -1502,7 +1510,7 @@ const AdminLeadDetailPage = () => {
                               {item.badge ? (
                                 <span
                                   className={[
-                                    "inline-flex rounded-full border px-3 py-1 text-xs font-semibold",
+                                    "inline-flex rounded-full border px-2.5 py-0.5 text-xs font-semibold",
                                     leadStatusStyle(item.badge),
                                   ].join(" ")}
                                 >
@@ -1510,35 +1518,35 @@ const AdminLeadDetailPage = () => {
                                 </span>
                               ) : null}
                               {item.offerSlug ? (
-                                <span className="inline-flex rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-600">
+                                <Badge tone="neutral" size="sm">
                                   {targetFor(item.offerSlug)?.offerTitle || item.offerSlug}
-                                </span>
+                                </Badge>
                               ) : null}
                             </div>
                             {actionsOpen && !item.messageDraftId ? (
                               <button
                                 type="button"
                                 onClick={() => startEditFollowUp(item)}
-                                className="inline-flex items-center gap-1 rounded-xl px-2 py-1 text-xs font-semibold text-slate-500 transition hover:bg-slate-200 hover:text-slate-700"
+                                className="inline-flex items-center gap-1 rounded-xl px-2 py-1 text-xs font-semibold text-[var(--text-secondary)] transition hover:bg-[var(--glass-bg-hover)] hover:text-[var(--text-primary)]"
                               >
                                 <Pencil size={13} />
                                 Edit
                               </button>
                             ) : null}
                           </div>
-                          <p className="mt-2 whitespace-pre-wrap text-sm text-slate-800">{item.note}</p>
+                          <p className="mt-2 whitespace-pre-wrap text-sm text-[var(--text-primary)]">{item.note}</p>
                           {item.attachment?.downloadLink ? (
                             <a
                               href={item.attachment.downloadLink}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="mt-3 inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
+                              className="mt-3 inline-flex items-center gap-1.5 rounded-xl border border-[var(--glass-border)] bg-[var(--glass-bg)] px-3 py-2 text-xs font-semibold text-[var(--text-primary)] transition hover:bg-[var(--glass-bg-hover)]"
                             >
                               <Download size={14} />
                               <span className="max-w-[200px] truncate">{item.attachment.name || "Attachment"}</span>
                             </a>
                           ) : null}
-                          <p className="mt-2 text-xs text-slate-500">
+                          <p className="mt-2 text-xs text-[var(--text-muted)]">
                             {item.createdBy?.name ? `${item.createdBy.name} · ` : ""}
                             {formatDateTime(item.createdAt)}
                           </p>
@@ -1548,85 +1556,89 @@ const AdminLeadDetailPage = () => {
                   ))
                 )}
               </div>
-            </div>
+            </Surface>
           </div>
         </div>
       </AdminWorkspaceShell>
 
       {showConvertConfirm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
-          <div className="w-full max-w-md rounded-3xl bg-white shadow-2xl">
-            <div className="px-6 pt-6">
-              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-600">
-                <UserCheck size={24} />
-              </div>
-              <h2 className="mt-4 text-center text-lg font-bold text-slate-900">Convert lead to client?</h2>
-              <p className="mt-2 text-center text-sm text-slate-600">
-                <span className="font-semibold text-slate-900">{lead?.name || "This lead"}</span> will get a new
-                customer account with the default password <span className="font-semibold">1234</span>. The client
-                can set their own password on first login.
-              </p>
-            </div>
-
-            <div className="flex justify-center gap-3 px-6 py-6">
-              <button
-                type="button"
+        <Modal
+          open
+          onClose={() => !converting && closeConvertConfirm()}
+          title="Convert lead to client?"
+          size="sm"
+          footer={(
+            <div className="flex gap-3">
+              <GlassButton
+                size="md"
                 onClick={closeConvertConfirm}
                 disabled={converting}
-                className="rounded-2xl border border-slate-200 px-5 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-100 disabled:opacity-60"
+                className="flex-1 disabled:opacity-60"
               >
                 Cancel
-              </button>
-              <button
-                type="button"
+              </GlassButton>
+              <GlassButton
+                variant="primary"
+                size="md"
                 onClick={() => handleConvert(false)}
                 disabled={converting}
-                className="inline-flex items-center gap-2 rounded-2xl bg-emerald-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
+                className="flex-1 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {converting ? <Loader2 size={16} className="animate-spin" /> : <UserCheck size={16} />}
                 {converting ? "Converting..." : "Convert to Client"}
-              </button>
+              </GlassButton>
             </div>
+          )}
+        >
+          <div className="text-center">
+            <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--badge-success-bg)] text-[var(--badge-success-fg)]">
+              <UserCheck size={22} />
+            </div>
+            <p className="text-sm text-[var(--text-secondary)]">
+              <span className="font-semibold text-[var(--text-primary)]">{lead?.name || "This lead"}</span> will get a new customer account with the default password <span className="font-semibold text-[var(--text-primary)]">1234</span>. The client can set their own password on first login.
+            </p>
           </div>
-        </div>
+        </Modal>
       )}
 
       {showUpgradeConfirm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
-          <div className="w-full max-w-md rounded-3xl bg-white shadow-2xl">
-            <div className="px-6 pt-6">
-              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-100 text-amber-600">
-                <UserCheck size={24} />
-              </div>
-              <h2 className="mt-4 text-center text-lg font-bold text-slate-900">{upgradeAccount.byPhone ? "Phone already has a website account" : "Email already has a website account"}</h2>
-              <p className="mt-2 text-center text-sm text-slate-600">
-                <span className="font-semibold text-slate-900">{upgradeAccount.email || lead?.email}</span> already signed up on the website{upgradeAccount.byPhone ? " with this lead's phone number. That email becomes the client's login" : ""}.
-                Turn that account into this client's account? It keeps its website profile, and its password is reset to
-                the default <span className="font-semibold">1234</span> — the client sets their own on first login.
-              </p>
-            </div>
-
-            <div className="flex justify-center gap-3 px-6 py-6">
-              <button
-                type="button"
+        <Modal
+          open
+          onClose={() => !converting && closeConvertConfirm()}
+          title={upgradeAccount.byPhone ? "Phone already has a website account" : "Email already has a website account"}
+          size="sm"
+          footer={(
+            <div className="flex gap-3">
+              <GlassButton
+                size="md"
                 onClick={closeConvertConfirm}
                 disabled={converting}
-                className="rounded-2xl border border-slate-200 px-5 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-100 disabled:opacity-60"
+                className="flex-1 disabled:opacity-60"
               >
                 Cancel
-              </button>
-              <button
-                type="button"
+              </GlassButton>
+              <GlassButton
+                variant="primary"
+                size="md"
                 onClick={() => handleConvert(true)}
                 disabled={converting}
-                className="inline-flex items-center gap-2 rounded-2xl bg-emerald-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
+                className="flex-1 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {converting ? <Loader2 size={16} className="animate-spin" /> : <UserCheck size={16} />}
                 {converting ? "Converting..." : "Use This Account"}
-              </button>
+              </GlassButton>
             </div>
+          )}
+        >
+          <div className="text-center">
+            <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--badge-pending-bg)] text-[var(--badge-pending-fg)]">
+              <UserCheck size={22} />
+            </div>
+            <p className="text-sm text-[var(--text-secondary)]">
+              <span className="font-semibold text-[var(--text-primary)]">{upgradeAccount.email || lead?.email}</span> already signed up on the website{upgradeAccount.byPhone ? " with this lead's phone number. That email becomes the client's login" : ""}. Turn that account into this client's account? It keeps its website profile, and its password is reset to the default <span className="font-semibold text-[var(--text-primary)]">1234</span> — the client sets their own on first login.
+            </p>
           </div>
-        </div>
+        </Modal>
       )}
 
       {editLeadMode && lead ? (

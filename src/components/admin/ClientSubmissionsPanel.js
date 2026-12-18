@@ -68,6 +68,8 @@ const ClientSubmissionsPanel = ({
           statusBusyId={statusBusyId}
           onRetryDelivery={onRetryDelivery}
           showNew={newCount !== null}
+          compactInstructions
+          documentTitle={`${recordLabel} Instructions`}
         />
       </div>
     </div>

@@ -28,6 +28,9 @@ import {
 import { toast } from "sonner";
 import SummaryApi from "../../common";
 import AdminWorkspaceList from "./AdminWorkspaceList";
+import Surface from "../Surface";
+import GlassButton from "../GlassButton";
+import Badge from "../Badge";
 import {
   MASTER_SECTIONS,
   CUSTOM_FIELD_TYPES,
@@ -1015,50 +1018,42 @@ const PlatformListRow = React.forwardRef(
             onView(item);
           }
         }}
-        className="group grid cursor-pointer grid-cols-12 items-center gap-3 px-5 py-3.5 text-left transition hover:bg-slate-50 focus:bg-slate-50 focus:outline-none sm:px-6"
+        className="group grid cursor-pointer grid-cols-12 items-center gap-3 px-4 py-3.5 text-left transition hover:bg-[var(--glass-bg-hover)] focus:bg-[var(--glass-bg-hover)] focus:outline-none sm:px-6"
       >
         {/* Col 1: Platform */}
         <div className="col-span-12 flex items-center gap-2.5 lg:col-span-4">
           <div
             className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border ${
               item.isPortalSystem
-                ? "border-indigo-300 bg-indigo-50 text-indigo-700"
-                : "border-slate-300 bg-slate-100 text-slate-700"
+                ? "border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)] text-accent-text"
+                : "border-[var(--glass-border)] bg-[var(--glass-bg-subtle)] text-[var(--text-secondary)]"
             }`}
           >
             {item.isPortalSystem ? <Lock size={15} /> : <Layers size={15} />}
           </div>
           <div className="min-w-0">
-            <p className="truncate text-sm font-semibold text-slate-900">{item.name}</p>
+            <p className="truncate text-sm font-semibold text-[var(--text-primary)]">{item.name}</p>
           </div>
         </div>
 
         {/* Col 2: Account / Handle */}
         <div className="col-span-12 min-w-0 lg:col-span-3">
-          <p className="truncate text-[13px] text-slate-700">{subtitle}</p>
+          <p className="truncate text-[13px] text-[var(--text-secondary)]">{subtitle}</p>
         </div>
 
         {/* Col 3: Status */}
         <div className="col-span-6 flex flex-wrap items-center gap-1.5 lg:col-span-2">
-          <span
-            className={`rounded-full border px-2.5 py-0.5 text-[13px] font-semibold ${
-              hasLogin ? "border-emerald-300 bg-emerald-50 text-emerald-800" : "border-slate-300 bg-slate-100 text-slate-500"
-            }`}
-          >
+          <Badge tone={hasLogin ? "success" : "neutral"} size="sm">
             Login
-          </span>
+          </Badge>
           {!item.isPortalSystem ? (
-            <span
-              className={`rounded-full border px-2.5 py-0.5 text-[13px] font-semibold ${
-                hasSetup ? "border-indigo-300 bg-indigo-50 text-indigo-800" : "border-slate-300 bg-slate-100 text-slate-500"
-              }`}
-            >
+            <Badge tone={hasSetup ? "pending" : "neutral"} size="sm">
               Setup
-            </span>
+            </Badge>
           ) : (
-            <span className="rounded-full border border-indigo-300 bg-indigo-50 px-2.5 py-0.5 text-[13px] font-semibold text-indigo-800">
+            <Badge tone="neutral" size="sm">
               Website Login
-            </span>
+            </Badge>
           )}
         </div>
 
@@ -2167,67 +2162,66 @@ export default function ClientSetupWorkspacePanel({
   const viewMeta = viewItem && !viewItem.isPortalSystem ? getPlatformMeta(viewItem.platformKey, viewItem.name) : null;
 
   return (
-    <div className="rounded-2xl border border-slate-300 bg-white p-5">
+    <Surface radius="panel" size="card" sheen>
       {/* Compact Header */}
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+      <div className="relative mb-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-900 text-white">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--glass-border)] bg-[var(--glass-bg)] text-accent-text">
             <KeyRound size={17} />
           </div>
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <h3 className="text-base font-bold text-slate-900">Credentials &amp; Setup</h3>
-              <span className="rounded-full border border-slate-300 bg-slate-100 px-2.5 py-0.5 text-[13px] font-semibold text-slate-700">
+              <h3 className="text-base font-bold text-[var(--text-primary)]">Credentials &amp; Setup</h3>
+              <Badge tone="neutral" size="sm">
                 {displayList.length}
-              </span>
+              </Badge>
             </div>
-            <p className="text-[13px] text-slate-600">
+            <p className="text-[13px] text-[var(--text-secondary)]">
               Save client logins and platform setup details in one place.
             </p>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
+          <GlassButton
+            size="sm"
             onClick={() => {
               setMasterDraft({ ...master });
               setMasterModal({ editing: false });
             }}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-[13px] font-semibold text-slate-800 transition hover:bg-slate-50"
           >
             <Building2 size={14} />
             Business Profile
-          </button>
-          <button
-            type="button"
+          </GlassButton>
+          <GlassButton
+            size="sm"
             onClick={openShareLinkModal}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-300 bg-indigo-50 px-3.5 py-2 text-[13px] font-semibold text-indigo-800 transition hover:bg-indigo-100"
           >
             <Link2 size={14} />
             Share Form Link
-          </button>
-          <button
-            type="button"
+          </GlassButton>
+          <GlassButton
+            size="sm"
             disabled={sendableItems.length === 0}
             onClick={() => openSendModal("all", sendableItems)}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 px-3.5 py-2 text-[13px] font-semibold text-emerald-800 transition hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-50"
+            className="disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Send size={14} />
             Send Credentials ({sendableItems.length})
-          </button>
-          <button
-            type="button"
+          </GlassButton>
+          <GlassButton
+            variant="primary"
+            size="sm"
             onClick={openAddModal}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-[13px] font-semibold text-white transition hover:bg-slate-800"
           >
             <Plus size={14} />
             Add Platform
-          </button>
+          </GlassButton>
         </div>
       </div>
 
       {/* Existing Shared List UI */}
+      <div className="relative">
       <AdminWorkspaceList
         columns={[
           { label: "Platform", className: "col-span-12 lg:col-span-4 text-[13px]" },
@@ -2262,11 +2256,12 @@ export default function ClientSetupWorkspacePanel({
           />
         )}
       />
+      </div>
 
       {/* 1. VIEW MODAL (DOCUMENT STYLE WITH COPY ICONS) */}
       {viewItem ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 px-4 py-6">
-          <div className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-[1.5rem] border border-slate-300 bg-white shadow-2xl">
+        <div className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center px-4 py-6">
+          <div className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-[var(--surface-radius-lg)] border border-[var(--glass-border)] bg-[var(--menu-bg)] shadow-2xl backdrop-blur-xl">
             <div className="flex shrink-0 items-start justify-between gap-3 border-b border-slate-300 px-6 py-4">
               <div>
                 <h3 className="text-lg font-bold text-slate-900">{viewItem.name}</h3>
@@ -2502,8 +2497,8 @@ export default function ClientSetupWorkspacePanel({
 
       {/* 2. ADD / EDIT PLATFORM MODAL (UNIFIED FORM) */}
       {formModal ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 px-4 py-6">
-          <div className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-[1.5rem] border border-slate-300 bg-white shadow-2xl">
+        <div className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center px-4 py-6">
+          <div className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-[var(--surface-radius-lg)] border border-[var(--glass-border)] bg-[var(--menu-bg)] shadow-2xl backdrop-blur-xl">
             <div className="flex shrink-0 items-start justify-between gap-3 border-b border-slate-300 px-6 py-4">
               <div>
                 <h3 className="text-lg font-bold text-slate-900">
@@ -3224,8 +3219,8 @@ export default function ClientSetupWorkspacePanel({
 
       {/* 3. BUSINESS PROFILE MODAL */}
       {masterModal ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 px-4 py-6">
-          <div className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-[1.5rem] border border-slate-300 bg-white shadow-2xl">
+        <div className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center px-4 py-6">
+          <div className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-[var(--surface-radius-lg)] border border-[var(--glass-border)] bg-[var(--menu-bg)] shadow-2xl backdrop-blur-xl">
             <div className="flex shrink-0 items-start justify-between gap-3 border-b border-slate-300 px-6 py-4">
               <div className="min-w-0 flex-1 pr-2">
                 <h3 className="text-lg font-bold text-slate-900">Business Profile</h3>
@@ -3893,7 +3888,7 @@ export default function ClientSetupWorkspacePanel({
       {/* UNSAVED CHANGES POPUP (Business Profile Edit / Customize Fields) */}
       {unsavedMasterConfirm ? (
         <div
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/60 px-4 backdrop-blur-[2px]"
+          className="modal-backdrop fixed inset-0 z-[60] flex items-center justify-center px-4"
           role="dialog"
           aria-modal="true"
           onClick={() => {
@@ -3901,7 +3896,7 @@ export default function ClientSetupWorkspacePanel({
           }}
         >
           <div
-            className="w-full max-w-md rounded-2xl border border-slate-300 bg-white p-5 shadow-2xl"
+            className="w-full max-w-md rounded-[var(--surface-radius-lg)] border border-[var(--glass-border)] bg-[var(--menu-bg)] p-5 shadow-2xl backdrop-blur-xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3">
@@ -3962,8 +3957,8 @@ export default function ClientSetupWorkspacePanel({
 
       {/* 4. SEND / SEND SELECTED CREDENTIALS MODAL */}
       {sendModal ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 px-4 py-6">
-          <div className="flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-[1.5rem] border border-slate-300 bg-white shadow-2xl">
+        <div className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center px-4 py-6">
+          <div className="flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-[var(--surface-radius-lg)] border border-[var(--glass-border)] bg-[var(--menu-bg)] shadow-2xl backdrop-blur-xl">
             <div className="flex shrink-0 items-start justify-between gap-3 border-b border-slate-300 px-6 py-4">
               <div>
                 <h3 className="text-lg font-bold text-slate-900">
@@ -4098,8 +4093,8 @@ export default function ClientSetupWorkspacePanel({
 
       {/* 5. SHARE UNIFIED FORM LINK MODAL (BUSINESS PROFILE + PLATFORMS) */}
       {shareLinkModal ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 px-4 py-6">
-          <div className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-[1.5rem] border border-slate-300 bg-white shadow-2xl">
+        <div className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center px-4 py-6">
+          <div className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-[var(--surface-radius-lg)] border border-[var(--glass-border)] bg-[var(--menu-bg)] shadow-2xl backdrop-blur-xl">
             <div className="flex shrink-0 items-start justify-between gap-3 border-b border-slate-300 px-6 py-4">
               <div>
                 <h3 className="text-lg font-bold text-slate-900">Share Client Form Link</h3>
@@ -4544,6 +4539,6 @@ export default function ClientSetupWorkspacePanel({
           </div>
         </div>
       ) : null}
-    </div>
+    </Surface>
   );
 }

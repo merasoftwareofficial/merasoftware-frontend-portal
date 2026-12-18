@@ -1,14 +1,12 @@
 import React from "react";
 
-const AdminInfoPill = ({ label, value, variant = "light" }) => {
-  const isDark = variant === "dark";
-
+const AdminInfoPill = ({ label, value }) => {
   return (
-    <div className={isDark ? "rounded-2xl border border-white/10 bg-white/5 px-4 py-3" : "rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3"}>
-      <p className={isDark ? "text-[11px] font-semibold uppercase tracking-[0.2em] text-slate-400" : "text-[11px] font-semibold uppercase tracking-[0.2em] text-slate-500"}>
+    <div className="rounded-2xl border border-[var(--glass-border)] bg-[var(--glass-bg)] px-4 py-3">
+      <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-muted)]">
         {label}
       </p>
-      <p className={isDark ? "mt-1 truncate text-sm font-semibold text-white" : "mt-1 truncate text-sm font-semibold text-slate-900"}>
+      <p className="mt-1 truncate text-sm font-semibold text-[var(--text-primary)]">
         {value}
       </p>
     </div>

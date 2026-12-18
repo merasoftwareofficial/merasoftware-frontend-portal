@@ -1,11 +1,16 @@
 import React from "react";
+import Surface from "../Surface";
+import Badge from "../Badge";
 
 const AdminWorkspaceShell = ({ children }) => {
   return (
-    <div className="mx-auto max-w-[90rem] px-4 pb-6 sm:px-6 lg:px-8">
-      <section className="overflow-hidden rounded-[2.5rem] border border-slate-200 bg-white shadow-sm">
-        {children}
-      </section>
+    <div className="relative min-h-[calc(100vh-4rem)] overflow-hidden px-4 py-5 sm:px-6 sm:py-8 lg:px-8">
+      <div className="pointer-events-none absolute inset-0 bg-[var(--scrim)]" />
+      <div className="relative mx-auto max-w-7xl">
+        <Surface radius="panel" sheen className="overflow-hidden">
+          {children}
+        </Surface>
+      </div>
     </div>
   );
 };
@@ -21,27 +26,27 @@ export const AdminWorkspaceHeader = ({
   loadingText,
 }) => {
   return (
-    <div className="border-b border-slate-800 bg-slate-950 p-5 text-white sm:p-6">
-      <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
-        <div className="flex min-w-0 items-start gap-4">
+    <div className="relative border-b border-[var(--glass-border)] bg-[var(--glass-bg-subtle)] p-5 text-[var(--text-primary)] sm:p-6">
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+        <div className="flex min-w-0 items-start gap-3 sm:gap-4">
           {leadingAction}
 
           {Icon ? (
-            <div className="rounded-2xl bg-emerald-400/10 p-3 text-emerald-300 ring-1 ring-emerald-400/20">
+            <div className="hidden shrink-0 rounded-2xl border border-[var(--glass-border)] bg-[var(--glass-bg)] p-3 text-accent-text sm:block">
               <Icon size={22} />
             </div>
           ) : null}
 
           <div className="min-w-0">
             {eyebrow ? (
-              <div className="mb-2 inline-flex items-center gap-2 rounded-full border border-emerald-400/30 bg-emerald-400/10 px-3 py-1 text-xs font-semibold text-emerald-300">
+              <Badge tone="neutral" size="sm" className="mb-2">
                 {eyebrow}
-              </div>
+              </Badge>
             ) : null}
-            <h1 className="truncate text-2xl font-bold tracking-tight text-white sm:text-3xl">
+            <h1 className="break-words text-2xl font-bold tracking-tight text-[var(--text-primary)] sm:text-3xl">
               {title}
             </h1>
-            {subtitle ? <p className="mt-2 text-sm text-slate-400">{subtitle}</p> : null}
+            {subtitle ? <p className="mt-1.5 text-sm text-[var(--text-secondary)]">{subtitle}</p> : null}
           </div>
         </div>
 
@@ -50,9 +55,9 @@ export const AdminWorkspaceHeader = ({
       </div>
 
       {loadingText ? (
-        <div className="mt-4 inline-flex rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs font-medium text-slate-300">
+        <Badge tone="neutral" size="sm" className="mt-4">
           {loadingText}
-        </div>
+        </Badge>
       ) : null}
     </div>
   );

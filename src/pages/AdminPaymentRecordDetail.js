@@ -10,6 +10,10 @@ import { getOrderDisplayName } from "../helpers/orderPresentation";
 import { getPaymentMethodText, isFreeInvoice, isComplimentaryInvoice, COMPLIMENTARY_INVOICE_LABEL } from "../helpers/invoicePresentation";
 import PaymentMethodFields from "../components/PaymentMethodFields";
 import RejectionReasonPicker from "../components/RejectionReasonPicker";
+import Surface from "../components/Surface";
+import GlassButton from "../components/GlassButton";
+import Badge from "../components/Badge";
+import Modal from "../components/Modal";
 import { createPaymentEntry, getPaymentEntryError, toPaymentRequest } from "../helpers/paymentMethodRules";
 import { adminReturnState, getAdminReturnTarget } from "../helpers/adminReturnNavigation";
 
@@ -50,16 +54,16 @@ const getPaymentLabel = (transaction, invoice) => {
   return "Invoice";
 };
 
-const getBadgeClassName = (label) => {
+const getBadgeTone = (label) => {
   switch ((label || "").toLowerCase()) {
     case "paid":
-      return "bg-emerald-100 text-emerald-800";
+      return "success";
     case "pending":
-      return "bg-amber-100 text-amber-800";
+      return "pending";
     case "rejected":
-      return "bg-rose-100 text-rose-800";
+      return "error";
     default:
-      return "bg-slate-100 text-slate-700";
+      return "neutral";
   }
 };
 
@@ -70,9 +74,9 @@ const reminderTemplates = {
 };
 
 const InfoLine = ({ label, value }) => (
-  <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
-    <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">{label}</p>
-    <p className="mt-1 break-words text-sm font-semibold text-slate-900">{value || "N/A"}</p>
+  <div className="rounded-2xl border border-[var(--glass-border)] bg-[var(--glass-bg-subtle)] px-4 py-3">
+    <p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)]">{label}</p>
+    <p className="mt-1 break-words text-sm font-semibold text-[var(--text-primary)]">{value || "N/A"}</p>
   </div>
 );
 
@@ -328,51 +332,47 @@ const SinglePaymentRecordDetail = () => {
 
   return (
     <>
-      <div className="min-h-screen bg-slate-100 px-4 py-6 sm:px-6 lg:px-8">
-        <div className="mx-auto max-w-6xl space-y-5">
-          <button
-            type="button"
-            onClick={() => handleBackToPayments()}
-            className="inline-flex items-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50"
-          >
+      <div className="relative min-h-[calc(100vh-4rem)] overflow-hidden px-4 py-5 sm:px-6 sm:py-8 lg:px-8">
+        <div className="pointer-events-none absolute inset-0 bg-[var(--scrim)]" />
+        <div className="relative mx-auto max-w-6xl space-y-5">
+          <GlassButton size="sm" onClick={() => handleBackToPayments()}>
             <ArrowLeft size={16} />
             {backButtonLabel}
-          </button>
+          </GlassButton>
 
           {loading ? (
-            <div className="rounded-[2rem] border border-slate-200 bg-white p-6 text-center text-sm text-slate-500 shadow-sm">
+            <Surface radius="panel" size="card" sheen className="text-center text-sm text-[var(--text-muted)]">
               Loading payment record...
-            </div>
+            </Surface>
           ) : error ? (
-            <div className="rounded-[2rem] border border-rose-200 bg-rose-50 p-5 text-sm text-rose-700">
+            <Surface radius="panel" size="card" className="border-[var(--danger-border)] bg-[var(--danger-bg)] text-sm text-[var(--danger-fg)]">
               {error}
-            </div>
+            </Surface>
           ) : (
             <>
-              <section className="rounded-[2rem] border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-                <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+              <Surface radius="panel" size="card" sheen>
+                <div className="relative flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
                   <div>
-                    <div className="inline-flex items-center gap-2 rounded-full bg-slate-100 px-3 py-1 text-xs font-bold uppercase text-slate-500">
-                      <Wallet size={14} />
+                    <Badge tone="neutral" size="sm" icon={Wallet}>
                       {recordType === "transaction" ? "Transaction Detail" : "Invoice Detail"}
-                    </div>
-                    <h1 className="mt-4 break-words text-2xl font-bold text-slate-900">{title}</h1>
+                    </Badge>
+                    <h1 className="mt-3 break-words text-2xl font-bold text-[var(--text-primary)]">{title}</h1>
                   </div>
                   <div className="text-left lg:text-right">
-                    <span className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${getBadgeClassName(primaryStatus)}`}>
+                    <Badge tone={getBadgeTone(primaryStatus)} size="md">
                       {primaryStatus}
-                    </span>
-                    <p className="mt-3 text-3xl font-bold text-slate-900">{!transaction && isFreeInvoice(invoice) ? "FREE" : formatCurrency(amount)}</p>
+                    </Badge>
+                    <p className="mt-3 text-3xl font-bold text-[var(--text-primary)]">{!transaction && isFreeInvoice(invoice) ? "FREE" : formatCurrency(amount)}</p>
                   </div>
                 </div>
-              </section>
+              </Surface>
 
               <section className="grid grid-cols-1 gap-5 lg:grid-cols-[1.15fr_0.85fr]">
                 <div className="space-y-5">
-                  <div className="rounded-[2rem] border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-                    <h2 className="text-lg font-bold text-slate-900">Transaction</h2>
+                  <Surface radius="panel" size="card" sheen>
+                    <h2 className="relative text-lg font-bold text-[var(--text-primary)]">Transaction</h2>
                     {transaction ? (
-                      <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <div className="relative mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <InfoLine label="Status" value={getLedgerStatusLabel(transaction.status)} />
                         <InfoLine label="Payment Method" value={getPaymentMethodText(transaction.paymentMethod)} />
                         <InfoLine label="Date" value={formatDateTime(transaction.date || transaction.createdAt)} />
@@ -380,16 +380,16 @@ const SinglePaymentRecordDetail = () => {
                         <InfoLine label="Rejection Reason" value={transaction.rejectionReason} />
                       </div>
                     ) : (
-                      <p className="mt-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+                      <p className="relative mt-3 rounded-2xl border border-[var(--badge-pending-border)] bg-[var(--badge-pending-bg)] p-4 text-sm text-[var(--badge-pending-fg)]">
                         Transaction is not created yet for this pending invoice.
                       </p>
                     )}
-                  </div>
+                  </Surface>
 
-                  <div className="rounded-[2rem] border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-                    <h2 className="text-lg font-bold text-slate-900">Invoice</h2>
+                  <Surface radius="panel" size="card" sheen>
+                    <h2 className="relative text-lg font-bold text-[var(--text-primary)]">Invoice</h2>
                     {invoice ? (
-                      <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <div className="relative mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <InfoLine label="Status" value={getLedgerStatusLabel(invoice.status)} />
                         <InfoLine label="Plan" value={getOrderDisplayName(invoice.orderId, "N/A")} />
                         <InfoLine label="Due Date" value={formatDateTime(invoice.dueDate)} />
@@ -400,50 +400,52 @@ const SinglePaymentRecordDetail = () => {
                         <InfoLine label="Admin Note (internal only)" value={invoice.internalNote} />
                       </div>
                     ) : (
-                      <p className="mt-3 rounded-2xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-600">
+                      <p className="relative mt-3 rounded-2xl border border-[var(--glass-border)] bg-[var(--glass-bg-subtle)] p-4 text-sm text-[var(--text-secondary)]">
                         No invoice is linked with this legacy payment record.
                       </p>
                     )}
-                  </div>
+                  </Surface>
                 </div>
 
                 <div className="space-y-5">
-                  <div className="rounded-[2rem] border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-                    <h2 className="text-lg font-bold text-slate-900">Actions</h2>
-                    <div className="mt-4 space-y-3">
-                      <button
-                        type="button"
+                  <Surface radius="panel" size="card" sheen>
+                    <h2 className="relative text-lg font-bold text-[var(--text-primary)]">Actions</h2>
+                    <div className="relative mt-4 space-y-3">
+                      <GlassButton
+                        variant="primary"
+                        size="lg"
                         onClick={handleDownloadInvoice}
                         disabled={!canUseInvoiceActions || Boolean(actionLoading)}
-                        className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-slate-900 px-4 py-3 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
+                        className="w-full disabled:cursor-not-allowed disabled:opacity-60"
                       >
                         <Download size={16} />
                         {actionLoading === "download" ? "Preparing..." : "Download Invoice"}
-                      </button>
-                      <button
-                        type="button"
+                      </GlassButton>
+                      <GlassButton
+                        size="lg"
                         onClick={handleResendInvoice}
                         disabled={!canUseInvoiceActions || Boolean(actionLoading)}
-                        className="inline-flex w-full items-center justify-center gap-2 rounded-2xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+                        className="w-full disabled:cursor-not-allowed disabled:opacity-60"
                       >
                         <Mail size={16} />
                         {actionLoading === "resend" ? "Sending..." : "Resend Invoice Email"}
-                      </button>
+                      </GlassButton>
                     </div>
-                  </div>
+                  </Surface>
 
-                  <div className="rounded-[2rem] border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-                    <h2 className="text-lg font-bold text-slate-900">Payment Status Action</h2>
+                  <Surface radius="panel" size="card" sheen>
+                    <h2 className="relative text-lg font-bold text-[var(--text-primary)]">Payment Status Action</h2>
                     {canApproveReject ? (
-                      <div className="mt-4 space-y-4">
-                        <button
-                          type="button"
+                      <div className="relative mt-4 space-y-4">
+                        <GlassButton
+                          variant="primary"
+                          size="lg"
                           onClick={() => setConfirmAction("approve")}
                           disabled={Boolean(actionLoading)}
-                          className="inline-flex w-full items-center justify-center rounded-2xl bg-emerald-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
+                          className="w-full disabled:cursor-not-allowed disabled:opacity-60"
                         >
                           {actionLoading === "approve" ? "Approving..." : "Accept Payment"}
-                        </button>
+                        </GlassButton>
                         <RejectionReasonPicker
                           label="Reject reason"
                           value={rejectionReason}
@@ -451,60 +453,61 @@ const SinglePaymentRecordDetail = () => {
                           disabled={Boolean(actionLoading)}
                           placeholder="Wrong UPI reference, amount mismatch, duplicate payment, etc."
                         />
-                        <button
-                          type="button"
+                        <GlassButton
+                          size="lg"
                           onClick={() => setConfirmAction("reject")}
                           disabled={Boolean(actionLoading) || !rejectionReason.trim()}
-                          className="inline-flex w-full items-center justify-center rounded-2xl border border-rose-200 px-4 py-3 text-sm font-semibold text-rose-700 transition hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-60"
+                          className="w-full border-[var(--danger-border)] bg-[var(--danger-bg)] text-[var(--danger-fg)] hover:bg-[var(--danger-bg-hover)] disabled:cursor-not-allowed disabled:opacity-60"
                         >
                           {actionLoading === "reject" ? "Rejecting..." : "Reject Payment"}
-                        </button>
+                        </GlassButton>
                       </div>
                     ) : canMarkPaid ? (
-                      <div className="mt-4 space-y-4">
+                      <div className="relative mt-4 space-y-4">
                         <PaymentMethodFields
                           entry={markPaidEntry}
                           onChange={setMarkPaidEntry}
                           disabled={Boolean(actionLoading)}
-                          inputClassName="mt-2 w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none focus:border-emerald-400 disabled:cursor-not-allowed disabled:opacity-60"
+                          inputClassName="mt-2 w-full rounded-2xl border border-[var(--glass-border)] bg-[var(--glass-bg)] px-4 py-3 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--glass-border-strong)] disabled:cursor-not-allowed disabled:opacity-60"
                         />
                         <label className="block">
-                          <span className="text-sm font-semibold text-slate-700">Admin note (internal only, not shown to customer)</span>
+                          <span className="text-sm font-semibold text-[var(--text-primary)]">Admin note (internal only, not shown to customer)</span>
                           <textarea
                             value={markPaidNote}
                             onChange={(event) => setMarkPaidNote(event.target.value)}
                             disabled={Boolean(actionLoading)}
                             rows={3}
                             placeholder="e.g. Collected cash in person, verified by phone"
-                            className="mt-2 w-full resize-none rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none focus:border-emerald-400 disabled:cursor-not-allowed disabled:opacity-60"
+                            className="mt-2 w-full resize-none rounded-2xl border border-[var(--glass-border)] bg-[var(--glass-bg)] px-4 py-3 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--glass-border-strong)] disabled:cursor-not-allowed disabled:opacity-60"
                           />
                         </label>
-                        <button
-                          type="button"
+                        <GlassButton
+                          variant="primary"
+                          size="lg"
                           onClick={handleMarkPaid}
                           disabled={Boolean(actionLoading)}
-                          className="inline-flex w-full items-center justify-center rounded-2xl bg-emerald-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
+                          className="w-full disabled:cursor-not-allowed disabled:opacity-60"
                         >
                           {actionLoading === "markPaid" ? "Saving..." : "Record Payment"}
-                        </button>
+                        </GlassButton>
                       </div>
                     ) : (
-                      <p className="mt-3 rounded-2xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-600">
+                      <p className="relative mt-3 rounded-2xl border border-[var(--glass-border)] bg-[var(--glass-bg-subtle)] p-4 text-sm text-[var(--text-secondary)]">
                         No payment approval action is available for this record status.
                       </p>
                     )}
-                  </div>
+                  </Surface>
 
-                  <div className="rounded-[2rem] border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-                    <h2 className="text-lg font-bold text-slate-900">Payment Reminder</h2>
-                    <div className="mt-4 space-y-4">
+                  <Surface radius="panel" size="card" sheen>
+                    <h2 className="relative text-lg font-bold text-[var(--text-primary)]">Payment Reminder</h2>
+                    <div className="relative mt-4 space-y-4">
                       <label className="block">
-                        <span className="text-sm font-semibold text-slate-700">Template</span>
+                        <span className="text-sm font-semibold text-[var(--text-primary)]">Template</span>
                         <select
                           value={template}
                           onChange={handleTemplateChange}
                           disabled={!canSendReminder || Boolean(actionLoading)}
-                          className="mt-2 w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none focus:border-emerald-400 disabled:cursor-not-allowed disabled:opacity-60"
+                          className="mt-2 w-full rounded-2xl border border-[var(--glass-border)] bg-[var(--glass-bg)] px-4 py-3 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--glass-border-strong)] disabled:cursor-not-allowed disabled:opacity-60"
                         >
                           <option value="gentle">Gentle reminder</option>
                           <option value="overdue">Overdue reminder</option>
@@ -512,31 +515,32 @@ const SinglePaymentRecordDetail = () => {
                         </select>
                       </label>
                       <label className="block">
-                        <span className="text-sm font-semibold text-slate-700">Message</span>
+                        <span className="text-sm font-semibold text-[var(--text-primary)]">Message</span>
                         <textarea
                           value={customMessage}
                           onChange={(event) => setCustomMessage(event.target.value)}
                           disabled={!canSendReminder || Boolean(actionLoading)}
                           rows={5}
-                          className="mt-2 w-full resize-none rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none focus:border-emerald-400 disabled:cursor-not-allowed disabled:opacity-60"
+                          className="mt-2 w-full resize-none rounded-2xl border border-[var(--glass-border)] bg-[var(--glass-bg)] px-4 py-3 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--glass-border-strong)] disabled:cursor-not-allowed disabled:opacity-60"
                         />
                       </label>
-                      <button
-                        type="button"
+                      <GlassButton
+                        variant="primary"
+                        size="lg"
                         onClick={handleSendReminder}
                         disabled={!canSendReminder || Boolean(actionLoading) || !customMessage.trim()}
-                        className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
+                        className="w-full disabled:cursor-not-allowed disabled:opacity-60"
                       >
                         <Send size={16} />
                         {actionLoading === "reminder" ? "Sending..." : "Send Reminder"}
-                      </button>
+                      </GlassButton>
                     </div>
                     {!canSendReminder ? (
-                      <p className="mt-3 text-xs text-slate-500">
+                      <p className="relative mt-3 text-xs text-[var(--text-muted)]">
                         Reminder is available only for unpaid or overdue invoices.
                       </p>
                     ) : null}
-                  </div>
+                  </Surface>
                 </div>
               </section>
             </>
@@ -545,33 +549,24 @@ const SinglePaymentRecordDetail = () => {
       </div>
 
       {confirmAction ? (
-        <div
-          className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-sm"
-          onClick={() => setConfirmAction(null)}
-        >
-          <div
-            className="w-full max-w-sm rounded-[1.5rem] bg-white p-5 shadow-2xl sm:p-6"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <h2 className="text-lg font-bold text-slate-900">
-              {confirmAction === "approve" ? "Approve this payment?" : "Reject this payment?"}
-            </h2>
-            <p className="mt-2 text-sm text-slate-500">
-              {confirmAction === "approve"
-                ? `This will accept the payment of ${formatCurrency(amount)} and cannot be undone from here.`
-                : "This will reject the payment with the reason entered above."}
-            </p>
-            <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-              <button
-                type="button"
+        <Modal
+          open
+          onClose={() => !actionLoading && setConfirmAction(null)}
+          title={confirmAction === "approve" ? "Approve this payment?" : "Reject this payment?"}
+          size="sm"
+          footer={(
+            <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+              <GlassButton
+                size="md"
                 onClick={() => setConfirmAction(null)}
                 disabled={Boolean(actionLoading)}
-                className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-60"
+                className="disabled:opacity-60"
               >
                 Cancel
-              </button>
-              <button
-                type="button"
+              </GlassButton>
+              <GlassButton
+                variant={confirmAction === "approve" ? "primary" : "glass"}
+                size="md"
                 onClick={async () => {
                   if (confirmAction === "approve") {
                     await handleApproveTransaction();
@@ -581,16 +576,19 @@ const SinglePaymentRecordDetail = () => {
                   setConfirmAction(null);
                 }}
                 disabled={Boolean(actionLoading)}
-                className={[
-                  "rounded-xl px-4 py-2.5 text-sm font-semibold text-white transition disabled:opacity-60",
-                  confirmAction === "approve" ? "bg-emerald-600 hover:bg-emerald-700" : "bg-rose-600 hover:bg-rose-700",
-                ].join(" ")}
+                className={confirmAction === "approve" ? "disabled:opacity-60" : "border-transparent bg-red-600 text-white hover:bg-red-700 disabled:opacity-60"}
               >
                 {actionLoading ? "Please wait..." : "Yes, Confirm"}
-              </button>
+              </GlassButton>
             </div>
-          </div>
-        </div>
+          )}
+        >
+          <p className="text-sm text-[var(--text-secondary)]">
+            {confirmAction === "approve"
+              ? `This will accept the payment of ${formatCurrency(amount)} and cannot be undone from here.`
+              : "This will reject the payment with the reason entered above."}
+          </p>
+        </Modal>
       ) : null}
     </>
   );
@@ -850,187 +848,209 @@ const PaymentOrderHistory = ({ customerId, orderId }) => {
 
   return (
     <>
-      <div className="min-h-screen bg-slate-100 px-4 py-6 sm:px-6 lg:px-8">
-        <div className="mx-auto max-w-6xl space-y-5">
-          <button
-            type="button"
-            onClick={() => handleBackToPayments()}
-            className="inline-flex items-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50"
-          >
+      <div className="relative min-h-[calc(100vh-4rem)] overflow-hidden px-4 py-5 sm:px-6 sm:py-8 lg:px-8">
+        <div className="pointer-events-none absolute inset-0 bg-[var(--scrim)]" />
+        <div className="relative mx-auto max-w-6xl space-y-5">
+          <GlassButton size="sm" onClick={() => handleBackToPayments()}>
             <ArrowLeft size={16} />
             {backButtonLabel}
-          </button>
+          </GlassButton>
 
           {loading ? (
-            <div className="rounded-[2rem] border border-slate-200 bg-white p-6 text-center text-sm text-slate-500 shadow-sm">Loading payment history...</div>
+            <Surface radius="panel" size="card" sheen className="text-center text-sm text-[var(--text-muted)]">
+              Loading payment history...
+            </Surface>
           ) : error ? (
-            <div className="rounded-[2rem] border border-rose-200 bg-rose-50 p-5 text-sm text-rose-700">{error}</div>
+            <Surface radius="panel" size="card" className="border-[var(--danger-border)] bg-[var(--danger-bg)] text-sm text-[var(--danger-fg)]">
+              {error}
+            </Surface>
           ) : (
             <>
-              <section className="rounded-[2rem] border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-                <p className="text-xs font-bold uppercase tracking-[0.16em] text-slate-500">Project / Plan Payment History</p>
-                <h1 className="mt-2 text-2xl font-bold text-slate-900">{serviceName}</h1>
-                <p className="mt-2 text-sm text-slate-500">All invoices and payment requests linked to this {isGeneralPayments ? "customer account" : "project or plan"}.</p>
-                <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
-                  <InfoLine label="Invoice value" value={formatCurrency(invoiceValue)} />
-                  <InfoLine label="Recorded payments" value={formatCurrency(recordedPayments)} />
-                  <InfoLine label="Pending records" value={pendingRecords} />
+              <Surface radius="panel" size="card" sheen>
+                <div className="relative">
+                  <p className="text-xs font-bold uppercase tracking-wide text-[var(--text-muted)]">Project / Plan Payment History</p>
+                  <h1 className="mt-2 text-2xl font-bold text-[var(--text-primary)]">{serviceName}</h1>
+                  <p className="mt-2 text-sm text-[var(--text-secondary)]">All invoices and payment requests linked to this {isGeneralPayments ? "customer account" : "project or plan"}.</p>
+                  <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    <InfoLine label="Invoice value" value={formatCurrency(invoiceValue)} />
+                    <InfoLine label="Recorded payments" value={formatCurrency(recordedPayments)} />
+                    <InfoLine label="Pending records" value={pendingRecords} />
+                  </div>
                 </div>
-              </section>
+              </Surface>
 
               {finalInvoice ? (
-                <section className="rounded-[2rem] border border-emerald-200 bg-emerald-50 p-5 shadow-sm sm:p-6">
-                  <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <Surface radius="panel" size="card" sheen className="border-[var(--badge-success-border)] bg-[var(--badge-success-bg)]">
+                  <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                     <div>
-                      <p className="text-xs font-bold uppercase tracking-[0.16em] text-emerald-700">Summary</p>
-                      <h2 className="mt-2 text-lg font-bold text-slate-900">{finalInvoice.invoiceType === "service_statement" ? "Total for this plan" : "Total for this project"}</h2>
-                      <p className="mt-1 text-sm text-slate-600">Paid {formatCurrency(finalInvoice.amountPaid)} of {formatCurrency(finalInvoice.amount)}</p>
-                      <p className="mt-1 text-sm font-semibold text-emerald-800">{Number(finalInvoice.amount || 0) - Number(finalInvoice.amountPaid || 0) > 0 ? `${formatCurrency(Number(finalInvoice.amount || 0) - Number(finalInvoice.amountPaid || 0))} still to come` : "Fully paid"}</p>
+                      <p className="text-xs font-bold uppercase tracking-wide text-[var(--badge-success-fg)]">Summary</p>
+                      <h2 className="mt-2 text-lg font-bold text-[var(--text-primary)]">{finalInvoice.invoiceType === "service_statement" ? "Total for this plan" : "Total for this project"}</h2>
+                      <p className="mt-1 text-sm text-[var(--text-secondary)]">Paid {formatCurrency(finalInvoice.amountPaid)} of {formatCurrency(finalInvoice.amount)}</p>
+                      <p className="mt-1 text-sm font-semibold text-[var(--badge-success-fg)]">{Number(finalInvoice.amount || 0) - Number(finalInvoice.amountPaid || 0) > 0 ? `${formatCurrency(Number(finalInvoice.amount || 0) - Number(finalInvoice.amountPaid || 0))} still to come` : "Fully paid"}</p>
                     </div>
                     <div className="flex flex-wrap gap-2">
-                      <button type="button" onClick={handleFinalInvoiceView} disabled={Boolean(finalInvoiceAction)} className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800 disabled:opacity-60"><Eye size={15} />View</button>
-                      <button type="button" onClick={handleFinalInvoiceDownload} disabled={Boolean(finalInvoiceAction)} className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-3 py-2 text-xs font-semibold text-white disabled:opacity-60"><Download size={15} />{finalInvoiceAction === "download" ? "Preparing..." : "Download"}</button>
-                      <button type="button" onClick={handleFinalInvoiceNativeShare} disabled={Boolean(finalInvoiceAction)} className="inline-flex items-center gap-2 rounded-xl border border-emerald-300 bg-white px-3 py-2 text-xs font-semibold text-emerald-800 disabled:opacity-60"><Share2 size={15} />{finalInvoiceAction === "nativeShare" ? "Preparing..." : "Share PDF"}</button>
-                      {finalInvoice.invoiceType === "project_final" ? <button type="button" onClick={handleFinalInvoiceShare} disabled={Boolean(finalInvoiceAction)} className="inline-flex items-center gap-2 rounded-xl border border-emerald-300 bg-white px-3 py-2 text-xs font-semibold text-emerald-800 disabled:opacity-60"><Mail size={15} />{finalInvoiceAction === "share" ? "Sharing..." : "Email"}</button> : null}
+                      <GlassButton size="sm" onClick={handleFinalInvoiceView} disabled={Boolean(finalInvoiceAction)} className="disabled:opacity-60"><Eye size={15} />View</GlassButton>
+                      <GlassButton variant="primary" size="sm" onClick={handleFinalInvoiceDownload} disabled={Boolean(finalInvoiceAction)} className="disabled:opacity-60"><Download size={15} />{finalInvoiceAction === "download" ? "Preparing..." : "Download"}</GlassButton>
+                      <GlassButton size="sm" onClick={handleFinalInvoiceNativeShare} disabled={Boolean(finalInvoiceAction)} className="disabled:opacity-60"><Share2 size={15} />{finalInvoiceAction === "nativeShare" ? "Preparing..." : "Share PDF"}</GlassButton>
+                      {finalInvoice.invoiceType === "project_final" ? <GlassButton size="sm" onClick={handleFinalInvoiceShare} disabled={Boolean(finalInvoiceAction)} className="disabled:opacity-60"><Mail size={15} />{finalInvoiceAction === "share" ? "Sharing..." : "Email"}</GlassButton> : null}
                     </div>
                   </div>
-                </section>
+                </Surface>
               ) : null}
 
-              <section className="rounded-[2rem] border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-                <div className="flex items-center justify-between gap-3">
-                  <div>
-                    <h2 className="text-lg font-bold text-slate-900">Invoices</h2>
-                    <p className="mt-1 text-sm text-slate-500">Every invoice for this project or plan.</p>
-                  </div>
-                </div>
-                {invoices.length === 0 ? (
-                  <p className="mt-4 rounded-2xl bg-slate-50 p-4 text-sm text-slate-500">No invoices found.</p>
-                ) : (
-                  <div className="mt-4 divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200">
-                    {invoices.map((current) => {
-                      const isRecurringPlanInvoice = current.invoiceType !== "project";
-                      const canRecordPlanInvoice = isRecurringPlanInvoice && ["unpaid", "overdue"].includes(current.status);
-                      const canResolvePendingProject = current.invoiceType === "project"
-                        && order?.orderVisibility === "pending-approval"
-                        && transactions.length === 0
-                        && String(current._id) === String(initialProjectInvoiceId);
-
-                      return (
-                      <div key={current._id} className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
-                        <div>
-                          <div className="flex flex-wrap items-center gap-2">
-                            <p className="font-semibold text-slate-900">{getInvoiceLabel(current)}</p>
-                            <span className={`rounded-full px-3 py-1 text-xs font-semibold ${getBadgeClassName(getLedgerStatusLabel(current.status))}`}>{getLedgerStatusLabel(current.status)}</span>
-                          </div>
-                          <p className="mt-1 text-xs text-slate-500">Due {formatDateTime(current.dueDate)} · Issued {formatDateTime(current.invoiceDate)}</p>
-                        </div>
-                        <div className="text-left sm:text-right">
-                          <p className="text-base font-bold text-slate-900">{formatCurrency(current.amount)}</p>
-                          {canRecordPlanInvoice ? (
-                            <button type="button" onClick={() => openAction("planInvoice", current)} className="mt-2 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700">Review & Record Payment</button>
-                          ) : canResolvePendingProject ? (
-                            <button type="button" onClick={() => openAction("projectApproval", current)} className="mt-2 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700">Review Initial Payment</button>
-                          ) : isRecurringPlanInvoice ? (
-                            <button type="button" onClick={() => openRecord("invoice", current._id)} className="mt-1 text-xs font-semibold text-emerald-700 hover:text-emerald-900">Open record</button>
-                          ) : null}
-                        </div>
-                      </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </section>
-
-              <section className="rounded-[2rem] border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-                <div className="flex items-center justify-between gap-3">
-                  <div>
-                    <h2 className="text-lg font-bold text-slate-900">Payment Requests & History</h2>
-                    <p className="mt-1 text-sm text-slate-500">Every submitted, completed, rejected, or wallet payment record.</p>
-                  </div>
-                </div>
-                {transactions.length === 0 ? (
-                  <p className="mt-4 rounded-2xl bg-slate-50 p-4 text-sm text-slate-500">No payment requests found.</p>
-                ) : (
-                  <div className="mt-4 divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200">
-                    {transactions.map((current) => (
-                      <div key={current._id} className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
-                        <div>
-                          <div className="flex flex-wrap items-center gap-2">
-                            <p className="font-semibold text-slate-900">{getPaymentLabel(current)}</p>
-                            <span className={`rounded-full px-3 py-1 text-xs font-semibold ${getBadgeClassName(getLedgerStatusLabel(current.status))}`}>{getLedgerStatusLabel(current.status)}</span>
-                          </div>
-                          <p className="mt-1 text-xs text-slate-500">{getPaymentMethodText(current.paymentMethod)} · {formatDateTime(current.date || current.createdAt)}</p>
-                          {current.rejectionReason ? <p className="mt-1 text-xs text-rose-700">Reason: {current.rejectionReason}</p> : null}
-                        </div>
-                        <div className="text-left sm:text-right">
-                          <p className="text-base font-bold text-slate-900">{formatCurrency(current.amount)}</p>
-                          {current.status === "pending" ? (
-                            <button type="button" onClick={() => openAction("transaction", current)} className="mt-2 rounded-xl bg-slate-900 px-3 py-2 text-xs font-semibold text-white transition hover:bg-slate-800">Review Payment</button>
-                          ) : (
-                            <button type="button" onClick={() => openRecord("transaction", current._id)} className="mt-1 text-xs font-semibold text-emerald-700 hover:text-emerald-900">Open record</button>
-                          )}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </section>
-
-              {actionTarget ? (
-                <div className="fixed inset-0 z-[70] flex items-end bg-slate-950/45 p-4 backdrop-blur-sm sm:items-center sm:justify-center" onClick={closeAction}>
-                  <div className="w-full max-w-xl rounded-[2rem] bg-white p-5 shadow-2xl sm:p-6" onClick={(event) => event.stopPropagation()}>
-                    <p className="text-xs font-bold uppercase tracking-[0.16em] text-emerald-700">Payment review</p>
-                    <h2 className="mt-2 text-xl font-bold text-slate-900">
-                      {actionTarget.type === "transaction"
-                        ? "Review submitted payment"
-                        : actionTarget.type === "planInvoice"
-                        ? "Record plan invoice payment"
-                        : "Review initial project payment"}
-                    </h2>
-                    <p className="mt-2 text-sm text-slate-500">
-                      {actionTarget.type === "transaction"
-                        ? `${formatCurrency(actionTarget.record.amount)} submitted via ${getPaymentMethodText(actionTarget.record.paymentMethod)}. Verify the reference before accepting.`
-                        : `${formatCurrency(actionTarget.record.amount)} · ${getInvoiceLabel(actionTarget.record)}`}
-                    </p>
-
-                    {actionTarget.type !== "transaction" ? (
-                      <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        <PaymentMethodFields
-                          entry={paymentEntry}
-                          onChange={setPaymentEntry}
-                          disabled={actionSubmitting}
-                          fieldClassName=""
-                        />
-                        <label className="sm:col-span-2">
-                          <span className="text-sm font-semibold text-slate-700">Internal note</span>
-                          <textarea value={paymentNote} onChange={(event) => setPaymentNote(event.target.value)} disabled={actionSubmitting} rows={3} placeholder="Optional internal verification note" className="mt-2 w-full resize-none rounded-xl border border-slate-200 px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-emerald-400" />
-                        </label>
-                      </div>
-                    ) : null}
-
-                    {["transaction", "projectApproval"].includes(actionTarget.type) ? (
-                      <RejectionReasonPicker
-                        className="mt-5"
-                        label="Rejection reason"
-                        value={rejectionReason}
-                        onChange={setRejectionReason}
-                        disabled={actionSubmitting}
-                        placeholder="Required only when rejecting"
-                      />
-                    ) : null}
-
-                    <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-                      <button type="button" onClick={closeAction} disabled={actionSubmitting} className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-60">Cancel</button>
-                      {["transaction", "projectApproval"].includes(actionTarget.type) ? (
-                        <button type="button" onClick={() => completeAction("reject")} disabled={actionSubmitting || !rejectionReason.trim()} className="rounded-xl border border-rose-200 px-4 py-2.5 text-sm font-semibold text-rose-700 transition hover:bg-rose-50 disabled:opacity-60">{actionSubmitting ? "Saving..." : "Reject"}</button>
-                      ) : null}
-                      <button type="button" onClick={() => completeAction(actionTarget.type === "transaction" ? "approve" : "record")} disabled={actionSubmitting} className="rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-60">
-                        {actionSubmitting ? "Saving..." : actionTarget.type === "transaction" ? "Accept Payment" : actionTarget.type === "planInvoice" ? "Record Payment" : "Record Payment & Approve"}
-                      </button>
+              <Surface radius="panel" size="card" sheen>
+                <div className="relative">
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <h2 className="text-lg font-bold text-[var(--text-primary)]">Invoices</h2>
+                      <p className="mt-1 text-sm text-[var(--text-secondary)]">Every invoice for this project or plan.</p>
                     </div>
                   </div>
+                  {invoices.length === 0 ? (
+                    <p className="mt-4 rounded-2xl border border-[var(--glass-border)] bg-[var(--glass-bg-subtle)] p-4 text-sm text-[var(--text-muted)]">No invoices found.</p>
+                  ) : (
+                    <div className="mt-4 divide-y divide-[var(--glass-border)] overflow-hidden rounded-2xl border border-[var(--glass-border)] bg-[var(--glass-bg-subtle)]">
+                      {invoices.map((current) => {
+                        const isRecurringPlanInvoice = current.invoiceType !== "project";
+                        const canRecordPlanInvoice = isRecurringPlanInvoice && ["unpaid", "overdue"].includes(current.status);
+                        const canResolvePendingProject = current.invoiceType === "project"
+                          && order?.orderVisibility === "pending-approval"
+                          && transactions.length === 0
+                          && String(current._id) === String(initialProjectInvoiceId);
+
+                        return (
+                          <div key={current._id} className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
+                            <div>
+                              <div className="flex flex-wrap items-center gap-2">
+                                <p className="font-semibold text-[var(--text-primary)]">{getInvoiceLabel(current)}</p>
+                                <Badge tone={getBadgeTone(getLedgerStatusLabel(current.status))} size="sm">{getLedgerStatusLabel(current.status)}</Badge>
+                              </div>
+                              <p className="mt-1 text-xs text-[var(--text-muted)]">Due {formatDateTime(current.dueDate)} · Issued {formatDateTime(current.invoiceDate)}</p>
+                            </div>
+                            <div className="text-left sm:text-right">
+                              <p className="text-base font-bold text-[var(--text-primary)]">{formatCurrency(current.amount)}</p>
+                              {canRecordPlanInvoice ? (
+                                <GlassButton variant="primary" size="sm" onClick={() => openAction("planInvoice", current)} className="mt-2">Review & Record Payment</GlassButton>
+                              ) : canResolvePendingProject ? (
+                                <GlassButton variant="primary" size="sm" onClick={() => openAction("projectApproval", current)} className="mt-2">Review Initial Payment</GlassButton>
+                              ) : isRecurringPlanInvoice ? (
+                                <button type="button" onClick={() => openRecord("invoice", current._id)} className="mt-1 text-xs font-semibold text-accent-text hover:underline">Open record</button>
+                              ) : null}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
+              </Surface>
+
+              <Surface radius="panel" size="card" sheen>
+                <div className="relative">
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <h2 className="text-lg font-bold text-[var(--text-primary)]">Payment Requests & History</h2>
+                      <p className="mt-1 text-sm text-[var(--text-secondary)]">Every submitted, completed, rejected, or wallet payment record.</p>
+                    </div>
+                  </div>
+                  {transactions.length === 0 ? (
+                    <p className="mt-4 rounded-2xl border border-[var(--glass-border)] bg-[var(--glass-bg-subtle)] p-4 text-sm text-[var(--text-muted)]">No payment requests found.</p>
+                  ) : (
+                    <div className="mt-4 divide-y divide-[var(--glass-border)] overflow-hidden rounded-2xl border border-[var(--glass-border)] bg-[var(--glass-bg-subtle)]">
+                      {transactions.map((current) => (
+                        <div key={current._id} className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
+                          <div>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <p className="font-semibold text-[var(--text-primary)]">{getPaymentLabel(current)}</p>
+                              <Badge tone={getBadgeTone(getLedgerStatusLabel(current.status))} size="sm">{getLedgerStatusLabel(current.status)}</Badge>
+                            </div>
+                            <p className="mt-1 text-xs text-[var(--text-muted)]">{getPaymentMethodText(current.paymentMethod)} · {formatDateTime(current.date || current.createdAt)}</p>
+                            {current.rejectionReason ? <p className="mt-1 text-xs text-[var(--danger-fg)]">Reason: {current.rejectionReason}</p> : null}
+                          </div>
+                          <div className="text-left sm:text-right">
+                            <p className="text-base font-bold text-[var(--text-primary)]">{formatCurrency(current.amount)}</p>
+                            {current.status === "pending" ? (
+                              <GlassButton variant="primary" size="sm" onClick={() => openAction("transaction", current)} className="mt-2">Review Payment</GlassButton>
+                            ) : (
+                              <button type="button" onClick={() => openRecord("transaction", current._id)} className="mt-1 text-xs font-semibold text-accent-text hover:underline">Open record</button>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </Surface>
+
+              {actionTarget ? (
+                <Modal
+                  open
+                  onClose={() => !actionSubmitting && closeAction()}
+                  title={
+                    actionTarget.type === "transaction"
+                      ? "Review submitted payment"
+                      : actionTarget.type === "planInvoice"
+                      ? "Record plan invoice payment"
+                      : "Review initial project payment"
+                  }
+                  size="md"
+                  footer={(
+                    <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+                      <GlassButton size="md" onClick={closeAction} disabled={actionSubmitting} className="disabled:opacity-60">Cancel</GlassButton>
+                      {["transaction", "projectApproval"].includes(actionTarget.type) ? (
+                        <GlassButton
+                          size="md"
+                          onClick={() => completeAction("reject")}
+                          disabled={actionSubmitting || !rejectionReason.trim()}
+                          className="border-[var(--danger-border)] bg-[var(--danger-bg)] text-[var(--danger-fg)] hover:bg-[var(--danger-bg-hover)] disabled:opacity-60"
+                        >
+                          {actionSubmitting ? "Saving..." : "Reject"}
+                        </GlassButton>
+                      ) : null}
+                      <GlassButton
+                        variant="primary"
+                        size="md"
+                        onClick={() => completeAction(actionTarget.type === "transaction" ? "approve" : "record")}
+                        disabled={actionSubmitting}
+                        className="disabled:opacity-60"
+                      >
+                        {actionSubmitting ? "Saving..." : actionTarget.type === "transaction" ? "Accept Payment" : actionTarget.type === "planInvoice" ? "Record Payment" : "Record Payment & Approve"}
+                      </GlassButton>
+                    </div>
+                  )}
+                >
+                  <p className="text-sm text-[var(--text-secondary)]">
+                    {actionTarget.type === "transaction"
+                      ? `${formatCurrency(actionTarget.record.amount)} submitted via ${getPaymentMethodText(actionTarget.record.paymentMethod)}. Verify the reference before accepting.`
+                      : `${formatCurrency(actionTarget.record.amount)} · ${getInvoiceLabel(actionTarget.record)}`}
+                  </p>
+
+                  {actionTarget.type !== "transaction" ? (
+                    <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                      <PaymentMethodFields
+                        entry={paymentEntry}
+                        onChange={setPaymentEntry}
+                        disabled={actionSubmitting}
+                        fieldClassName=""
+                      />
+                      <label className="sm:col-span-2">
+                        <span className="text-sm font-semibold text-[var(--text-primary)]">Internal note</span>
+                        <textarea value={paymentNote} onChange={(event) => setPaymentNote(event.target.value)} disabled={actionSubmitting} rows={3} placeholder="Optional internal verification note" className="mt-2 w-full resize-none rounded-xl border border-[var(--glass-border)] bg-[var(--glass-bg)] px-3 py-2.5 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--glass-border-strong)]" />
+                      </label>
+                    </div>
+                  ) : null}
+
+                  {["transaction", "projectApproval"].includes(actionTarget.type) ? (
+                    <RejectionReasonPicker
+                      className="mt-4"
+                      label="Rejection reason"
+                      value={rejectionReason}
+                      onChange={setRejectionReason}
+                      disabled={actionSubmitting}
+                      placeholder="Required only when rejecting"
+                    />
+                  ) : null}
+                </Modal>
               ) : null}
             </>
           )}

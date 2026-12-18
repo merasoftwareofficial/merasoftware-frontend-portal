@@ -1,12 +1,15 @@
 import React, { useRef, useState } from "react";
 import { toast } from "sonner";
-import { Download, FilePlus2, X } from "lucide-react";
+import { Download, FilePlus2 } from "lucide-react";
 import SummaryApi from "../../common";
 import { reviewEmail } from "../../helpers/emailReview";
+import Surface from "../Surface";
+import GlassButton from "../GlassButton";
+import Modal from "../Modal";
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024; // backend config/uploadLimits.js checks this too
 const inputClass =
-  "w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-emerald-400 focus:ring-4 focus:ring-emerald-100";
+  "w-full rounded-2xl border border-[var(--glass-border)] bg-[var(--glass-bg)] px-4 py-2.5 text-sm text-[var(--text-primary)] outline-none transition placeholder:text-[var(--text-muted)] focus:border-[var(--glass-border-strong)] focus:bg-[var(--glass-bg-strong)]";
 
 const formatAmount = (amount) => (amount === null || amount === undefined ? null : `₹${Number(amount).toLocaleString("en-IN")}`);
 
@@ -75,82 +78,75 @@ const LeadProposals = ({ lead, loading = false, readOnly, actionsOpen = true, on
   };
 
   return (
-    <div className="rounded-3xl border border-slate-200 bg-white p-5">
-      <h3 className="text-sm font-bold uppercase tracking-wide text-slate-500">Proposals</h3>
+    <Surface size="card" radius="panel" sheen>
+      <h3 className="text-xs font-bold uppercase tracking-wide text-[var(--text-secondary)]">Proposals</h3>
       {proposals.length === 0 ? (
-        <p className="mt-3 text-xs text-slate-500">{loading ? "Loading..." : "No proposals yet."}</p>
+        <p className="mt-3 text-xs text-[var(--text-muted)]">{loading ? "Loading..." : "No proposals yet."}</p>
       ) : (
         <ul className="mt-3 space-y-2">
           {proposals.map((item) => (
-            <li key={item.version} className="rounded-2xl border border-slate-200 bg-slate-50 p-3 text-sm">
+            <li key={item.version} className="rounded-2xl border border-[var(--glass-border)] bg-[var(--glass-bg-subtle)] p-3 text-sm">
               <div className="flex items-center justify-between gap-2">
-                <span className="font-semibold text-slate-900">
+                <span className="font-semibold text-[var(--text-primary)]">
                   v{item.version}{formatAmount(item.amount) ? ` · ${formatAmount(item.amount)}` : ""}
                 </span>
                 {item.downloadLink ? (
-                  <a href={item.downloadLink} target="_blank" rel="noopener noreferrer" aria-label={`Download proposal v${item.version}`} className="text-emerald-700 hover:text-emerald-800">
+                  <a href={item.downloadLink} target="_blank" rel="noopener noreferrer" aria-label={`Download proposal v${item.version}`} className="text-accent-text hover:opacity-80">
                     <Download size={16} />
                   </a>
                 ) : null}
               </div>
-              <p className="mt-1 text-xs text-slate-500">
+              <p className="mt-1 text-xs text-[var(--text-muted)]">
                 {item.uploadedAt ? new Date(item.uploadedAt).toLocaleDateString("en-IN") : ""}{item.name ? ` · ${item.name}` : ""}
               </p>
-              {item.note ? <p className="mt-1 whitespace-pre-wrap text-xs text-slate-700">{item.note}</p> : null}
+              {item.note ? <p className="mt-1 whitespace-pre-wrap text-xs text-[var(--text-secondary)]">{item.note}</p> : null}
             </li>
           ))}
         </ul>
       )}
       {!readOnly ? (
-        <button
-          type="button"
+        <GlassButton
+          variant="primary"
+          size="md"
           onClick={() => setOpen(true)}
           disabled={!lead || !actionsOpen}
-          className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
+          className="mt-3 w-full disabled:cursor-not-allowed disabled:opacity-60"
         >
           <FilePlus2 size={16} />
           Add Proposal
-        </button>
+        </GlassButton>
       ) : null}
 
       {open ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
-          <div role="dialog" aria-modal="true" aria-labelledby="add-proposal-title" className="max-h-full w-full max-w-lg overflow-y-auto rounded-3xl bg-white shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
-              <h2 id="add-proposal-title" className="text-lg font-bold text-slate-900">Add Proposal</h2>
-              <button type="button" onClick={close} disabled={saving} aria-label="Close" className="rounded-full p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700">
-                <X size={20} />
-              </button>
+        <Modal open onClose={close} title="Add Proposal" size="md">
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div>
+              <label htmlFor="proposal-file" className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]">Proposal file</label>
+              <input id="proposal-file" ref={fileRef} type="file" accept=".pdf,.doc,.docx" autoFocus onChange={(e) => setFile(e.target.files?.[0] || null)} className={inputClass} />
+              <p className="mt-1 text-xs text-[var(--text-muted)]">PDF or Word, up to 5 MB.</p>
             </div>
-            <form onSubmit={handleSubmit} className="space-y-4 px-6 py-5">
-              <div>
-                <label htmlFor="proposal-file" className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">Proposal file</label>
-                <input id="proposal-file" ref={fileRef} type="file" accept=".pdf,.doc,.docx" autoFocus onChange={(e) => setFile(e.target.files?.[0] || null)} className={inputClass} />
-                <p className="mt-1 text-xs text-slate-500">PDF or Word, up to 5 MB.</p>
-              </div>
-              <div>
-                <label htmlFor="proposal-amount" className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">
-                  Amount (₹) <span className="font-normal normal-case text-slate-400">(optional)</span>
-                </label>
-                <input id="proposal-amount" type="number" min="0" step="any" value={amount} onChange={(e) => setAmount(e.target.value)} className={inputClass} />
-              </div>
-              <div>
-                <label htmlFor="proposal-note" className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">
-                  Note <span className="font-normal normal-case text-slate-400">(optional)</span>
-                </label>
-                <textarea id="proposal-note" rows={3} value={note} onChange={(e) => setNote(e.target.value)} className={inputClass} />
-              </div>
-              <div className="flex justify-end gap-3">
-                <button type="button" onClick={close} disabled={saving} className="rounded-2xl border border-slate-200 px-5 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-100 disabled:opacity-60">Cancel</button>
-                <button type="submit" disabled={saving} className="rounded-2xl bg-emerald-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60">
-                  {saving ? "Adding..." : "Add Proposal"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+            <div>
+              <label htmlFor="proposal-amount" className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
+                Amount (₹) <span className="font-normal normal-case text-[var(--text-muted)]">(optional)</span>
+              </label>
+              <input id="proposal-amount" type="number" min="0" step="any" value={amount} onChange={(e) => setAmount(e.target.value)} className={inputClass} />
+            </div>
+            <div>
+              <label htmlFor="proposal-note" className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
+                Note <span className="font-normal normal-case text-[var(--text-muted)]">(optional)</span>
+              </label>
+              <textarea id="proposal-note" rows={3} value={note} onChange={(e) => setNote(e.target.value)} className={inputClass} />
+            </div>
+            <div className="flex justify-end gap-3">
+              <GlassButton size="md" onClick={close} disabled={saving} className="disabled:opacity-60">Cancel</GlassButton>
+              <GlassButton variant="primary" size="md" type="submit" disabled={saving} className="disabled:cursor-not-allowed disabled:opacity-60">
+                {saving ? "Adding..." : "Add Proposal"}
+              </GlassButton>
+            </div>
+          </form>
+        </Modal>
       ) : null}
-    </div>
+    </Surface>
   );
 };
 

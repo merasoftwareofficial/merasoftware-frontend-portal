@@ -92,20 +92,22 @@ const ThemeContext = createContext({
   accentLabels: ACCENT_LABELS,
 });
 
-export const ThemeProvider = ({ children }) => {
+export const ThemeProvider = ({ children, forcedTheme = null }) => {
   const [theme, setThemeState] = useState(readStoredTheme);
   const [accent, setAccentState] = useState(readStoredAccent);
+  const effectiveTheme = isValid(forcedTheme) ? forcedTheme : theme;
 
   // The inline script in index.html has already set this before first paint;
   // re-applying keeps the attribute correct after every later change.
   useEffect(() => {
-    document.documentElement.setAttribute('data-theme', theme);
+    document.documentElement.setAttribute('data-theme', effectiveTheme);
+    if (isValid(forcedTheme)) return;
     try {
-      localStorage.setItem(STORAGE_KEY, theme);
+      localStorage.setItem(STORAGE_KEY, effectiveTheme);
     } catch {
       /* private mode — the theme still applies for this session */
     }
-  }, [theme]);
+  }, [effectiveTheme, forcedTheme]);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-accent', accent);
@@ -126,7 +128,7 @@ export const ThemeProvider = ({ children }) => {
 
   const value = useMemo(
     () => ({
-      theme,
+      theme: effectiveTheme,
       setTheme,
       themes: THEMES,
       labels: THEME_LABELS,
@@ -135,7 +137,7 @@ export const ThemeProvider = ({ children }) => {
       accents: ACCENTS,
       accentLabels: ACCENT_LABELS,
     }),
-    [theme, setTheme, accent, setAccent]
+    [effectiveTheme, setTheme, accent, setAccent]
   );
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;

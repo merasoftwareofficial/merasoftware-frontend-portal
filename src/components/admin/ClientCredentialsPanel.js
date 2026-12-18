@@ -21,6 +21,9 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import SummaryApi from "../../common";
+import Surface from "../Surface";
+import GlassButton from "../GlassButton";
+import Badge from "../Badge";
 
 function copyText(value, label = "Copied") {
   if (!value) return;
@@ -967,20 +970,20 @@ export const ClientWorkHistoryPanel = ({ customerId, refreshKey = 0, onNavigate 
   );
 
   return (
-    <div className="rounded-2xl border border-slate-300 bg-white p-5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <Surface radius="panel" size="card" sheen>
+      <div className="relative flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2.5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-300 bg-slate-100 text-slate-700">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--glass-border)] bg-[var(--glass-bg)] text-accent-text">
             <History size={16} />
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h3 className="text-base font-bold text-slate-900">Work History</h3>
-              <span className="rounded-full border border-slate-300 bg-slate-100 px-2.5 py-0.5 text-[13px] font-semibold text-slate-700">
+              <h3 className="text-base font-bold text-[var(--text-primary)]">Work History</h3>
+              <Badge tone="neutral" size="sm">
                 {entries.length}
-              </span>
+              </Badge>
             </div>
-            <p className="text-[13px] text-slate-600">
+            <p className="text-[13px] text-[var(--text-secondary)]">
               Automatic timeline of projects, uploads, setups, documents, and payments.
             </p>
           </div>
@@ -988,11 +991,11 @@ export const ClientWorkHistoryPanel = ({ customerId, refreshKey = 0, onNavigate 
       </div>
 
       {/* 1-Line Automatic Timeline */}
-      <div className="mt-4 divide-y divide-slate-200 rounded-xl border border-slate-300">
+      <div className="relative mt-4 divide-y divide-[var(--glass-border)] rounded-2xl border border-[var(--glass-border)] bg-[var(--glass-bg-subtle)]">
         {loading ? (
-          <p className="px-4 py-4 text-center text-[13px] text-slate-500">Loading work history…</p>
+          <p className="px-4 py-4 text-center text-[13px] text-[var(--text-muted)]">Loading work history…</p>
         ) : entries.length === 0 ? (
-          <p className="px-4 py-4 text-center text-[13px] text-slate-500">No activity recorded yet.</p>
+          <p className="px-4 py-4 text-center text-[13px] text-[var(--text-muted)]">No activity recorded yet.</p>
         ) : (
           visibleEntries.map((entry) => {
             const clickable = Boolean(entry.targetTab && onNavigate);
@@ -1012,11 +1015,11 @@ export const ClientWorkHistoryPanel = ({ customerId, refreshKey = 0, onNavigate 
                   }
                 }}
                 className={`flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-sm ${
-                  clickable ? "cursor-pointer transition hover:bg-slate-50" : ""
+                  clickable ? "cursor-pointer transition hover:bg-[var(--glass-bg-hover)]" : ""
                 }`}
               >
                 <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2.5">
-                  <span className="shrink-0 rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-0.5 text-[13px] font-semibold text-slate-700">
+                  <span className="shrink-0 rounded-lg border border-[var(--glass-border)] bg-[var(--glass-bg)] px-2.5 py-0.5 text-[13px] font-semibold text-[var(--text-secondary)]">
                     {formatHistoryDate(entry.date) || "—"}
                   </span>
                   {entry.category ? (
@@ -1024,10 +1027,10 @@ export const ClientWorkHistoryPanel = ({ customerId, refreshKey = 0, onNavigate 
                       {entry.category}
                     </span>
                   ) : null}
-                  <span className="truncate text-sm text-slate-800">{entry.summary}</span>
+                  <span className="truncate text-sm text-[var(--text-primary)]">{entry.summary}</span>
                 </div>
                 {clickable ? (
-                  <ExternalLink size={14} className="shrink-0 text-slate-400" />
+                  <ExternalLink size={14} className="shrink-0 text-[var(--text-muted)]" />
                 ) : null}
               </div>
             );
@@ -1036,16 +1039,15 @@ export const ClientWorkHistoryPanel = ({ customerId, refreshKey = 0, onNavigate 
       </div>
 
       {entries.length > 8 ? (
-        <div className="mt-3 flex justify-center">
-          <button
-            type="button"
+        <div className="relative mt-3 flex justify-center">
+          <GlassButton
+            size="sm"
             onClick={() => setShowAll((prev) => !prev)}
-            className="rounded-xl border border-slate-300 bg-white px-4 py-1.5 text-[13px] font-semibold text-slate-800 transition hover:bg-slate-50"
           >
             {showAll ? "Show less" : `Show all (${entries.length})`}
-          </button>
+          </GlassButton>
         </div>
       ) : null}
-    </div>
+    </Surface>
   );
 };

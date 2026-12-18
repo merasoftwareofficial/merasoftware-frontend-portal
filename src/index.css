@@ -574,6 +574,14 @@
   color-scheme: light;
 }
 
+/* Admin Panel uses the same light glass theme and same accent colour, just a
+   darker shade (--accent-800 instead of --accent-600) for active selection. */
+.admin-theme {
+  --nav-active-bg: rgb(var(--accent-800));
+  --nav-active-fg: rgb(255 255 255);
+  --nav-active-shadow: 0 6px 16px rgb(var(--accent-900) / 0.28);
+}
+
 /* The portal shell paints foundation + optional decoration. Scoped to the
    customer portal so the admin panel is never touched. */
 .portal-surface {

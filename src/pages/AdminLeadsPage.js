@@ -6,11 +6,15 @@ import { emailApi, reviewEmail } from '../helpers/emailReview';
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
-import { Loader2, Plus, RefreshCw, Search, Send, Trash2, UserPlus, X } from "lucide-react";
+import { Loader2, Plus, RefreshCw, Search, Send, Trash2, X } from "lucide-react";
 import SummaryApi from "../common";
-import AdminWorkspaceShell, { AdminWorkspaceHeader } from "../components/admin/AdminWorkspaceShell";
+import AdminPageHeader from "../components/admin/AdminPageHeader";
+import Surface from "../components/Surface";
 import AdminWorkspaceList from "../components/admin/AdminWorkspaceList";
 import AdminDateTime from "../components/admin/AdminDateTime";
+import GlassButton from "../components/GlassButton";
+import Modal from "../components/Modal";
+import Badge from "../components/Badge";
 import KeyboardSelect from "../components/KeyboardSelect";
 import KeyboardHint from "../components/KeyboardHint";
 import { adminReturnState } from "../helpers/adminReturnNavigation";
@@ -412,156 +416,154 @@ const AdminLeadsPage = () => {
     ...LEAD_STATUSES.map((status) => ({ value: status, label: leadStatusLabel(status) })),
   ];
 
+  const filterPillClass = (isActive) => [
+    "rounded-full px-3.5 py-1.5 text-xs font-semibold transition",
+    isActive
+      ? "bg-[var(--nav-active-bg)] text-[var(--nav-active-fg)] shadow-[var(--nav-active-shadow)]"
+      : "border border-[var(--glass-border-strong)] bg-[var(--badge-neutral-bg)] text-[var(--text-primary)] hover:bg-[var(--glass-bg-hover)]",
+  ].join(" ");
+
   return (
     <>
-      <AdminWorkspaceShell>
-        {(refreshError || countError || liveStatus === 'unavailable') && <p role="status" className="px-5 py-2 text-sm">{refreshError || countError || 'Live updates temporarily unavailable.'} <button type="button" onClick={() => { void fetchLeads(); void fetchFinalMessageCount(); }}>Refresh</button></p>}
-        <AdminWorkspaceHeader
-          icon={UserPlus}
-          title="Leads"
-          subtitle="Prospects before they become customers. Manually added here; converted to clients later."
-          actions={
-            <div className="flex w-full flex-col gap-3 sm:flex-row lg:min-w-[28rem] lg:justify-end">
-              <button
-                type="button"
-                onClick={handleRefresh}
-                disabled={loading || refreshing}
-                className="inline-flex items-center justify-center gap-2 rounded-2xl border border-white/10 bg-white/10 px-4 py-3 text-sm font-semibold text-white transition hover:bg-white/15 disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                <RefreshCw size={16} className={refreshing ? "animate-spin" : ""} />
-                Refresh
-              </button>
+      <div className="relative min-h-[calc(100vh-4rem)] overflow-hidden px-4 py-5 sm:px-6 sm:py-8 lg:px-8">
+        <div className="pointer-events-none absolute inset-0 bg-[var(--scrim)]" />
 
-              {finalMessageCount > 0 ? (
+        <div className="relative mx-auto flex max-w-7xl flex-col gap-6 sm:gap-8">
+          <AdminPageHeader
+            title="Leads"
+            subtitle="Manage prospects and follow-ups."
+            actions={
+              <div className="flex w-full flex-wrap items-center justify-center gap-2 sm:w-auto sm:justify-end">
+                <GlassButton
+                  size="md"
+                  onClick={handleRefresh}
+                  disabled={loading || refreshing}
+                  className="disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  <RefreshCw size={16} className={refreshing ? "animate-spin" : ""} />
+                  Refresh
+                </GlassButton>
+
+                {finalMessageCount > 0 ? (
+                  <GlassButton
+                    size="md"
+                    onClick={() => { setFinalMessageScope("lead"); setFinalMessageConfirm(true); }}
+                  >
+                    <Send size={16} />
+                    Final message ({finalMessageCount})
+                  </GlassButton>
+                ) : null}
+
+                {clientFinalMessageCount > 0 ? (
+                  <GlassButton
+                    size="md"
+                    onClick={() => { setFinalMessageScope("client"); setFinalMessageConfirm(true); }}
+                  >
+                    <Send size={16} />
+                    Client final message ({clientFinalMessageCount})
+                  </GlassButton>
+                ) : null}
+
+                <GlassButton
+                  variant="primary"
+                  size="md"
+                  onClick={openAddModal}
+                >
+                  <Plus size={16} />
+                  Add Lead
+                </GlassButton>
+              </div>
+            }
+          />
+
+          <Surface radius="panel" sheen className="overflow-hidden">
+            {(refreshError || countError || liveStatus === 'unavailable') && (
+              <p role="status" className="relative border-b border-[var(--glass-border)] bg-[var(--glass-bg-subtle)] px-5 py-2.5 text-sm text-[var(--text-secondary)]">
+                {refreshError || countError || 'Live updates temporarily unavailable.'}{" "}
+                <button type="button" className="font-semibold underline" onClick={() => { void fetchLeads(); void fetchFinalMessageCount(); }}>
+                  Refresh
+                </button>
+              </p>
+            )}
+
+            <div className="relative border-b border-[var(--glass-border)] bg-[var(--glass-bg-subtle)] px-4 py-4 sm:px-6">
+              <div className="relative w-full">
+                <Search className="absolute left-3.5 top-3 text-[var(--text-muted)]" size={18} />
+                <input
+                  type="text"
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  placeholder="Search leads by name, business, email, or phone"
+                  className="w-full rounded-2xl border border-[var(--glass-border)] bg-[var(--glass-bg)] py-2.5 pl-10 pr-4 text-sm text-[var(--text-primary)] outline-none transition placeholder:text-[var(--text-muted)] focus:border-[var(--glass-border-strong)] focus:bg-[var(--glass-bg-strong)]"
+                />
+              </div>
+
+              <div className="mt-3 flex flex-wrap gap-2">
+                {sourceFilterOptions.map((option) => (
+                  <button
+                    key={option.value}
+                    type="button"
+                    onClick={() => setSourceFilter(option.value)}
+                    className={filterPillClass(sourceFilter === option.value)}
+                  >
+                    {option.label}
+                  </button>
+                ))}
+
+                <span className="mx-1 hidden w-px self-stretch bg-[var(--glass-border)] sm:block" aria-hidden="true" />
+
+                {statusFilterOptions.map((rawOption) => {
+                  const option = rawOption.value === "Won" ? { ...rawOption, label: "Clients" } : rawOption;
+                  return (
+                    <button
+                      key={option.value}
+                      type="button"
+                      onClick={() => setStatusFilter(option.value)}
+                      className={filterPillClass(statusFilter === option.value)}
+                    >
+                      {option.label}
+                    </button>
+                  );
+                })}
+
+                <span className="mx-1 hidden w-px self-stretch bg-[var(--glass-border)] sm:block" aria-hidden="true" />
+
                 <button
                   type="button"
-                  onClick={() => { setFinalMessageScope("lead"); setFinalMessageConfirm(true); }}
-                  className="inline-flex items-center justify-center gap-2 rounded-2xl border border-white/10 bg-white/10 px-4 py-3 text-sm font-semibold text-white transition hover:bg-white/15"
+                  aria-pressed={proposalSentOnly}
+                  onClick={() => setProposalSentOnly((current) => !current)}
+                  className={filterPillClass(proposalSentOnly)}
                 >
-                  <Send size={16} />
-                  Final message ({finalMessageCount})
+                  {PROPOSAL_SENT}
                 </button>
+                <button
+                  type="button"
+                  aria-pressed={offerSubscribedOnly}
+                  onClick={() => setOfferSubscribedOnly((current) => !current)}
+                  className={filterPillClass(offerSubscribedOnly)}
+                >
+                  Offer Subscribed
+                </button>
+              </div>
+              {statusFilter === "Won" ? (
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <span className="text-xs font-semibold text-[var(--text-secondary)]">Client current status</span>
+                  {[{ value: "all", label: "All" }, ...CLIENT_BEHAVIOUR_FILTERS].map((option) => (
+                    <button
+                      key={option.value}
+                      type="button"
+                      aria-pressed={behaviourFilter === option.value}
+                      onClick={() => setBehaviourFilter(option.value)}
+                      className={filterPillClass(behaviourFilter === option.value)}
+                    >
+                      {option.label}
+                    </button>
+                  ))}
+                </div>
               ) : null}
-
-              {clientFinalMessageCount > 0 ? <button type="button" onClick={() => { setFinalMessageScope("client"); setFinalMessageConfirm(true); }} className="inline-flex items-center justify-center gap-2 rounded-2xl border border-white/10 bg-white/10 px-4 py-3 text-sm font-semibold text-white transition hover:bg-white/15"><Send size={16} />Client final message ({clientFinalMessageCount})</button> : null}
-
-              <button
-                type="button"
-                onClick={openAddModal}
-                className="inline-flex items-center justify-center gap-2 rounded-2xl border border-emerald-400/40 bg-emerald-500/20 px-4 py-3 text-sm font-semibold text-white transition hover:bg-emerald-500/30"
-              >
-                <Plus size={16} />
-                Add Lead
-              </button>
             </div>
-          }
-        />
 
-        <div className="border-b border-slate-200 bg-white px-5 py-4 sm:px-6">
-          <div className="relative w-full">
-            <Search className="absolute left-3 top-3 text-slate-400" size={18} />
-            <input
-              type="text"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Search leads by name, business, email, or phone"
-              className="w-full rounded-2xl border border-slate-200 bg-slate-50 py-3 pl-10 pr-4 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-emerald-400 focus:bg-white focus:ring-4 focus:ring-emerald-100"
-            />
-          </div>
-
-          <div className="mt-3 flex flex-wrap gap-2">
-            {sourceFilterOptions.map((option) => {
-              const isActive = sourceFilter === option.value;
-              return (
-                <button
-                  key={option.value}
-                  type="button"
-                  onClick={() => setSourceFilter(option.value)}
-                  className={[
-                    "rounded-full px-4 py-1.5 text-xs font-semibold transition",
-                    isActive
-                      ? "bg-emerald-600 text-white"
-                      : "bg-slate-100 text-slate-600 hover:bg-slate-200",
-                  ].join(" ")}
-                >
-                  {option.label}
-                </button>
-              );
-            })}
-
-            <span className="mx-1 w-px self-stretch bg-slate-200" aria-hidden="true" />
-
-            {statusFilterOptions.map((rawOption) => {
-              const option = rawOption.value === "Won" ? { ...rawOption, label: "Clients" } : rawOption;
-              const isActive = statusFilter === option.value;
-              return (
-                <button
-                  key={option.value}
-                  type="button"
-                  onClick={() => setStatusFilter(option.value)}
-                  className={[
-                    "rounded-full px-4 py-1.5 text-xs font-semibold transition",
-                    isActive
-                      ? "bg-emerald-600 text-white"
-                      : "bg-slate-100 text-slate-600 hover:bg-slate-200",
-                  ].join(" ")}
-                >
-                  {option.label}
-                </button>
-              );
-            })}
-
-            <span className="mx-1 w-px self-stretch bg-slate-200" aria-hidden="true" />
-
-            <button
-              type="button"
-              aria-pressed={proposalSentOnly}
-              onClick={() => setProposalSentOnly((current) => !current)}
-              className={[
-                "rounded-full px-4 py-1.5 text-xs font-semibold transition",
-                proposalSentOnly
-                  ? "bg-emerald-600 text-white"
-                  : "bg-slate-100 text-slate-600 hover:bg-slate-200",
-              ].join(" ")}
-            >
-              {PROPOSAL_SENT}
-            </button>
-            <button
-              type="button"
-              aria-pressed={offerSubscribedOnly}
-              onClick={() => setOfferSubscribedOnly((current) => !current)}
-              className={[
-                "rounded-full px-4 py-1.5 text-xs font-semibold transition",
-                offerSubscribedOnly
-                  ? "bg-teal-600 text-white"
-                  : "bg-slate-100 text-slate-600 hover:bg-slate-200",
-              ].join(" ")}
-            >
-              Offer Subscribed
-            </button>
-          </div>
-          {statusFilter === "Won" ? (
-            <div className="mt-3 flex flex-wrap items-center gap-2">
-              <span className="text-xs font-semibold text-slate-500">Client current status</span>
-              {[{ value: "all", label: "All" }, ...CLIENT_BEHAVIOUR_FILTERS].map((option) => (
-                <button
-                  key={option.value}
-                  type="button"
-                  aria-pressed={behaviourFilter === option.value}
-                  onClick={() => setBehaviourFilter(option.value)}
-                  className={[
-                    "rounded-full px-4 py-1.5 text-xs font-semibold transition",
-                    behaviourFilter === option.value ? "bg-emerald-600 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200",
-                  ].join(" ")}
-                >
-                  {option.label}
-                </button>
-              ))}
-            </div>
-          ) : null}
-        </div>
-
-        <div className="p-5 sm:p-6">
+            <div className="relative p-3 sm:p-6">
           <AdminWorkspaceList
             columns={[
               { label: "Lead", sortKey: "name", className: "col-span-12 lg:col-span-2" },
@@ -599,43 +601,38 @@ const AdminLeadsPage = () => {
                     requestDeleteLead(lead);
                   }
                 }}
-                className={[
-                  "group grid w-full cursor-pointer grid-cols-12 gap-3 px-5 py-4 text-left transition outline-none hover:bg-slate-100 focus:bg-slate-100 sm:px-6",
-                  index % 2 === 0 ? "bg-white" : "bg-slate-50",
-                ].join(" ")}
+                className="group grid w-full cursor-pointer grid-cols-12 items-center gap-2.5 px-4 py-3.5 text-left transition outline-none hover:bg-[var(--glass-bg-hover)] focus-visible:bg-[var(--glass-bg-hover)] sm:gap-3 sm:px-6 sm:py-4"
               >
                 <div className="col-span-12 lg:col-span-2">
-                  <p className="truncate text-base font-bold text-slate-950">{index + 1}. {lead.name || lead.businessName || lead.phone || "N/A"}</p>
-                  {lead.name && lead.businessName ? <p className="mt-0.5 truncate text-xs font-semibold text-slate-500">{lead.businessName}</p> : null}
+                  <p className="truncate text-sm font-bold text-[var(--text-primary)] sm:text-base">{index + 1}. {lead.name || lead.businessName || lead.phone || "N/A"}</p>
+                  {lead.name && lead.businessName ? <p className="mt-0.5 truncate text-xs font-semibold text-[var(--text-secondary)]">{lead.businessName}</p> : null}
                 </div>
                 <div className="col-span-6 lg:col-span-2 lg:flex lg:items-center">
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-slate-900">{lead.email || "N/A"}</p>
-                    <p className="mt-1 truncate text-xs text-slate-500">{lead.phone || "N/A"}</p>
+                    <p className="truncate text-xs font-semibold text-[var(--text-primary)] sm:text-sm">{lead.email || "N/A"}</p>
+                    <p className="mt-0.5 truncate text-xs text-[var(--text-muted)]">{lead.phone || "N/A"}</p>
                   </div>
                 </div>
-                <div className="col-span-6 flex flex-wrap items-center gap-1.5 lg:col-span-2">
-                  <span className={["inline-flex rounded-full px-3 py-1 text-xs font-semibold", leadStatusStyle(lead.status)].join(" ")}>
+                <div className="col-span-6 flex flex-wrap items-center justify-end gap-1.5 lg:col-span-2 lg:justify-start">
+                  <span className={["inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold", leadStatusStyle(lead.status)].join(" ")}>
                     {lead.convertedToUserId ? "Client" : leadStatusLabel(lead.status)}
                   </span>
                   {lead.convertedToUserId ? (
-                    <span className={["inline-flex rounded-full px-3 py-1 text-xs font-semibold", leadStatusStyle(lead.clientBehaviour || DEFAULT_CLIENT_BEHAVIOUR)].join(" ")}>
+                    <span className={["inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold", leadStatusStyle(lead.clientBehaviour || DEFAULT_CLIENT_BEHAVIOUR)].join(" ")}>
                       {leadStatusLabel(lead.clientBehaviour || DEFAULT_CLIENT_BEHAVIOUR)}
                     </span>
                   ) : null}
                   {lead.proposalSentAt ? <ProposalSentBadge /> : null}
                   {lead.offerSubscribedAt ? <OfferSubscribedBadge /> : null}
                   {lead.contactBlock && !["dead", "wrong"].includes(lead.contactBlock.reason) ? (
-                    <span className="inline-flex rounded-full bg-slate-200 px-3 py-1 text-xs font-semibold text-slate-700">{lead.contactBlock.label}</span>
+                    <Badge tone="neutral" size="sm">{lead.contactBlock.label}</Badge>
                   ) : null}
                 </div>
                 <div className="col-span-6 lg:col-span-1 lg:flex lg:items-center">
                   {lead.source === "guest" ? (
-                    <span className="inline-flex rounded-full bg-purple-100 px-2.5 py-1 text-xs font-semibold text-purple-700">
-                      Guest
-                    </span>
+                    <Badge tone="pending" size="sm">Guest</Badge>
                   ) : (
-                    <p className="truncate text-sm text-slate-700">{lead.source || "—"}</p>
+                    <p className="truncate text-xs text-[var(--text-secondary)] sm:text-sm">{lead.source || "—"}</p>
                   )}
                 </div>
                 <div className="col-span-6 lg:col-span-2 lg:flex lg:items-center">
@@ -645,7 +642,7 @@ const AdminLeadsPage = () => {
                   <AdminDateTime value={getLeadLastUpdated(lead)} />
                 </div>
 
-                {/* Action column — Delete button (hard red, appears on row hover; hidden for active converted leads, shown if client is in Trash). */}
+                {/* Action column — Delete button (visible on touchscreens, hover-revealed on desktop). */}
                 <div className="col-span-6 flex items-center justify-end lg:col-span-1">
                   {(!lead.convertedToUserId || lead.clientInTrash) ? (
                     <button
@@ -656,7 +653,7 @@ const AdminLeadsPage = () => {
                       }}
                       disabled={deletingId === lead._id}
                       aria-label={`Delete lead ${lead.name || ""}`}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 px-3 py-2 text-xs font-semibold text-white opacity-0 transition hover:bg-red-700 focus:opacity-100 focus:outline-none focus:ring-2 focus:ring-red-300 group-hover:opacity-100 group-focus:opacity-100 disabled:cursor-not-allowed disabled:opacity-100"
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 px-3 py-1.5 text-xs font-semibold text-white opacity-100 transition hover:bg-red-700 focus:opacity-100 focus:outline-none focus:ring-2 focus:ring-red-300 disabled:cursor-not-allowed disabled:opacity-100 lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus:opacity-100"
                     >
                       {deletingId === lead._id ? (
                         <Loader2 size={14} className="animate-spin" />
@@ -670,271 +667,276 @@ const AdminLeadsPage = () => {
               </div>
             )}
           />
+            </div>
+          </Surface>
         </div>
-      </AdminWorkspaceShell>
+      </div>
 
       {showAddModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
-          <div className="w-full max-w-lg rounded-3xl bg-white shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
-              <h2 className="text-lg font-bold text-slate-900">Add Lead</h2>
-              <button
-                type="button"
-                onClick={closeAddModal}
-                className="rounded-full p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
-                aria-label="Close"
-              >
-                <X size={20} />
-              </button>
+        <Modal
+          open
+          onClose={closeAddModal}
+          title="Add Lead"
+          size="md"
+        >
+          <form onSubmit={handleCreateLead} className="space-y-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label className="mb-1 block text-sm font-semibold text-[var(--text-primary)]">Name<span className="text-red-500"> *</span></label>
+                <input
+                  ref={nameFieldRef}
+                  type="text"
+                  value={form.name}
+                  onChange={(e) => handleFormChange("name", e.target.value)}
+                  onKeyDown={focusNextField(businessFieldRef)}
+                  placeholder="Lead full name"
+                  className="peer w-full rounded-2xl border border-[var(--glass-border)] bg-[var(--glass-bg)] px-4 py-2.5 text-sm text-[var(--text-primary)] outline-none transition placeholder:text-[var(--text-muted)] focus:border-[var(--glass-border-strong)] focus:bg-[var(--glass-bg-strong)]"
+                />
+                <KeyboardHint id="hint-lead-name" hint="Press Enter to go to next field" />
+              </div>
+              <div>
+                <label className="mb-1 block text-sm font-semibold text-[var(--text-primary)]">Business name</label>
+                <input
+                  ref={businessFieldRef}
+                  type="text"
+                  value={form.businessName}
+                  onChange={(e) => handleFormChange("businessName", e.target.value)}
+                  onKeyDown={focusNextField(phoneFieldRef)}
+                  placeholder="Optional"
+                  className="peer w-full rounded-2xl border border-[var(--glass-border)] bg-[var(--glass-bg)] px-4 py-2.5 text-sm text-[var(--text-primary)] outline-none transition placeholder:text-[var(--text-muted)] focus:border-[var(--glass-border-strong)] focus:bg-[var(--glass-bg-strong)]"
+                />
+                <KeyboardHint id="hint-lead-business" hint="Press Enter to go to next field" />
+              </div>
             </div>
 
-            <form onSubmit={handleCreateLead} className="space-y-4 px-6 py-5">
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div>
-                  <label className="mb-1 block text-sm font-semibold text-slate-700">Name<span className="text-red-500"> *</span></label>
-                  <input
-                    ref={nameFieldRef}
-                    type="text"
-                    value={form.name}
-                    onChange={(e) => handleFormChange("name", e.target.value)}
-                    onKeyDown={focusNextField(businessFieldRef)}
-                    placeholder="Lead full name"
-                    className="peer w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-emerald-400 focus:bg-white focus:ring-4 focus:ring-emerald-100"
-                  />
-                  <KeyboardHint id="hint-lead-name" hint="Press Enter to go to next field" />
-                </div>
-                <div>
-                  <label className="mb-1 block text-sm font-semibold text-slate-700">Business name</label>
-                  <input
-                    ref={businessFieldRef}
-                    type="text"
-                    value={form.businessName}
-                    onChange={(e) => handleFormChange("businessName", e.target.value)}
-                    onKeyDown={focusNextField(phoneFieldRef)}
-                    placeholder="Optional"
-                    className="peer w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-emerald-400 focus:bg-white focus:ring-4 focus:ring-emerald-100"
-                  />
-                  <KeyboardHint id="hint-lead-business" hint="Press Enter to go to next field" />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div>
-                  <label className="mb-1 block text-sm font-semibold text-slate-700">Phone<span className="text-red-500"> *</span></label>
-                  <input
-                    ref={phoneFieldRef}
-                    type="text"
-                    value={form.phone}
-                    onChange={(e) => handleFormChange("phone", e.target.value)}
-                    onKeyDown={focusNextField(altPhoneFieldRef)}
-                    placeholder="Phone number"
-                    className="peer w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-emerald-400 focus:bg-white focus:ring-4 focus:ring-emerald-100"
-                  />
-                  <KeyboardHint id="hint-lead-phone" hint="Press Enter to go to next field" />
-                </div>
-                <div>
-                  <label className="mb-1 block text-sm font-semibold text-slate-700">Alternate number</label>
-                  <input
-                    ref={altPhoneFieldRef}
-                    type="text"
-                    value={form.altPhone}
-                    onChange={(e) => handleFormChange("altPhone", e.target.value)}
-                    onKeyDown={focusNextField(emailFieldRef)}
-                    placeholder="Optional"
-                    className="peer w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-emerald-400 focus:bg-white focus:ring-4 focus:ring-emerald-100"
-                  />
-                  {form.altPhone.trim() && !whatsappChatHref(form.altPhone) ? <p className="mt-1 text-xs text-amber-700">This doesn't look like a WhatsApp number, so no chat button will show. Add the country code if it is from outside India.</p> : null}
-                  <KeyboardHint id="hint-lead-alt-phone" hint="Press Enter to go to next field" />
-                </div>
-              </div>
-
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
-                  <label className="mb-1 block text-sm font-semibold text-slate-700">Email</label>
-                  <input
-                    ref={emailFieldRef}
-                    type="email"
-                    value={form.email}
-                    onChange={(e) => handleFormChange("email", e.target.value)}
-                    onKeyDown={(event) => {
-                      if (event.key !== "Enter") return;
-                      event.preventDefault();
-                      sourceFieldRef.current?.focus();
-                    }}
-                    placeholder="Email address"
-                    className="peer w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-emerald-400 focus:bg-white focus:ring-4 focus:ring-emerald-100"
-                  />
-                  <KeyboardHint id="hint-lead-email" hint="Press Enter to go to next field" />
-              </div>
-
-              <p className="text-xs text-slate-500">Phone is required. Email is needed later to convert this lead into a client.</p>
-
-              <div>
-                <label className="mb-1 block text-sm font-semibold text-slate-700">Source</label>
-                <KeyboardSelect
-                  ref={sourceFieldRef}
-                  value={form.source}
-                  onChange={(value) => handleFormChange("source", value)}
-                  options={leadSourceOptions.map((option) => ({ value: option, label: option }))}
-                  placeholder="Select source"
-                  onConfirm={focusAfterSource}
+                <label className="mb-1 block text-sm font-semibold text-[var(--text-primary)]">Phone<span className="text-red-500"> *</span></label>
+                <input
+                  ref={phoneFieldRef}
+                  type="text"
+                  value={form.phone}
+                  onChange={(e) => handleFormChange("phone", e.target.value)}
+                  onKeyDown={focusNextField(altPhoneFieldRef)}
+                  placeholder="Phone number"
+                  className="peer w-full rounded-2xl border border-[var(--glass-border)] bg-[var(--glass-bg)] px-4 py-2.5 text-sm text-[var(--text-primary)] outline-none transition placeholder:text-[var(--text-muted)] focus:border-[var(--glass-border-strong)] focus:bg-[var(--glass-bg-strong)]"
                 />
-                <KeyboardHint id="hint-lead-source" hint="Press ↓ or Enter to open · ↑↓ to move · Enter to select" />
+                <KeyboardHint id="hint-lead-phone" hint="Press Enter to go to next field" />
               </div>
+              <div>
+                <label className="mb-1 block text-sm font-semibold text-[var(--text-primary)]">Alternate number</label>
+                <input
+                  ref={altPhoneFieldRef}
+                  type="text"
+                  value={form.altPhone}
+                  onChange={(e) => handleFormChange("altPhone", e.target.value)}
+                  onKeyDown={focusNextField(emailFieldRef)}
+                  placeholder="Optional"
+                  className="peer w-full rounded-2xl border border-[var(--glass-border)] bg-[var(--glass-bg)] px-4 py-2.5 text-sm text-[var(--text-primary)] outline-none transition placeholder:text-[var(--text-muted)] focus:border-[var(--glass-border-strong)] focus:bg-[var(--glass-bg-strong)]"
+                />
+                {form.altPhone.trim() && !whatsappChatHref(form.altPhone) ? <p className="mt-1 text-xs text-[var(--badge-pending-fg)]">This doesn't look like a WhatsApp number, so no chat button will show. Add the country code if it is from outside India.</p> : null}
+                <KeyboardHint id="hint-lead-alt-phone" hint="Press Enter to go to next field" />
+              </div>
+            </div>
 
-              {form.source === "Reference" && (
-                <div>
-                  <label className="mb-1 block text-sm font-semibold text-slate-700">Referred By</label>
-                  {selectedReference ? (
-                    <div className="flex items-center justify-between rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3">
-                      <div>
-                        <p className="text-sm font-semibold text-emerald-800">{selectedReference.name}</p>
-                        <p className="text-xs text-emerald-700">{selectedReference.phone || selectedReference.email}</p>
+            <div>
+              <label className="mb-1 block text-sm font-semibold text-[var(--text-primary)]">Email</label>
+              <input
+                ref={emailFieldRef}
+                type="email"
+                value={form.email}
+                onChange={(e) => handleFormChange("email", e.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key !== "Enter") return;
+                  event.preventDefault();
+                  sourceFieldRef.current?.focus();
+                }}
+                placeholder="Email address"
+                className="peer w-full rounded-2xl border border-[var(--glass-border)] bg-[var(--glass-bg)] px-4 py-2.5 text-sm text-[var(--text-primary)] outline-none transition placeholder:text-[var(--text-muted)] focus:border-[var(--glass-border-strong)] focus:bg-[var(--glass-bg-strong)]"
+              />
+              <KeyboardHint id="hint-lead-email" hint="Press Enter to go to next field" />
+            </div>
+
+            <p className="text-xs text-[var(--text-muted)]">Phone is required. Email is needed later to convert this lead into a client.</p>
+
+            <div>
+              <label className="mb-1 block text-sm font-semibold text-[var(--text-primary)]">Source</label>
+              <KeyboardSelect
+                ref={sourceFieldRef}
+                value={form.source}
+                onChange={(value) => handleFormChange("source", value)}
+                options={leadSourceOptions.map((option) => ({ value: option, label: option }))}
+                placeholder="Select source"
+                onConfirm={focusAfterSource}
+              />
+              <KeyboardHint id="hint-lead-source" hint="Press ↓ or Enter to open · ↑↓ to move · Enter to select" />
+            </div>
+
+            {form.source === "Reference" && (
+              <div>
+                <label className="mb-1 block text-sm font-semibold text-[var(--text-primary)]">Referred By</label>
+                {selectedReference ? (
+                  <div className="flex items-center justify-between rounded-2xl border border-[var(--badge-success-border)] bg-[var(--badge-success-bg)] px-4 py-3">
+                    <div>
+                      <p className="text-sm font-semibold text-[var(--badge-success-fg)]">{selectedReference.name}</p>
+                      <p className="text-xs text-[var(--badge-success-fg)] opacity-85">{selectedReference.phone || selectedReference.email}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={clearReference}
+                      className="rounded-full p-1 text-[var(--badge-success-fg)] transition hover:bg-[var(--glass-bg-hover)]"
+                      aria-label="Remove reference"
+                    >
+                      <X size={16} />
+                    </button>
+                  </div>
+                ) : (
+                  <div className="relative">
+                    <input
+                      ref={referenceFieldRef}
+                      type="text"
+                      value={referenceQuery}
+                      onChange={(e) => {
+                        setReferenceQuery(e.target.value);
+                        setReferenceHighlightIndex(-1);
+                      }}
+                      onKeyDown={handleReferenceKeyDown}
+                      placeholder="Search existing customer by name, phone or email"
+                      className="w-full rounded-2xl border border-[var(--glass-border)] bg-[var(--glass-bg)] px-4 py-2.5 text-sm text-[var(--text-primary)] outline-none transition placeholder:text-[var(--text-muted)] focus:border-[var(--glass-border-strong)] focus:bg-[var(--glass-bg-strong)]"
+                    />
+                    {referenceSearching && (
+                      <p className="mt-1 text-xs text-[var(--text-muted)]">Searching...</p>
+                    )}
+                    {referenceResults.length > 0 && (
+                      <div className="absolute z-10 mt-1 w-full overflow-hidden rounded-2xl border border-[var(--glass-border)] bg-[var(--menu-bg)] shadow-lg backdrop-blur-xl">
+                        {referenceResults.map((customer, index) => (
+                          <button
+                            key={customer._id}
+                            type="button"
+                            onClick={() => pickReference(customer)}
+                            onMouseEnter={() => setReferenceHighlightIndex(index)}
+                            className={`flex w-full flex-col px-4 py-2 text-left text-sm ${
+                              index === referenceHighlightIndex ? "bg-[var(--glass-bg-hover)]" : "hover:bg-[var(--glass-bg-hover)]"
+                            }`}
+                          >
+                            <span className="font-medium text-[var(--text-primary)]">{customer.name}</span>
+                            <span className="text-xs text-[var(--text-secondary)]">{customer.phone || customer.email}</span>
+                          </button>
+                        ))}
                       </div>
-                      <button
-                        type="button"
-                        onClick={clearReference}
-                        className="rounded-full p-1 text-emerald-700 transition hover:bg-emerald-100"
-                        aria-label="Remove reference"
-                      >
-                        <X size={16} />
-                      </button>
-                    </div>
-                  ) : (
-                    <div className="relative">
-                      <input
-                        ref={referenceFieldRef}
-                        type="text"
-                        value={referenceQuery}
-                        onChange={(e) => {
-                          setReferenceQuery(e.target.value);
-                          setReferenceHighlightIndex(-1);
-                        }}
-                        onKeyDown={handleReferenceKeyDown}
-                        placeholder="Search existing customer by name, phone or email"
-                        className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-emerald-400 focus:bg-white focus:ring-4 focus:ring-emerald-100"
-                      />
-                      {referenceSearching && (
-                        <p className="mt-1 text-xs text-slate-500">Searching...</p>
-                      )}
-                      {referenceResults.length > 0 && (
-                        <div className="absolute z-10 mt-1 w-full overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-lg">
-                          {referenceResults.map((customer, index) => (
-                            <button
-                              key={customer._id}
-                              type="button"
-                              onClick={() => pickReference(customer)}
-                              onMouseEnter={() => setReferenceHighlightIndex(index)}
-                              className={`flex w-full flex-col px-4 py-2 text-left text-sm ${
-                                index === referenceHighlightIndex ? "bg-emerald-50" : "hover:bg-slate-50"
-                              }`}
-                            >
-                              <span className="font-medium text-slate-800">{customer.name}</span>
-                              <span className="text-xs text-slate-500">{customer.phone || customer.email}</span>
-                            </button>
-                          ))}
-                        </div>
-                      )}
-                      <p className="mt-1 text-xs text-slate-500">
-                        No match? The name you type in Notes will be saved as plain text instead.
-                      </p>
-                    </div>
-                  )}
-                </div>
-              )}
-
-              <div>
-                <label className="mb-1 block text-sm font-semibold text-slate-700">Notes</label>
-                <textarea
-                  ref={notesFieldRef}
-                  value={form.notes}
-                  onChange={(e) => handleFormChange("notes", e.target.value)}
-                  onKeyDown={focusNextOnEnter(submitButtonRef)}
-                  placeholder="Any context about this lead"
-                  rows={3}
-                  className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-emerald-400 focus:bg-white focus:ring-4 focus:ring-emerald-100"
-                />
+                    )}
+                    <p className="mt-1 text-xs text-[var(--text-muted)]">
+                      No match? The name you type in Notes will be saved as plain text instead.
+                    </p>
+                  </div>
+                )}
               </div>
+            )}
 
-              <div className="flex justify-end pt-2">
-                <button
-                  ref={submitButtonRef}
-                  type="submit"
-                  disabled={saving}
-                  className="inline-flex items-center gap-2 rounded-2xl bg-emerald-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-emerald-700 focus:animate-pulse focus:outline-none focus:ring-4 focus:ring-emerald-300 disabled:opacity-60"
-                >
-                  {saving ? "Saving..." : "Create Lead"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+            <div>
+              <label className="mb-1 block text-sm font-semibold text-[var(--text-primary)]">Notes</label>
+              <textarea
+                ref={notesFieldRef}
+                value={form.notes}
+                onChange={(e) => handleFormChange("notes", e.target.value)}
+                onKeyDown={focusNextOnEnter(submitButtonRef)}
+                placeholder="Any context about this lead"
+                rows={3}
+                className="w-full rounded-2xl border border-[var(--glass-border)] bg-[var(--glass-bg)] px-4 py-2.5 text-sm text-[var(--text-primary)] outline-none transition placeholder:text-[var(--text-muted)] focus:border-[var(--glass-border-strong)] focus:bg-[var(--glass-bg-strong)]"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <GlassButton size="md" onClick={closeAddModal}>
+                Cancel
+              </GlassButton>
+              <GlassButton
+                ref={submitButtonRef}
+                variant="primary"
+                size="md"
+                type="submit"
+                disabled={saving}
+                className="disabled:opacity-60"
+              >
+                {saving ? "Saving..." : "Create Lead"}
+              </GlassButton>
+            </div>
+          </form>
+        </Modal>
       )}
 
       {finalMessageConfirm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
-          <div role="dialog" aria-labelledby="final-message-title" className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl">
-            <h2 id="final-message-title" className="text-center text-lg font-bold text-slate-900">Send the final message?</h2>
-            <p className="mt-2 text-center text-sm text-slate-600">
-              {finalMessageScope === "client" ? clientFinalMessageCount : finalMessageCount} Negative {finalMessageScope === "client" ? "clients" : "leads"} are waiting for it. The message opens for each person, one after another, and you choose Send or Don't Send every time.
-            </p>
-            <div className="mt-6 flex justify-center gap-3">
-              <button
-                type="button"
+        <Modal
+          open
+          onClose={() => !finalMessageBusy && setFinalMessageConfirm(false)}
+          title="Send the final message?"
+          size="sm"
+          footer={(
+            <div className="flex gap-3">
+              <GlassButton
+                size="md"
                 onClick={() => setFinalMessageConfirm(false)}
                 disabled={finalMessageBusy}
-                className="rounded-2xl border border-slate-200 px-5 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-100 disabled:opacity-60"
+                className="flex-1 disabled:opacity-60"
               >
                 Cancel
-              </button>
-              <button
-                type="button"
+              </GlassButton>
+              <GlassButton
+                variant="primary"
+                size="md"
                 onClick={prepareFinalMessages}
                 disabled={finalMessageBusy}
-                className="inline-flex items-center gap-2 rounded-2xl bg-emerald-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
+                className="flex-1 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {finalMessageBusy ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}
                 Start
-              </button>
+              </GlassButton>
             </div>
-          </div>
-        </div>
+          )}
+        >
+          <p className="text-sm text-[var(--text-secondary)]">
+            {finalMessageScope === "client" ? clientFinalMessageCount : finalMessageCount} Negative {finalMessageScope === "client" ? "clients" : "leads"} are waiting for it. The message opens for each person, one after another, and you choose Send or Don't Send every time.
+          </p>
+        </Modal>
       )}
 
       {leadToDelete && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
-          <div className="w-full max-w-md rounded-3xl bg-white shadow-2xl">
-            <div className="px-6 pt-6">
-              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-red-100 text-red-600">
-                <Trash2 size={24} />
-              </div>
-              <h2 className="mt-4 text-center text-lg font-bold text-slate-900">Move lead to Trash?</h2>
-              <p className="mt-2 text-center text-sm text-slate-600">
-                <span className="font-semibold text-slate-900">{leadToDelete.name || "This lead"}</span> will be moved to
-                Trash and hidden from your leads. You can restore it within 30 days before it is permanently deleted.
-              </p>
-            </div>
-
-            <div className="flex justify-center gap-3 px-6 py-6">
-              <button
-                type="button"
+        <Modal
+          open
+          onClose={() => !deletingId && closeDeleteModal()}
+          title="Move lead to Trash?"
+          size="sm"
+          footer={(
+            <div className="flex gap-3">
+              <GlassButton
+                size="md"
                 onClick={closeDeleteModal}
                 disabled={Boolean(deletingId)}
-                className="rounded-2xl border border-slate-200 px-5 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-100 disabled:opacity-60"
+                className="flex-1 disabled:opacity-60"
               >
                 Cancel
-              </button>
-              <button
-                type="button"
+              </GlassButton>
+              <GlassButton
+                size="md"
                 onClick={confirmDeleteLead}
                 disabled={Boolean(deletingId)}
-                className="inline-flex items-center gap-2 rounded-2xl bg-red-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60"
+                className="flex-1 border-transparent bg-red-600 text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {deletingId ? <Loader2 size={16} className="animate-spin" /> : <Trash2 size={16} />}
                 {deletingId ? "Moving..." : "Move to Trash"}
-              </button>
+              </GlassButton>
             </div>
+          )}
+        >
+          <div className="text-center">
+            <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--danger-bg)] text-[var(--danger-fg)]">
+              <Trash2 size={22} />
+            </div>
+            <p className="text-sm text-[var(--text-secondary)]">
+              <span className="font-semibold text-[var(--text-primary)]">{leadToDelete.name || "This lead"}</span> will be moved to Trash and hidden from your leads. You can restore it within 30 days before it is permanently deleted.
+            </p>
           </div>
-        </div>
+        </Modal>
       )}
     </>
   );

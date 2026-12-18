@@ -49,12 +49,12 @@ const AdminWorkspaceTabs = React.forwardRef(({ tabs, activeTab, onChange, onEnte
   };
 
   return (
-    <div className="border-b border-slate-200 px-5 sm:px-6">
+    <div className="border-b border-[var(--glass-border)] bg-[var(--glass-bg-subtle)] px-4 sm:px-6">
       <div
         role="tablist"
         aria-label={ariaLabel}
         onKeyDown={handleKeyDown}
-        className="flex gap-6 overflow-x-auto"
+        className="flex gap-5 overflow-x-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:gap-6"
       >
         {tabs.map((tab, index) => {
           const isActive = activeTab === tab.id;
@@ -67,11 +67,11 @@ const AdminWorkspaceTabs = React.forwardRef(({ tabs, activeTab, onChange, onEnte
               aria-selected={isActive}
               tabIndex={isActive ? 0 : -1}
               className={[
-                "relative -mb-px inline-flex shrink-0 cursor-pointer items-center justify-center border-b-2 px-1 py-4 text-sm font-semibold outline-none transition",
-                "focus-visible:rounded-t-lg focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:ring-offset-2",
+                "relative -mb-px inline-flex shrink-0 cursor-pointer items-center justify-center border-b-2 px-1 py-3.5 text-sm font-semibold outline-none transition sm:py-4",
+                "focus-visible:rounded-t-lg focus-visible:ring-2 focus-visible:ring-[var(--nav-active-bg)] focus-visible:ring-offset-2",
                 isActive
-                  ? "border-emerald-500 text-emerald-700"
-                  : "border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-900",
+                  ? "border-[var(--nav-active-bg)] text-[var(--nav-active-bg)]"
+                  : "border-transparent text-[var(--text-secondary)] hover:border-[var(--glass-border-strong)] hover:text-[var(--text-primary)]",
               ].join(" ")}
               onClick={() => {
                 onChange(tab.id);

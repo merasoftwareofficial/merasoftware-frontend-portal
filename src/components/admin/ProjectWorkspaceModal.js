@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import SummaryApi from '../../common';
 import { getOrderDisplayName } from '../../helpers/orderPresentation';
+import GlassButton from '../GlassButton';
 
 const ProjectWorkspaceModal = ({ project, developers = [], onClose, onProjectUpdated, isReadOnly = false }) => {
   const [currentProject, setCurrentProject] = useState(project);
@@ -215,8 +216,8 @@ const ProjectWorkspaceModal = ({ project, developers = [], onClose, onProjectUpd
   const nextCheckpointIndex = getNextCheckpoint(currentProject.checkpoints || []);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50">
-      <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-lg bg-white p-6">
+    <div className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4">
+      <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-[var(--surface-radius-lg)] border border-[var(--glass-border)] bg-[var(--menu-bg)] p-4 shadow-2xl backdrop-blur-xl sm:p-6">
         <div className="mb-6 flex items-center justify-between">
           <div>
             <h3 className="text-xl font-semibold">
@@ -264,11 +265,11 @@ const ProjectWorkspaceModal = ({ project, developers = [], onClose, onProjectUpd
                 </span>
               )}
             </div>
-            <div className="flex gap-3">
+            <div className="flex flex-col gap-3 sm:flex-row">
               <select
                 value={selectedDeveloper}
                 onChange={(e) => setSelectedDeveloper(e.target.value)}
-                className="w-full rounded border p-2 text-sm focus:border-blue-500 focus:outline-none"
+                className="w-full min-w-0 flex-1 rounded-xl border border-[var(--glass-border)] bg-[var(--glass-bg)] p-2.5 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--glass-border-strong)]"
               >
                 <option value="">-- Select a Developer --</option>
                 {developers
@@ -279,18 +280,16 @@ const ProjectWorkspaceModal = ({ project, developers = [], onClose, onProjectUpd
                     </option>
                   ))}
               </select>
-              <button
+              <GlassButton
                 type="button"
+                variant="primary"
+                size="sm"
                 onClick={handleAssignDeveloper}
                 disabled={!selectedDeveloper}
-                className={`whitespace-nowrap rounded px-4 py-2 text-sm ${
-                  !selectedDeveloper
-                    ? 'cursor-not-allowed bg-gray-400 text-white'
-                    : 'bg-green-600 text-white hover:bg-green-700'
-                }`}
+                className="w-full shrink-0 sm:w-auto disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {currentProject.assignedDeveloper ? 'Reassign' : 'Assign'}
-              </button>
+              </GlassButton>
             </div>
             {selectedDeveloper && (
               <div className="mt-3 rounded bg-blue-50 p-3">
@@ -492,7 +491,7 @@ const ProjectWorkspaceModal = ({ project, developers = [], onClose, onProjectUpd
               </div>
             )}
 
-            <div className="flex gap-2">
+            <div className="flex flex-col gap-2 sm:flex-row">
               <div className="relative flex-1">
                 <textarea
                   ref={messageTextareaRef}
@@ -521,30 +520,29 @@ const ProjectWorkspaceModal = ({ project, developers = [], onClose, onProjectUpd
                     }
                   }}
                   placeholder={selectedCheckpoint ? 'Message is required for progress update...' : 'Send update to client...'}
-                  className="min-h-[80px] w-full resize-none rounded border px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+                  className="min-h-[80px] w-full resize-none rounded-xl border border-[var(--glass-border)] bg-[var(--glass-bg)] px-3 py-2 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--glass-border-strong)]"
                 />
-                <div className="absolute bottom-2 right-2 text-xs text-gray-400">{message.length} characters</div>
+                <div className="absolute bottom-2 right-2 text-xs text-[var(--text-muted)]">{message.length} characters</div>
               </div>
-              <div className="flex flex-col space-y-2">
-                <button
+              <div className="flex flex-row gap-2 sm:flex-col">
+                <GlassButton
                   type="button"
+                  variant="primary"
+                  size="sm"
                   onClick={handleSendUpdate}
                   disabled={selectedCheckpoint && !message.trim()}
-                  className={`whitespace-nowrap rounded px-4 py-2 text-sm ${
-                    selectedCheckpoint && !message.trim()
-                      ? 'cursor-not-allowed bg-gray-400'
-                      : 'bg-blue-600 text-white hover:bg-blue-700'
-                  }`}
+                  className="flex-1 sm:flex-initial disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {editingMessageId ? 'Save Changes' : 'Send'}
-                </button>
-                <button
+                </GlassButton>
+                <GlassButton
                   type="button"
+                  size="sm"
                   onClick={() => setShowLinkForm(true)}
-                  className="whitespace-nowrap rounded bg-gray-200 px-4 py-2 text-sm text-gray-700 hover:bg-gray-300"
+                  className="flex-1 sm:flex-initial"
                 >
                   Add Link
-                </button>
+                </GlassButton>
               </div>
             </div>
 
