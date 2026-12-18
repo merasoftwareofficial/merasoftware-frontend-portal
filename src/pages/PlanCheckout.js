@@ -10,6 +10,7 @@ import CustomerPageHeader from '../components/CustomerPageHeader';
 import GlassPageState from '../components/GlassPageState';
 import Spinner from '../components/Spinner';
 import ServiceOfferSelector from '../components/ServiceOfferSelector';
+import PaymentSuccessModal from '../components/PaymentSuccessModal';
 import { QuoteBill } from '../components/PlanBuilder';
 import usePlanQuote from '../hooks/usePlanQuote';
 import SummaryApi from '../common';
@@ -331,6 +332,7 @@ export function PlanCheckoutDone() {
   const [loadRevision, setLoadRevision] = useState(0);
   const [seconds, setSeconds] = useState(REDIRECT_SECONDS);
   const [stayed, setStayed] = useState(!location.state?.justPaid);
+  const [popupOpen, setPopupOpen] = useState(Boolean(location.state?.justPaid));
 
   useEffect(() => {
     const controller = new AbortController();
@@ -346,8 +348,13 @@ export function PlanCheckoutDone() {
 
   const result = order && checkoutResult(order);
   const steps = checkoutNextSteps(orderId, from, WEBSITE_URL);
-  const counting = Boolean(result?.redirect) && !stayed;
+  const showPopup = popupOpen && Boolean(result?.redirect);
+  const counting = Boolean(result?.redirect) && !stayed && !showPopup;
   const { href: nextHref, external: nextExternal } = steps.next;
+  const goNext = () => {
+    if (nextExternal) window.location.assign(nextHref);
+    else navigate(nextHref);
+  };
 
   // Any click or key press means the client is reading or acting: the automatic return stops.
   useEffect(() => {
@@ -400,6 +407,18 @@ export function PlanCheckoutDone() {
           </p>
         )}
       </section>
+      <PaymentSuccessModal
+        open={showPopup}
+        approved={result.tone === 'ok'}
+        title={result.tone === 'ok' ? 'Payment Successful' : 'Payment Successfully Submitted'}
+        badge={result.tone === 'ok' ? 'Payment Received' : 'Payment Submitted'}
+        message={result.text}
+        primaryLabel={steps.primary.label}
+        onPrimary={goNext}
+        secondaryLabel="Stay here"
+        onStay={() => { setPopupOpen(false); setStayed(true); }}
+        redirectLabel={`Taking you to ${steps.next.place}`}
+      />
     </Shell>
   );
 }

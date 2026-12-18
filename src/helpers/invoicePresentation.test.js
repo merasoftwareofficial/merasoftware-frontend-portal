@@ -1,4 +1,4 @@
-import { collapseSingleBillOrders, receiptForBill, getInvoiceStatusText, getInvoicePurposeText, isProjectStatement } from './invoicePresentation';
+import { collapseSingleBillOrders, receiptForBill, getInvoiceStatusText, getInvoicePurposeText, isProjectStatement, getInstallmentStatus, getInstallmentDateText, getInvoiceSubtext, PAYMENT_AWAITING_VERIFICATION_TEXT } from './invoicePresentation';
 
 const bill = (fields = {}) => ({ _id: 'bill', orderId: { _id: 'o1' }, invoiceType: 'project', status: 'paid', amount: 2099, installmentNumber: null, ...fields });
 const statement = (fields = {}) => ({ _id: 'stmt', orderId: { _id: 'o1' }, invoiceType: 'project_final', status: 'paid', amount: 2099, ...fields });
@@ -77,4 +77,15 @@ test('receiptForBill names the statement that stands in for a paid single bill, 
   expect(receiptForBill([planBill({ status: 'unpaid' }), planStatement({ status: 'unpaid' })], planBill({ status: 'unpaid' }))).toBeNull();
   expect(receiptForBill([bill({ installmentNumber: 1 }), statement()], bill({ installmentNumber: 1 }))).toBeNull();
   expect(receiptForBill([bill()], bill())).toBeNull();
+});
+
+test('installment and invoice subtext never show Due when payment is awaiting verification', () => {
+  const fmt = (d) => `D(${d})`;
+  expect(getInstallmentStatus({ paid: false, paymentStatus: 'pending-approval' })).toEqual({ label: 'Checking your payment', tone: 'pending' });
+  expect(getInstallmentDateText({ paid: false, paymentStatus: 'pending-approval', dueDate: '2026-12-20' }, fmt)).toBe(PAYMENT_AWAITING_VERIFICATION_TEXT);
+  expect(getInstallmentDateText({ paid: false, paymentStatus: 'unpaid', dueDate: '2026-12-20' }, fmt)).toBe('Due on D(2026-12-20)');
+  expect(getInstallmentDateText({ paid: true, paidDate: '2026-12-18' }, fmt)).toBe('Paid on D(2026-12-18)');
+
+  expect(getInvoiceSubtext({ invoiceType: 'project', status: 'unpaid', hasPendingPayment: true, dueDate: '2026-12-20' }, fmt)).toBe(PAYMENT_AWAITING_VERIFICATION_TEXT);
+  expect(getInvoiceSubtext({ invoiceType: 'project', status: 'unpaid', hasPendingPayment: false, dueDate: '2026-12-20' }, fmt)).toBe('Due on D(2026-12-20)');
 });

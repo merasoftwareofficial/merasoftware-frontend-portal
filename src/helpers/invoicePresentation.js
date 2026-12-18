@@ -205,3 +205,33 @@ export const receiptForBill = (invoices, bill) => {
   if (shown.some((invoice) => invoice._id === bill?._id)) return null;
   return shown.find((invoice) => isStatementInvoice(invoice) && orderKey(invoice) === orderKey(bill)) || null;
 };
+
+/** Single source of truth for payment-submitted-awaiting-verification copy across order, installment, and invoice lists. */
+export const PAYMENT_AWAITING_VERIFICATION_TEXT = 'Payment submitted · awaiting verification';
+
+/** Status badge metadata ({ label, tone }) for a project installment. */
+export const getInstallmentStatus = (installment) => {
+  if (installment?.paid) return { label: 'Paid', tone: 'success' };
+  if (installment?.paymentStatus === 'pending-approval') return { label: 'Checking your payment', tone: 'pending' };
+  if (installment?.paymentStatus === 'rejected') return { label: 'Rejected', tone: 'error' };
+  return { label: 'Due', tone: 'pending' };
+};
+
+/** Date / status subtext for an installment row: never says "Due on" once payment is submitted for approval. */
+export const getInstallmentDateText = (installment, formatDate) => {
+  if (installment?.paid) return `Paid on ${formatDate(installment.paidDate)}`;
+  if (installment?.paymentStatus === 'pending-approval') return PAYMENT_AWAITING_VERIFICATION_TEXT;
+  return `Due on ${formatDate(installment?.dueDate)}`;
+};
+
+/** Subtext for an invoice row in order/billing lists. */
+export const getInvoiceSubtext = (invoice, formatDate) => {
+  if (isStatementInvoice(invoice)) {
+    return invoice?.status === 'paid' && invoice?.paidDate
+      ? `Paid on ${formatDate(invoice.paidDate)}`
+      : 'Everything charged on this order';
+  }
+  if (invoice?.status === 'paid') return `Paid on ${formatDate(invoice.paidDate)}`;
+  if (invoice?.hasPendingPayment) return PAYMENT_AWAITING_VERIFICATION_TEXT;
+  return `Due on ${formatDate(invoice?.dueDate)}`;
+};

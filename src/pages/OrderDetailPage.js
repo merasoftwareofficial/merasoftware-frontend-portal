@@ -16,7 +16,7 @@ import {
   customerChildState,
   goToCustomerReturn,
 } from '../helpers/customerReturnNavigation';
-import { getInvoiceStatusText, isStatementInvoice, collapseSingleBillOrders, getInvoicePurposeText, isFreeInvoice } from '../helpers/invoicePresentation';
+import { getInvoiceStatusText, getInstallmentStatus, getInstallmentDateText, getInvoiceSubtext, collapseSingleBillOrders, getInvoicePurposeText, isFreeInvoice } from '../helpers/invoicePresentation';
 
 const formatDate = (date) => {
   if (!date) return 'N/A';
@@ -39,26 +39,7 @@ const INSTALLMENT_LABELS = { 1: 'First Installment', 2: 'Second Installment', 3:
 // the projects list — has never carried an icon, and the same status should not
 // have two shapes on two screens.
 //
-// "Verification Pending" was the system describing its own queue. From the customer's
-// side the money has left their hands and someone is looking at it, which is what the
-// wording now says.
-const getInstallmentStatus = (installment) => {
-  if (installment.paid) {
-    return { label: 'Paid', tone: 'success' };
-  }
-  if (installment.paymentStatus === 'pending-approval') {
-    return { label: 'Checking your payment', tone: 'pending' };
-  }
-  if (installment.paymentStatus === 'rejected') {
-    return { label: 'Rejected', tone: 'error' };
-  }
-  return { label: 'Due', tone: 'pending' };
-};
-
-// The status wording moved to helpers/invoicePresentation.js — this page and
-// InvoiceDetailPage each kept their own copy of it, and PlanDetails kept none and printed
-// the database's own word. The statement rule went with it, so "a statement never wears a
-// Due badge" is decided once rather than restated per page.
+// Installment & invoice status/date wording lives in helpers/invoicePresentation.js (SSOT).
 
 const OrderDetailPage = () => {
   const { orderId } = useParams();
@@ -249,9 +230,7 @@ const OrderDetailPage = () => {
                             <Badge tone={st.tone}>{st.label}</Badge>
                           </div>
                           <p className="mt-1 text-sm text-[var(--text-secondary)]">
-                            {installment.paid
-                              ? `Paid on ${formatDate(installment.paidDate)}`
-                              : `Due on ${formatDate(installment.dueDate)}`}
+                            {getInstallmentDateText(installment, formatDate)}
                           </p>
                         </div>
                         <div className="flex items-center gap-2">
@@ -326,7 +305,6 @@ const OrderDetailPage = () => {
                       // to collect — its installments are billed separately. Showing it a "Due"
                       // badge (its status is unpaid/partially_paid until the last installment
                       // settles) reads as a second, larger bill the customer still owes.
-                      const isStatement = isStatementInvoice(invoice);
                       const meta = getInvoiceStatusText(invoice);
                       return (
                         <div
@@ -349,13 +327,7 @@ const OrderDetailPage = () => {
                               <Badge tone={meta.tone}>{meta.label}</Badge>
                             </div>
                             <p className="mt-1 text-sm text-[var(--text-secondary)]">
-                              {isStatement
-                                ? (invoice.status === 'paid' && invoice.paidDate ? `Paid on ${formatDate(invoice.paidDate)}` : 'Everything charged on this order')
-                                : invoice.status === 'paid'
-                                  ? `Paid on ${formatDate(invoice.paidDate)}`
-                                  : invoice.hasPendingPayment
-                                    ? 'Payment submitted · awaiting verification'
-                                    : `Due on ${formatDate(invoice.dueDate)}`}
+                              {getInvoiceSubtext(invoice, formatDate)}
                             </p>
                           </div>
                           <div className="flex items-center gap-2">

@@ -7,7 +7,7 @@ import SummaryApi from '../common';
 import { toast } from 'sonner';
 import CustomerWorkspaceTabs from '../components/CustomerWorkspaceTabs';
 import Badge from '../components/Badge';
-import { getInvoiceStatusText, getInvoicePurposeText, isFreeInvoice, isStatementInvoice, collapseSingleBillOrders } from '../helpers/invoicePresentation';
+import { getInvoiceStatusText, getInvoicePurposeText, isFreeInvoice, isStatementInvoice, collapseSingleBillOrders, PAYMENT_AWAITING_VERIFICATION_TEXT } from '../helpers/invoicePresentation';
 import { getOrderDisplayName } from '../helpers/orderPresentation';
 
 const UserInvoices = () => {
@@ -125,7 +125,7 @@ const UserInvoices = () => {
                                                     <Badge tone={getInvoiceStatusText(invoice).tone}>
                                                         {getInvoiceStatusText(invoice).label}
                                                     </Badge>
-                                                    {!isStatementInvoice(invoice) && isOverdue(invoice.dueDate, invoice.status) && (
+                                                    {!isStatementInvoice(invoice) && !invoice.hasPendingPayment && isOverdue(invoice.dueDate, invoice.status) && (
                                                         <Badge tone="error" size="sm">
                                                             Past due
                                                         </Badge>
@@ -140,9 +140,13 @@ const UserInvoices = () => {
                                                         <span className="font-medium text-[var(--text-muted)]">Sent:</span> {formatDate(invoice.invoiceDate)}
                                                     </p>
                                                     {/* A final invoice states a project; it has no pay-by date (its dueDate is the day the project began). */}
-                                                    {!isStatementInvoice(invoice) && (
+                                                    {!isStatementInvoice(invoice) && invoice.status !== 'paid' && (
                                                     <p>
-                                                        <span className="font-medium text-[var(--text-muted)]">Pay by:</span> {formatDate(invoice.dueDate)}
+                                                        {invoice.hasPendingPayment ? (
+                                                            <span className="font-medium text-[var(--badge-pending-fg)]">{PAYMENT_AWAITING_VERIFICATION_TEXT}</span>
+                                                        ) : (
+                                                            <><span className="font-medium text-[var(--text-muted)]">Pay by:</span> {formatDate(invoice.dueDate)}</>
+                                                        )}
                                                     </p>
                                                     )}
                                                     {invoice.paidDate && (

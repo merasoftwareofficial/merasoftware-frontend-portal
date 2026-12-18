@@ -12,6 +12,7 @@ import { stripFormattedText } from '../helpers/formattedText';
 import GlassPageState from '../components/GlassPageState';
 import Spinner from '../components/Spinner';
 import Modal from '../components/Modal';
+import PaymentSuccessModal from '../components/PaymentSuccessModal';
 import { Row, Step } from '../components/PlanBuilder';
 import useServerNow from '../hooks/useServerNow';
 import { formatCurrency } from '../helpers/paymentLedger';
@@ -120,6 +121,7 @@ const PackageScreen = ({ packageId }) => {
   const [processing, setProcessing] = useState(false);
   const [notice, setNotice] = useState('');
   const [done, setDone] = useState(null);
+  const [popupOpen, setPopupOpen] = useState(false);
   const [termsOpen, setTermsOpen] = useState(false);
   // This package's project still runs (backend helpers/packagePurchase.js): ask before a second purchase.
   const [bought, setBought] = useState(null);
@@ -218,6 +220,7 @@ const PackageScreen = ({ packageId }) => {
     invalidatePortalResources(['orders', 'payments', 'invoices', 'users', 'wallet']);
     forgetPurchaseKey(keyScope);
     setDone(result);
+    setPopupOpen(true);
   };
   const run = async (task) => {
     if (!ready) return;
@@ -248,31 +251,36 @@ const PackageScreen = ({ packageId }) => {
 
   if (done) {
     const Icon = done.approved ? CheckCircle2 : Clock;
-    // A monthly package is a plan: its own plan page (invoices every period, updates, stop).
-    if (done.plan) {
-      return (
-        <Shell header={<CustomerPageHeader title={done.approved ? 'Your plan is active' : 'Payment submitted'} />}>
-          <section role="status" className={`${panel} items-center gap-4 p-6 text-center`}>
-            <Icon className={`h-12 w-12 ${done.approved ? 'text-[var(--badge-success-fg)]' : 'text-[var(--badge-pending-fg)]'}`} strokeWidth={1.75} />
-            <h2 className="text-xl font-bold text-[var(--text-primary)]">{item?.name}</h2>
-            <p className="text-base text-[var(--text-secondary)]">{done.approved
-              ? 'Payment received. Your plan is active: every billing period adds its bill to your plan, and you can stop it any time.'
-              : 'Your plan is created. It starts once our team confirms your UPI payment.'}</p>
-            <Link to={orderPath(done.orderId, true)} className={primaryButton}>Open my plan →</Link>
-          </section>
-        </Shell>
-      );
-    }
+    const thing = done.plan ? 'plan' : 'project';
+    const targetPath = orderPath(done.orderId, Boolean(done.plan));
+    const successMessage = done.plan
+      ? (done.approved
+        ? 'Payment received. Your plan is active: every billing period adds its bill to your plan, and you can stop it any time.'
+        : 'Your plan is created. It starts once our team confirms your UPI payment.')
+      : (done.approved
+        ? 'Payment received. Your work will start within 4 to 24 hours. Follow its progress, send files and see invoices in your project.'
+        : 'Your project is created. Once our team confirms your UPI payment, your work will start within 4 to 24 hours.');
     return (
-      <Shell header={<CustomerPageHeader title={done.approved ? 'Your project is created' : 'Payment submitted'} />}>
+      <Shell header={<CustomerPageHeader title={done.approved ? (done.plan ? 'Your plan is active' : 'Your project is created') : 'Payment submitted'} />}>
         <section role="status" className={`${panel} items-center gap-4 p-6 text-center`}>
           <Icon className={`h-12 w-12 ${done.approved ? 'text-[var(--badge-success-fg)]' : 'text-[var(--badge-pending-fg)]'}`} strokeWidth={1.75} />
           <h2 className="text-xl font-bold text-[var(--text-primary)]">{item?.name}</h2>
-          <p className="text-base text-[var(--text-secondary)]">{done.approved
-            ? 'Payment received. Your work will start within 4 to 24 hours. Follow its progress, send files and see invoices in your project.'
-            : 'Your project is created. Once our team confirms your UPI payment, your work will start within 4 to 24 hours.'}</p>
-          <Link to={orderPath(done.orderId)} className={primaryButton}>Open my project →</Link>
+          <p className="text-base text-[var(--text-secondary)]">{successMessage}</p>
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            <Link to={targetPath} className={primaryButton}>Open my {thing} →</Link>
+            <Link to={PACKAGES_PATH} className="text-sm font-semibold text-[var(--text-secondary)] underline underline-offset-4">Explore more packages</Link>
+          </div>
         </section>
+        <PaymentSuccessModal
+          open={popupOpen}
+          approved={Boolean(done.approved)}
+          message={successMessage}
+          primaryLabel={`Open my ${thing} →`}
+          onPrimary={() => navigate(targetPath)}
+          secondaryLabel="Stay here"
+          onStay={() => setPopupOpen(false)}
+          redirectLabel={`Taking you to your ${thing}`}
+        />
       </Shell>
     );
   }
