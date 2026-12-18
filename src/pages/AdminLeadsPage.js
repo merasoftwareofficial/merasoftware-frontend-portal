@@ -22,7 +22,6 @@ import leadSourceOptions from "../helpers/leadSourceOptions";
 import { DEFAULT_SORT, nextSort, parseSort, sortRows, timeValue } from "../helpers/adminListSort";
 import { DEFAULT_LEAD_STATUS, getLeadCategoryList, LEAD_STATUSES, leadStatusLabel, leadStatusStyle, PROPOSAL_SENT } from "../helpers/leadStatuses";
 import ProposalSentBadge from "../components/admin/ProposalSentBadge";
-import OfferSubscribedBadge from "../components/admin/OfferSubscribedBadge";
 import isAccountEmail from "../helpers/accountEmail";
 import { matchesSearch } from "../helpers/searchText";
 import { whatsappChatHref } from "../helpers/whatsappChat";
@@ -34,6 +33,7 @@ const sortColumns = [
   { key: "contact", first: "Asc", value: (lead) => lead.email || "" },
   // The same order as the status filter above the list, not alphabetical.
   { key: "status", first: "Asc", value: (lead) => { const rank = LEAD_STATUSES.indexOf(lead.status || DEFAULT_LEAD_STATUS); return rank < 0 ? null : rank; } },
+  { key: "type", first: "Asc", value: (lead) => (lead.convertedToUserId ? "Client" : "Lead") },
   { key: "source", first: "Asc", value: (lead) => lead.source || "" },
   { key: "added", first: "Desc", value: (lead) => timeValue(lead.createdAt) },
   { key: "lastUpdated", first: "Desc", value: (lead) => timeValue(getLeadLastUpdated(lead)) },
@@ -63,8 +63,6 @@ const AdminLeadsPage = () => {
   const setStatusFilter = value => setFilter("status", value, "all");
   const proposalSentOnly = searchParams.get("proposal") === "1";
   const setProposalSentOnly = value => setFilter("proposal", (typeof value === 'function' ? value(proposalSentOnly) : value) ? "1" : "");
-  const offerSubscribedOnly = searchParams.get("offer") === "1";
-  const setOfferSubscribedOnly = value => setFilter("offer", (typeof value === 'function' ? value(offerSubscribedOnly) : value) ? "1" : "");
   const [showAddModal, setShowAddModal] = useState(false);
   const [form, setForm] = useState(emptyForm);
   const [saving, setSaving] = useState(false);
@@ -384,10 +382,6 @@ const AdminLeadsPage = () => {
       result = result.filter((lead) => lead.proposalSentAt);
     }
 
-    if (offerSubscribedOnly) {
-      result = result.filter((lead) => lead.offerSubscribedAt || lead.status === "OfferSubscription");
-    }
-
     if (query) {
       result = result.filter((lead) => matchesSearch(query, {
         texts: [lead.name, lead.businessName, lead.email],
@@ -397,7 +391,7 @@ const AdminLeadsPage = () => {
 
     return sortRows(result, sort, sortColumns);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `sort` is rebuilt from these two strings each render.
-  }, [leads, offerSubscribedOnly, proposalSentOnly, searchTerm, sort.key, sort.direction, statusFilter, typeFilter]);
+  }, [leads, proposalSentOnly, searchTerm, sort.key, sort.direction, statusFilter, typeFilter]);
 
   const statusFilterOptions = useMemo(() => {
     const scoped = typeFilter === "leads"
@@ -411,7 +405,7 @@ const AdminLeadsPage = () => {
       counts.set(s, (counts.get(s) || 0) + 1);
     }
     return [
-      { value: "all", label: "All" },
+      { value: "all", label: "All Categories" },
       ...getLeadCategoryList()
         .filter((cat) => !cat.attributeManaged)
         .filter((cat) => typeFilter !== "clients" || !cat.leadOnly)
@@ -480,7 +474,7 @@ const AdminLeadsPage = () => {
             }
           />
 
-          <Surface radius="panel" sheen className="overflow-hidden">
+          <Surface radius="panel" sheen>
             {(refreshError || countError || liveStatus === 'unavailable') && (
               <p role="status" className="relative border-b border-[var(--glass-border)] bg-[var(--glass-bg-subtle)] px-5 py-2.5 text-sm text-[var(--text-secondary)]">
                 {refreshError || countError || 'Live updates temporarily unavailable.'}{" "}
@@ -490,7 +484,7 @@ const AdminLeadsPage = () => {
               </p>
             )}
 
-            <div className="relative border-b border-[var(--glass-border)] bg-[var(--glass-bg-subtle)] px-4 py-4 sm:px-6">
+            <div className="relative z-10 border-b border-[var(--glass-border)] bg-[var(--glass-bg-subtle)] px-4 py-4 sm:px-6">
               <div className="relative w-full">
                 <Search className="absolute left-3.5 top-3 text-[var(--text-muted)]" size={18} />
                 <input
@@ -502,55 +496,48 @@ const AdminLeadsPage = () => {
                 />
               </div>
 
-              <div className="mt-3 flex flex-wrap items-center gap-2">
-                {[
-                  { value: "all", label: "All" },
-                  { value: "leads", label: "Leads Only" },
-                  { value: "clients", label: "Clients Only" },
-                ].map((opt) => (
+              <div className="mt-3 flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+                <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
+                  <div className="sm:w-44">
+                    <KeyboardSelect
+                      value={typeFilter}
+                      onChange={setTypeFilter}
+                      options={[
+                        { value: "all", label: "All" },
+                        { value: "leads", label: "Leads Only" },
+                        { value: "clients", label: "Clients Only" },
+                      ]}
+                      className="!py-2 !rounded-xl"
+                    />
+                  </div>
+                  <div className="sm:hidden">
+                    <KeyboardSelect
+                      value={statusFilter}
+                      onChange={setStatusFilter}
+                      options={statusFilterOptions}
+                      className="!py-2 !rounded-xl"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 sm:justify-end">
                   <button
-                    key={opt.value}
                     type="button"
-                    aria-pressed={typeFilter === opt.value}
-                    onClick={() => setTypeFilter(opt.value)}
-                    className={filterPillClass(typeFilter === opt.value)}
+                    aria-pressed={proposalSentOnly}
+                    onClick={() => setProposalSentOnly((current) => !current)}
+                    className={filterPillClass(proposalSentOnly)}
                   >
-                    {opt.label}
+                    {PROPOSAL_SENT}
                   </button>
-                ))}
-              </div>
-
-              <div className="mt-2.5 flex flex-wrap gap-2">
-                {statusFilterOptions.map((option) => (
-                  <button
-                    key={option.value}
-                    type="button"
-                    aria-pressed={statusFilter === option.value}
-                    onClick={() => setStatusFilter(option.value)}
-                    className={filterPillClass(statusFilter === option.value)}
-                  >
-                    {option.label}
-                  </button>
-                ))}
-
-                <span className="mx-1 hidden w-px self-stretch bg-[var(--glass-border)] sm:block" aria-hidden="true" />
-
-                <button
-                  type="button"
-                  aria-pressed={proposalSentOnly}
-                  onClick={() => setProposalSentOnly((current) => !current)}
-                  className={filterPillClass(proposalSentOnly)}
-                >
-                  {PROPOSAL_SENT}
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={offerSubscribedOnly}
-                  onClick={() => setOfferSubscribedOnly((current) => !current)}
-                  className={filterPillClass(offerSubscribedOnly)}
-                >
-                  Offer Subscribed
-                </button>
+                  <div className="hidden sm:block sm:w-52">
+                    <KeyboardSelect
+                      value={statusFilter}
+                      onChange={setStatusFilter}
+                      options={statusFilterOptions}
+                      className="!py-2 !rounded-xl"
+                    />
+                  </div>
+                </div>
               </div>
             </div>
 
@@ -560,10 +547,10 @@ const AdminLeadsPage = () => {
               { label: "Lead", sortKey: "name", className: "col-span-12 lg:col-span-2" },
               { label: "Contact", sortKey: "contact", className: "col-span-6 lg:col-span-2" },
               { label: "Status", sortKey: "status", className: "col-span-6 lg:col-span-2" },
+              { label: "Type", sortKey: "type", className: "col-span-6 lg:col-span-1" },
               { label: "Source", sortKey: "source", className: "col-span-6 lg:col-span-1" },
               { label: "Added", sortKey: "added", className: "col-span-6 lg:col-span-2" },
               { label: "Modified", sortKey: "lastUpdated", className: "col-span-6 lg:col-span-2" },
-              { label: "Action", className: "col-span-6 text-right lg:col-span-1" },
             ]}
             loading={loading}
             updating={updating}
@@ -605,19 +592,18 @@ const AdminLeadsPage = () => {
                   </div>
                 </div>
                 <div className="col-span-6 flex flex-wrap items-center justify-end gap-1.5 lg:col-span-2 lg:justify-start">
-                  {lead.convertedToUserId ? (
-                    <span className={["inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold", leadStatusStyle("Won")].join(" ")}>
-                      Client
-                    </span>
-                  ) : null}
                   <span className={["inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold", leadStatusStyle(lead.status)].join(" ")}>
                     {leadStatusLabel(lead.status)}
                   </span>
                   {lead.proposalSentAt ? <ProposalSentBadge /> : null}
-                  {lead.offerSubscribedAt ? <OfferSubscribedBadge /> : null}
                   {lead.contactBlock && !["dead", "wrong"].includes(lead.contactBlock.reason) ? (
                     <Badge tone="neutral" size="sm">{lead.contactBlock.label}</Badge>
                   ) : null}
+                </div>
+                <div className="col-span-6 lg:col-span-1 lg:flex lg:items-center">
+                  <Badge tone={lead.convertedToUserId ? "success" : "neutral"} size="sm">
+                    {lead.convertedToUserId ? "Client" : "Lead"}
+                  </Badge>
                 </div>
                 <div className="col-span-6 lg:col-span-1 lg:flex lg:items-center">
                   <p className="truncate text-xs text-[var(--text-secondary)] sm:text-sm">{lead.source || "—"}</p>
@@ -625,12 +611,8 @@ const AdminLeadsPage = () => {
                 <div className="col-span-6 lg:col-span-2 lg:flex lg:items-center">
                   <AdminDateTime value={lead.createdAt} />
                 </div>
-                <div className="col-span-6 lg:col-span-2 lg:flex lg:items-center">
+                <div className="col-span-12 flex items-center justify-between gap-2 lg:col-span-2">
                   <AdminDateTime value={getLeadLastUpdated(lead)} />
-                </div>
-
-                {/* Action column — Delete button (visible on touchscreens, hover-revealed on desktop). */}
-                <div className="col-span-6 flex items-center justify-end lg:col-span-1">
                   {(!lead.convertedToUserId || lead.clientInTrash) ? (
                     <button
                       type="button"
@@ -640,7 +622,7 @@ const AdminLeadsPage = () => {
                       }}
                       disabled={deletingId === lead._id}
                       aria-label={`Delete lead ${lead.name || ""}`}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 px-3 py-1.5 text-xs font-semibold text-white opacity-100 transition hover:bg-red-700 focus:opacity-100 focus:outline-none focus:ring-2 focus:ring-red-300 disabled:cursor-not-allowed disabled:opacity-100 lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus:opacity-100"
+                      className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-red-600 px-2.5 py-1.5 text-xs font-semibold text-white opacity-100 transition hover:bg-red-700 focus:opacity-100 focus:outline-none focus:ring-2 focus:ring-red-300 disabled:cursor-not-allowed disabled:opacity-100 lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus:opacity-100"
                     >
                       {deletingId === lead._id ? (
                         <Loader2 size={14} className="animate-spin" />

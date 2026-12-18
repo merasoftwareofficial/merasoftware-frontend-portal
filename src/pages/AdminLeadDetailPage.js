@@ -19,11 +19,10 @@ import { LEAD_CACHE, patchCachedRow } from "../utils/resourceCache";
 import DataSpinner from "../components/admin/DataSpinner";
 import UpdatingSign from "../components/admin/UpdatingSign";
 import isAccountEmail from "../helpers/accountEmail";
-import { clientBehaviourOptions, DEFAULT_CLIENT_BEHAVIOUR, DEFAULT_LEAD_STATUS, leadStatusLabel, leadStatusOptions, leadStatusStyle, offerStageOptions } from "../helpers/leadStatuses";
+import { clientBehaviourOptions, DEFAULT_CLIENT_BEHAVIOUR, DEFAULT_LEAD_STATUS, leadStatusLabel, leadStatusOptions, leadStatusStyle } from "../helpers/leadStatuses";
 import LeadProposals from "../components/admin/LeadProposals";
 import LeadRichMessageEditor from "../components/admin/LeadRichMessageEditor";
 import ProposalSentBadge from "../components/admin/ProposalSentBadge";
-import OfferSubscribedBadge from "../components/admin/OfferSubscribedBadge";
 import WhatsAppPhoneBadge from "../components/admin/WhatsAppPhoneBadge";
 import AdminFollowUpControls, { DEFAULT_FOLLOW_UP_STATE } from "../components/admin/AdminFollowUpControls";
 
@@ -402,10 +401,7 @@ const AdminLeadDetailPage = () => {
   const [followUpNote, setFollowUpNote] = useState("");
   const [followUpBadge, setFollowUpBadge] = useState("");
   const [followUpFile, setFollowUpFile] = useState(null);
-  const [followUpOffer, setFollowUpOffer] = useState("");
-  const [timelineTab, setTimelineTab] = useState("all");
   const [followUpSaving, setFollowUpSaving] = useState(false);
-  const [offerSubSaving, setOfferSubSaving] = useState(false);
   const [converting, setConverting] = useState(false);
   const [showConvertConfirm, setShowConvertConfirm] = useState(false);
   const [showUpgradeConfirm, setShowUpgradeConfirm] = useState(false);
@@ -477,17 +473,6 @@ const AdminLeadDetailPage = () => {
   const isConverted = Boolean(lead?.convertedToUserId);
   const currentStatus = lead?.status || (isConverted ? DEFAULT_CLIENT_BEHAVIOUR : DEFAULT_LEAD_STATUS);
 
-  const offerTargets = useMemo(() => lead?.offerTargets || [], [lead]);
-  const targetFor = (slug) => offerTargets.find((row) => row.offerSlug === slug);
-  const chosenTarget = targetFor(followUpOffer);
-
-  // Choosing an offer means the stage below is that offer's. General goes back to the lead's own.
-  const chooseFollowUpOffer = (slug) => {
-    badgeChosen.current = true;
-    setFollowUpOffer(slug);
-    setFollowUpBadge(targetFor(slug)?.stage || currentStatus || DEFAULT_LEAD_STATUS);
-  };
-
   // The server words every outcome other than an opened popup (updateLead.js finalMessageNote).
   const noticeFinalMessage = (note) => {
     if (note) toast.info(note);
@@ -551,32 +536,6 @@ const AdminLeadDetailPage = () => {
     finally { setStoppingCountdown(false); }
   };
 
-  const handleToggleOfferSubscription = async () => {
-    if (!actionsOpen || offerSubSaving) return;
-    const nextSubscribed = !Boolean(lead?.offerSubscribedAt);
-    try {
-      setOfferSubSaving(true);
-      const response = await fetch(`${SummaryApi.updateLead.url}/${leadId}`, {
-        method: SummaryApi.updateLead.method,
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "setOfferSubscription", subscribed: nextSubscribed }),
-      });
-      const result = await response.json();
-      if (!result.success) {
-        toast.error(result.message || "Failed to update offer subscription");
-        return;
-      }
-      toast.success(nextSubscribed ? "Added to Offer Subscription" : "Removed from Offer Subscription");
-      await fetchLead();
-    } catch (error) {
-      console.error("Error updating offer subscription:", error);
-      toast.error("Error updating offer subscription");
-    } finally {
-      setOfferSubSaving(false);
-    }
-  };
-
   const handleAddFollowUp = async (event) => {
     event.preventDefault();
     if (!followUpNote.trim()) {
@@ -591,7 +550,6 @@ const AdminLeadDetailPage = () => {
       formData.append("action", "followUp");
       formData.append("badge", followUpBadge);
       formData.append("note", followUpNote);
-      if (chosenTarget) formData.append("offerSlug", chosenTarget.offerSlug);
       if (followUpFile) {
         formData.append("attachment", followUpFile);
       }
@@ -758,9 +716,9 @@ const AdminLeadDetailPage = () => {
   };
 
   const followUps = useMemo(() => {
-    const list = (lead?.followUps || []).filter((item) => timelineTab === "all" || (timelineTab === "general" ? !item.offerSlug : item.offerSlug === timelineTab));
+    const list = lead?.followUps || [];
     return [...list].sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
-  }, [lead, timelineTab]);
+  }, [lead]);
 
   const stopCountdownControl = actionsOpen && finalMessage?.stopLabel ? <div>
     {showStopCountdown ? <form onSubmit={stopCountdown} className="space-y-2">
@@ -813,7 +771,7 @@ const AdminLeadDetailPage = () => {
           }
           meta={
             <>
-              <AdminInfoPill label={isConverted ? "Identity" : "Category"} value={isConverted ? "Client" : shownLead || !loading ? leadStatusLabel(shownLead?.status) : "..."} />
+              <AdminInfoPill label="Category" value={shownLead || !loading ? leadStatusLabel(shownLead?.status) : "..."} />
               <AdminInfoPill label="Source" value={shownLead?.source || (loading ? "..." : "N/A")} />
               <AdminInfoPill label="Added" value={lead?.createdAt ? new Date(lead.createdAt).toLocaleDateString("en-IN") : loading ? "..." : "N/A"} />
             </>
@@ -868,34 +826,12 @@ const AdminLeadDetailPage = () => {
                     {lead.inquiry.firstAt ? new Date(lead.inquiry.firstAt).toLocaleString("en-IN") : ""}
                     {lead.inquiry.lastAt && lead.inquiry.lastAt !== lead.inquiry.firstAt ? ` · last message ${new Date(lead.inquiry.lastAt).toLocaleString("en-IN")}` : ""}
                   </p>
-                  {lead.inquiry.profileName ? <p className="mt-1 text-xs text-[var(--text-muted)]">WhatsApp name: {lead.inquiry.profileName} (may not be their real name)</p> : null}
                 </div>
               ) : null}
               {lead?.notes ? (
                 <div className="mt-4 border-t border-[var(--glass-border)] pt-4">
                   <h4 className="text-xs font-bold uppercase tracking-wide text-[var(--text-secondary)]">Notes</h4>
                   <p className="mt-2 whitespace-pre-wrap text-sm text-[var(--text-primary)]">{lead.notes}</p>
-                </div>
-              ) : null}
-              {shownLead ? (
-                <div className="mt-4 border-t border-[var(--glass-border)] pt-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <h4 className="text-xs font-bold uppercase tracking-wide text-[var(--text-secondary)]">Offer Subscription</h4>
-                      <p className="mt-0.5 text-xs text-[var(--text-muted)]">
-                        {shownLead.offerSubscribedAt ? "Subscribed to offer campaigns." : "Not in offer subscription."}
-                      </p>
-                    </div>
-                    <GlassButton
-                      size="sm"
-                      variant={shownLead.offerSubscribedAt ? "glass" : "primary"}
-                      disabled={!actionsOpen || offerSubSaving}
-                      onClick={handleToggleOfferSubscription}
-                      className="disabled:cursor-not-allowed disabled:opacity-50"
-                    >
-                      {offerSubSaving ? "Saving..." : shownLead.offerSubscribedAt ? "Remove" : "Add to Offer Subscription"}
-                    </GlassButton>
-                  </div>
                 </div>
               ) : null}
               {isConverted ? (
@@ -945,7 +881,7 @@ const AdminLeadDetailPage = () => {
                     }}
                     className="w-full rounded-xl border border-[var(--glass-border)] bg-[var(--glass-bg)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[var(--glass-border-strong)] focus:outline-none"
                   >
-                    <option value="template">Saved Templates (Client)</option>
+                    <option value="template">Saved Templates</option>
                     <option value="system">System Messages</option>
                   </select>
                 </div>
@@ -1129,10 +1065,9 @@ const AdminLeadDetailPage = () => {
                         {activeSysOpt.note}
                       </p>
                     ) : null}
-                    {(lead?.proposalSentAt || lead?.offerSubscribedAt) ? (
+                    {lead?.proposalSentAt ? (
                       <div className="flex flex-wrap items-center gap-2">
-                        {lead?.proposalSentAt ? <ProposalSentBadge className="px-3 py-1 text-xs" /> : null}
-                        {lead?.offerSubscribedAt ? <OfferSubscribedBadge className="px-3 py-1 text-xs" /> : null}
+                        <ProposalSentBadge className="px-3 py-1 text-xs" />
                       </div>
                     ) : null}
                     {finalMessageBlock}
@@ -1291,27 +1226,15 @@ const AdminLeadDetailPage = () => {
               </div>
             </Surface>
 
-            {offerTargets.length ? (
-              <Surface size="card" radius="panel" sheen>
-                <h3 className="text-xs font-bold uppercase tracking-wide text-[var(--text-secondary)]">Offers</h3>
-                <ul className="mt-3 space-y-2">
-                  {offerTargets.map((row) => (
-                    <li key={row.offerSlug} className="flex items-center justify-between gap-2 text-sm text-[var(--text-primary)]">
-                      <span className="min-w-0 break-words">{row.offerTitle || row.offerSlug}</span>
-                      <span className={["inline-flex shrink-0 rounded-full border px-3 py-1 text-xs font-semibold", leadStatusStyle(row.stage)].join(" ")}>{leadStatusLabel(row.stage)}</span>
-                    </li>
-                  ))}
-                </ul>
-              </Surface>
+            {!isConverted ? (
+              <LeadProposals lead={lead} loading={loading} readOnly={false} actionsOpen={actionsOpen} onChanged={fetchLead} />
             ) : null}
-
-            <LeadProposals lead={lead} loading={loading} readOnly={isConverted} actionsOpen={actionsOpen} onChanged={fetchLead} />
 
             {!isConverted ? (
               <Surface size="card" radius="panel" sheen>
                 <h3 className="text-xs font-bold uppercase tracking-wide text-[var(--text-secondary)]">Convert</h3>
                 <p className="mt-2 text-xs text-[var(--text-muted)]">
-                  Creates a customer account (default password <span className="font-semibold text-[var(--text-primary)]">1234</span>). Requires phone and email.
+                  Creates a customer account. Requires phone and email.
                 </p>
                 <GlassButton
                   variant="primary"
@@ -1345,29 +1268,18 @@ const AdminLeadDetailPage = () => {
 
               {lead ? (
                 <form onSubmit={handleAddFollowUp} className="mt-3 space-y-3">
-                  {offerTargets.length ? (
-                    <div>
-                      <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]">For</label>
-                      <KeyboardSelect
-                        value={followUpOffer}
-                        onChange={chooseFollowUpOffer}
-                        options={[{ value: "", label: "General" }, ...offerTargets.map((row) => ({ value: row.offerSlug, label: row.offerTitle || row.offerSlug }))]}
-                        onConfirm={() => followUpBadgeRef.current?.focus()}
-                      />
-                    </div>
-                  ) : null}
                   {/* Stage + file side by side; remark below (full width). */}
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-3 pb-5 sm:grid-cols-2">
                     {/* Stage badge (dropdown) — colored so the timeline flow is readable. */}
                     <div>
                       <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
-                        {isConverted && !chosenTarget ? "Status" : "Stage"}
+                        {isConverted ? "Status" : "Stage"}
                       </label>
                       <KeyboardSelect
                         ref={followUpBadgeRef}
                         value={followUpBadge}
                         onChange={(value) => { badgeChosen.current = true; setFollowUpBadge(value); }}
-                        options={chosenTarget ? offerStageOptions(chosenTarget.stage) : isConverted ? clientBehaviourOptions(currentStatus) : leadStatusOptions(lead?.status)}
+                        options={isConverted ? clientBehaviourOptions(currentStatus) : leadStatusOptions(lead?.status)}
                         onConfirm={() => followUpFileRef.current?.focus()}
                         className="font-semibold"
                       />
@@ -1424,27 +1336,6 @@ const AdminLeadDetailPage = () => {
                 </form>
               ) : null}
 
-              {offerTargets.length ? (
-                <div className="mt-5 flex flex-wrap gap-2" role="group" aria-label="Show follow-ups for">
-                  {[{ id: "all", label: "All" }, { id: "general", label: "General" }, ...offerTargets.map((row) => ({ id: row.offerSlug, label: row.offerTitle || row.offerSlug }))].map((tab) => (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      aria-pressed={timelineTab === tab.id}
-                      onClick={() => setTimelineTab(tab.id)}
-                      className={[
-                        "rounded-full px-3.5 py-1.5 text-xs font-semibold transition",
-                        timelineTab === tab.id
-                          ? "bg-[var(--nav-active-bg)] text-[var(--nav-active-fg)] shadow-[var(--nav-active-shadow)]"
-                          : "border border-[var(--glass-border)] bg-[var(--glass-bg)] text-[var(--text-secondary)] hover:bg-[var(--glass-bg-hover)] hover:text-[var(--text-primary)]",
-                      ].join(" ")}
-                    >
-                      {tab.label}
-                    </button>
-                  ))}
-                </div>
-              ) : null}
-
               <div className="mt-5 space-y-3">
                 {followUps.length === 0 ? (
                   <p className="rounded-2xl border border-[var(--glass-border)] bg-[var(--glass-bg-subtle)] px-4 py-6 text-center text-sm text-[var(--text-muted)]">
@@ -1461,7 +1352,7 @@ const AdminLeadDetailPage = () => {
                                 ref={editBadgeRef}
                                 value={editBadge}
                                 onChange={(value) => setEditBadge(value)}
-                                options={item.offerSlug ? offerStageOptions(targetFor(item.offerSlug)?.stage, item.badge) : isConverted ? [{ value: item.badge, label: leadStatusLabel(item.badge), className: leadStatusStyle(item.badge) }] : leadStatusOptions(item.badge)}
+                                options={isConverted ? clientBehaviourOptions(item.badge) : leadStatusOptions(item.badge)}
                                 onConfirm={() => editNoteRef.current?.focus()}
                                 className="font-semibold"
                               />
@@ -1517,7 +1408,7 @@ const AdminLeadDetailPage = () => {
                               ) : null}
                               {item.offerSlug ? (
                                 <Badge tone="neutral" size="sm">
-                                  {targetFor(item.offerSlug)?.offerTitle || item.offerSlug}
+                                  {item.offerSlug}
                                 </Badge>
                               ) : null}
                             </div>

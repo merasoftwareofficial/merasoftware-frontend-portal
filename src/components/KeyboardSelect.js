@@ -18,7 +18,7 @@ const KeyboardSelect = React.forwardRef(
     React.useImperativeHandle(ref, () => buttonRef.current);
 
     const selectedOption = options.find((option) => option.value === value) || null;
-    const selectedColors = selectedOption?.className;
+    const outlineClass = selectedOption?.outlineClassName;
 
     useEffect(() => {
       if (!isOpen) return undefined;
@@ -89,37 +89,41 @@ const KeyboardSelect = React.forwardRef(
           aria-haspopup="listbox"
           aria-expanded={isOpen}
           disabled={disabled}
-          className={`flex w-full items-center justify-between rounded-2xl border px-4 py-3 text-left text-sm outline-none transition focus:ring-4 disabled:cursor-wait disabled:opacity-70 ${selectedColors ? `${selectedColors} focus:ring-slate-200` : "border-slate-200 bg-slate-50 text-slate-900 focus:border-emerald-400 focus:bg-white focus:ring-emerald-100"} ${className}`}
+          className={`flex w-full items-center justify-between rounded-2xl bg-[var(--glass-bg)] px-4 py-3 text-left text-sm text-[var(--text-primary)] outline-none transition focus:bg-[var(--glass-bg-strong)] focus:ring-2 focus:ring-[var(--glass-border-strong)] disabled:cursor-wait disabled:opacity-70 ${outlineClass ? `border-2 ${outlineClass}` : "border border-[var(--glass-border)] focus:border-[var(--glass-border-strong)]"} ${className}`}
         >
-          <span className={selectedOption ? "" : "text-slate-400"}>
+          <span className={selectedOption ? "" : "text-[var(--text-muted)]"}>
             {selectedOption ? selectedOption.label : placeholder}
           </span>
-          <ChevronDown size={16} className={selectedColors ? "opacity-60" : "text-slate-400"} />
+          <ChevronDown size={16} className="text-[var(--text-muted)]" />
         </button>
 
         {isOpen && (
           <ul
             ref={listRef}
             role="listbox"
-            className="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-2xl border border-slate-200 bg-white py-1 shadow-lg"
+            className="absolute z-20 mt-1 max-h-60 w-full overflow-auto rounded-2xl border border-[var(--glass-border)] bg-[var(--menu-bg)] p-1 shadow-xl backdrop-blur-xl"
           >
-            {options.map((option, index) => (
-              <li
-                key={option.value}
-                role="option"
-                aria-selected={option.value === value}
-                data-active={index === highlightIndex}
-                onMouseEnter={() => setHighlightIndex(index)}
-                onClick={() => commitSelection(index)}
-                className={`cursor-pointer px-4 py-2 text-sm ${
-                  option.className
-                    ? `${option.className} ${index === highlightIndex ? "ring-2 ring-inset ring-current font-semibold" : ""}`
-                    : index === highlightIndex ? "bg-emerald-50 text-emerald-800" : "text-slate-700"
-                }`}
-              >
-                {option.label}
-              </li>
-            ))}
+            {options.map((option, index) => {
+              const isHighlighted = index === highlightIndex;
+              const isSelected = option.value === value;
+              return (
+                <li
+                  key={option.value}
+                  role="option"
+                  aria-selected={isSelected}
+                  data-active={isHighlighted}
+                  onMouseEnter={() => setHighlightIndex(index)}
+                  onClick={() => commitSelection(index)}
+                  className={`cursor-pointer rounded-xl px-3 py-2 text-sm transition ${
+                    isHighlighted
+                      ? "bg-slate-200/75 text-slate-950 font-medium"
+                      : "text-[var(--text-primary)]"
+                  } ${isSelected ? "font-semibold text-accent-text" : ""}`}
+                >
+                  {option.label}
+                </li>
+              );
+            })}
           </ul>
         )}
       </div>

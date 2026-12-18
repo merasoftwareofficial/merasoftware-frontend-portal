@@ -10,6 +10,7 @@ import AdminPageHeader from "../components/admin/AdminPageHeader";
 import Surface from "../components/Surface";
 import GlassButton from "../components/GlassButton";
 import Badge from "../components/Badge";
+import KeyboardSelect from "../components/KeyboardSelect";
 import { adminReturnState, getAdminPath } from "../helpers/adminReturnNavigation";
 import AdminWorkspaceList from "../components/admin/AdminWorkspaceList";
 import AdminDateTime from "../components/admin/AdminDateTime";
@@ -158,8 +159,8 @@ const AdminClientsPage = () => {
           )}
         />
 
-        <Surface radius="panel" sheen className="overflow-hidden">
-          <div className="relative border-b border-[var(--glass-border)] bg-[var(--glass-bg-subtle)] px-4 py-4 sm:px-6">
+        <Surface radius="panel" sheen>
+          <div className="relative z-10 border-b border-[var(--glass-border)] bg-[var(--glass-bg-subtle)] px-4 py-4 sm:px-6">
             <div className="relative w-full">
               <Search className="absolute left-3.5 top-3 text-[var(--text-muted)]" size={18} />
               <input
@@ -171,46 +172,23 @@ const AdminClientsPage = () => {
               />
             </div>
 
-            <div className="mt-3 flex flex-wrap gap-2">
-              {WORK_FILTERS.map((option) => {
-                const isActive = workFilter === option.value;
-                return (
-                  <button
-                    key={option.value}
-                    type="button"
-                    aria-pressed={isActive}
-                    onClick={() => setWorkFilter(option.value)}
-                    className={[
-                      "rounded-full px-3.5 py-1.5 text-xs font-semibold transition",
-                      isActive
-                        ? "bg-[var(--nav-active-bg)] text-[var(--nav-active-fg)] shadow-[var(--nav-active-shadow)]"
-                        : "border border-[var(--glass-border-strong)] bg-[var(--badge-neutral-bg)] text-[var(--text-primary)] hover:bg-[var(--glass-bg-hover)]",
-                    ].join(" ")}
-                  >
-                    {option.label}
-                  </button>
-                );
-              })}
-              <span className="mx-1 hidden w-px self-stretch bg-[var(--glass-border)] sm:block" aria-hidden="true" />
-              {[{ value: "all", label: "All Categories" }, ...CLIENT_CATEGORY_OPTIONS].map((option) => {
-                const isActive = categoryFilter === option.value;
-                return (
-                  <button
-                    key={option.value}
-                    type="button"
-                    aria-pressed={isActive}
-                    onClick={() => setCategoryFilter(option.value)}
-                    className={[
-                      "rounded-full px-3.5 py-1.5 text-xs font-semibold transition",
-                      isActive
-                        ? "bg-[var(--nav-active-bg)] text-[var(--nav-active-fg)] shadow-[var(--nav-active-shadow)]"
-                        : "border border-[var(--glass-border-strong)] bg-[var(--badge-neutral-bg)] text-[var(--text-primary)] hover:bg-[var(--glass-bg-hover)]",
-                    ].join(" ")}
-                  >
-                    {option.label}
-                  </button>
-                );
-              })}
+            <div className="mt-3 grid grid-cols-2 gap-2 sm:flex sm:items-center sm:justify-between">
+              <div className="sm:w-48">
+                <KeyboardSelect
+                  value={workFilter}
+                  onChange={setWorkFilter}
+                  options={WORK_FILTERS.map(({ value, label }) => ({ value, label }))}
+                  className="!py-2 !rounded-xl"
+                />
+              </div>
+              <div className="sm:w-52">
+                <KeyboardSelect
+                  value={categoryFilter}
+                  onChange={setCategoryFilter}
+                  options={[{ value: "all", label: "All Categories" }, ...CLIENT_CATEGORY_OPTIONS]}
+                  className="!py-2 !rounded-xl"
+                />
+              </div>
             </div>
           </div>
 

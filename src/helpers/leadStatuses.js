@@ -7,23 +7,23 @@ export const DEFAULT_CLIENT_CATEGORY = "Contacted";
 export const DEFAULT_CLIENT_BEHAVIOUR = DEFAULT_CLIENT_CATEGORY;
 
 const CATEGORY_DISPLAY = {
-  Inquiry: { label: "Inquiry", style: "bg-violet-100 text-violet-800 border-violet-200", tone: "pending" },
-  Contacted: { label: "Neutral", style: "bg-blue-100 text-blue-800 border-blue-200", tone: "pending" },
-  Reservation: { label: "Reservation", style: "bg-indigo-100 text-indigo-800 border-indigo-200", tone: "pending" },
-  OfferSubscription: { label: "Offer Subscription", style: "bg-teal-100 text-teal-800 border-teal-200", tone: "pending" },
-  NotNow: { label: "Not Now", style: "bg-amber-100 text-amber-800 border-amber-200", tone: "pending" },
-  Negative: { label: "Negative", style: "bg-red-100 text-red-800 border-red-200", tone: "error" },
-  Unsubscribed: { label: "Unsubscribed", style: "bg-zinc-200 text-zinc-700 border-zinc-300", tone: "neutral" },
-  Dead: { label: "Dead", style: "bg-slate-200 text-slate-700 border-slate-300", tone: "neutral" },
-  Wrong: { label: "Wrong", style: "bg-zinc-200 text-zinc-700 border-zinc-300", tone: "neutral" },
+  Inquiry: { label: "Inquiry", style: "bg-violet-100 text-violet-800 border-violet-200", outline: "border-violet-500", tone: "pending" },
+  Contacted: { label: "Neutral", style: "bg-blue-100 text-blue-800 border-blue-200", outline: "border-blue-500", tone: "pending" },
+  Reservation: { label: "Reservation", style: "bg-indigo-100 text-indigo-800 border-indigo-200", outline: "border-indigo-500", tone: "pending" },
+  OfferSubscription: { label: "Offer Subscription", style: "bg-teal-100 text-teal-800 border-teal-200", outline: "border-teal-500", tone: "pending" },
+  NotNow: { label: "Not Now", style: "bg-amber-100 text-amber-800 border-amber-200", outline: "border-amber-500", tone: "pending" },
+  Negative: { label: "Negative", style: "bg-red-100 text-red-800 border-red-200", outline: "border-red-500", tone: "error" },
+  Unsubscribed: { label: "Unsubscribed", style: "bg-zinc-200 text-zinc-700 border-zinc-300", outline: "border-zinc-400", tone: "neutral" },
+  Dead: { label: "Dead", style: "bg-slate-200 text-slate-700 border-slate-300", outline: "border-slate-500", tone: "neutral" },
+  Wrong: { label: "Wrong", style: "bg-zinc-200 text-zinc-700 border-zinc-300", outline: "border-zinc-400", tone: "neutral" },
   // Per-offer purchase stage & historical timeline badges
-  Won: { label: "Matured", style: "bg-emerald-100 text-emerald-800 border-emerald-200", tone: "success" },
-  [PROPOSAL_SENT]: { label: PROPOSAL_SENT, style: "bg-amber-100 text-amber-800 border-amber-200", tone: "pending" },
-  Positive: { label: "Positive", style: "bg-cyan-100 text-cyan-800 border-cyan-200", tone: "pending" },
-  Active: { label: "Active", style: "bg-teal-100 text-teal-800 border-teal-200", tone: "pending" },
-  Lazy: { label: "Lazy", style: "bg-yellow-100 text-yellow-800 border-yellow-200", tone: "pending" },
-  Tough: { label: "Tough", style: "bg-orange-100 text-orange-800 border-orange-200", tone: "pending" },
-  Unhappy: { label: "Unhappy", style: "bg-rose-100 text-rose-800 border-rose-200", tone: "error" },
+  Won: { label: "Matured", style: "bg-emerald-100 text-emerald-800 border-emerald-200", outline: "border-emerald-500", tone: "success" },
+  [PROPOSAL_SENT]: { label: PROPOSAL_SENT, style: "bg-amber-100 text-amber-800 border-amber-200", outline: "border-amber-500", tone: "pending" },
+  Positive: { label: "Positive", style: "bg-cyan-100 text-cyan-800 border-cyan-200", outline: "border-cyan-500", tone: "pending" },
+  Active: { label: "Active", style: "bg-teal-100 text-teal-800 border-teal-200", outline: "border-teal-500", tone: "pending" },
+  Lazy: { label: "Lazy", style: "bg-yellow-100 text-yellow-800 border-yellow-200", outline: "border-yellow-500", tone: "pending" },
+  Tough: { label: "Tough", style: "bg-orange-100 text-orange-800 border-orange-200", outline: "border-orange-500", tone: "pending" },
+  Unhappy: { label: "Unhappy", style: "bg-rose-100 text-rose-800 border-rose-200", outline: "border-rose-500", tone: "error" },
 };
 
 let serverConfig = null;
@@ -41,6 +41,9 @@ export const leadStatusLabel = (status) =>
 export const leadStatusStyle = (status) =>
   (CATEGORY_DISPLAY[status] || CATEGORY_DISPLAY[DEFAULT_LEAD_STATUS]).style;
 
+export const leadStatusOutline = (status) =>
+  (CATEGORY_DISPLAY[status] || CATEGORY_DISPLAY[DEFAULT_LEAD_STATUS]).outline;
+
 export const leadStatusTone = (status) =>
   CATEGORY_DISPLAY[status]?.tone || "neutral";
 
@@ -48,10 +51,11 @@ const toOption = (status) => ({
   value: status,
   label: leadStatusLabel(status),
   className: leadStatusStyle(status),
+  outlineClassName: leadStatusOutline(status),
 });
 
 export const getClientCategoryOptions = () =>
-  (serverConfig?.selectableClientCategories?.map((c) => c.value) || ["Contacted", "NotNow", "Negative", "Unsubscribed", "Dead"]).map(toOption);
+  (serverConfig?.selectableClientCategories?.map((c) => c.value) || ["Contacted", "OfferSubscription", "NotNow", "Negative", "Unsubscribed", "Dead"]).map(toOption);
 
 export const CLIENT_CATEGORY_OPTIONS = getClientCategoryOptions();
 export const CLIENT_BEHAVIOUR_OPTIONS = CLIENT_CATEGORY_OPTIONS;
@@ -87,7 +91,7 @@ export const getLeadCategoryList = () => {
     { value: "Inquiry", label: "Inquiry", systemOnly: true, leadOnly: true },
     { value: "Contacted", label: "Neutral", systemOnly: false, leadOnly: false },
     { value: "Reservation", label: "Reservation", systemOnly: true, leadOnly: true },
-    { value: "OfferSubscription", label: "Offer Subscription", systemOnly: false, leadOnly: false, attributeManaged: true },
+    { value: "OfferSubscription", label: "Offer Subscription", systemOnly: false, leadOnly: false },
     { value: "NotNow", label: "Not Now", systemOnly: false, leadOnly: false },
     { value: "Negative", label: "Negative", systemOnly: false, leadOnly: false },
     { value: "Unsubscribed", label: "Unsubscribed", systemOnly: false, leadOnly: false },
