@@ -564,11 +564,14 @@ const AdminLeadsPage = () => {
             footer={expired ? null : `Showing ${displayedLeads.length} of ${leads.length} leads`}
             renderRow={(lead, index) => {
               const lastUpdated = getLeadLastUpdated(lead);
+              const categoryBadge = (
+                <span className={["inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold sm:px-2.5 sm:text-xs", leadStatusStyle(lead.status)].join(" ")}>
+                  {leadStatusLabel(lead.status)}
+                </span>
+              );
               const statusBadges = (
                 <>
-                  <span className={["inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold", leadStatusStyle(lead.status)].join(" ")}>
-                    {leadStatusLabel(lead.status)}
-                  </span>
+                  {categoryBadge}
                   {lead.proposalSentAt ? <ProposalSentBadge /> : null}
                   {lead.contactBlock && !["dead", "wrong"].includes(lead.contactBlock.reason) ? (
                     <Badge tone="neutral" size="sm">{lead.contactBlock.label}</Badge>
@@ -586,7 +589,7 @@ const AdminLeadsPage = () => {
                   email={lead.email}
                   phone={lead.phone}
                   altPhone={lead.altPhone}
-                  badges={statusBadges}
+                  badges={categoryBadge}
                   timestamp={lastUpdated}
                   onClick={() => openLead(lead)}
                   onKeyDown={(e) => {

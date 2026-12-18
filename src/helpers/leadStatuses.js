@@ -10,7 +10,7 @@ const CATEGORY_DISPLAY = {
   Inquiry: { label: "Inquiry", style: "bg-violet-100 text-violet-800 border-violet-200", outline: "border-violet-500", tone: "pending" },
   Contacted: { label: "Neutral", style: "bg-blue-100 text-blue-800 border-blue-200", outline: "border-blue-500", tone: "pending" },
   Reservation: { label: "Reservation", style: "bg-indigo-100 text-indigo-800 border-indigo-200", outline: "border-indigo-500", tone: "pending" },
-  OfferSubscription: { label: "Offer Subscription", style: "bg-teal-100 text-teal-800 border-teal-200", outline: "border-teal-500", tone: "pending" },
+  OfferSubscription: { label: "Subscribed", style: "bg-teal-100 text-teal-800 border-teal-200", outline: "border-teal-500", tone: "pending" },
   NotNow: { label: "Not Now", style: "bg-amber-100 text-amber-800 border-amber-200", outline: "border-amber-500", tone: "pending" },
   Negative: { label: "Negative", style: "bg-red-100 text-red-800 border-red-200", outline: "border-red-500", tone: "error" },
   Unsubscribed: { label: "Unsubscribed", style: "bg-zinc-200 text-zinc-700 border-zinc-300", outline: "border-zinc-400", tone: "neutral" },

@@ -13,14 +13,11 @@ import Badge from "../components/Badge";
 import KeyboardSelect from "../components/KeyboardSelect";
 import { adminReturnState, getAdminPath } from "../helpers/adminReturnNavigation";
 import AdminWorkspaceList from "../components/admin/AdminWorkspaceList";
-import AdminDirectoryRow from "../components/admin/AdminDirectoryRow";
-import AdminDateTime from "../components/admin/AdminDateTime";
+import { AdminClientRow, getClientLastUpdated } from "../components/admin/AdminDirectoryRow";
 import { DEFAULT_SORT, nextSort, parseSort, sortRows, timeValue } from "../helpers/adminListSort";
-import { CLIENT_CATEGORY_OPTIONS, DEFAULT_CLIENT_CATEGORY, leadStatusLabel, leadStatusStyle } from "../helpers/leadStatuses";
+import { CLIENT_CATEGORY_OPTIONS, DEFAULT_CLIENT_CATEGORY } from "../helpers/leadStatuses";
 
 import { matchesSearch } from "../helpers/searchText";
-
-const getClientLastUpdated = (client) => client?.latestActivityAt || client?.createdAt || null;
 
 const getWorkSummary = (client) => client?.workSummary || {};
 
@@ -210,55 +207,15 @@ const AdminClientsPage = () => {
               emptyText={expired ? error : "No clients found."}
               items={expired ? [] : displayedClients}
               footer={expired ? null : `Showing ${displayedClients.length} of ${clients.length} clients`}
-              renderRow={(client, index) => {
-                const categoryBadge = client.category ? (
-                  <span className={["inline-flex shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold", leadStatusStyle(client.category)].join(" ")}>
-                    {leadStatusLabel(client.category)}
-                  </span>
-                ) : null;
-                const lastUpdated = getClientLastUpdated(client);
-                const lastUpdatedTitle = `IST · ${(client.latestActivitySource || "client_created").replaceAll("_", " ")}`;
-
-                return (
-                  <AdminDirectoryRow
-                    key={client._id}
-                    as="button"
-                    index={index}
-                    name={client.name}
-                    businessName={client.businessName}
-                    email={client.email}
-                    phone={client.phone}
-                    altPhone={client.altPhone}
-                    badges={categoryBadge}
-                    timestamp={lastUpdated}
-                    timestampTitle={lastUpdatedTitle}
-                    onClick={() => handleClientOpen(client)}
-                  >
-                    <div className="col-span-12 lg:col-span-3">
-                      <div className="flex items-center gap-2">
-                        <p className="truncate text-sm font-bold text-[var(--text-primary)] sm:text-base">{index + 1}. {client.name || "N/A"}</p>
-                        {categoryBadge}
-                      </div>
-                      {client.businessName ? <p className="mt-0.5 truncate text-xs font-semibold text-[var(--text-secondary)]">{client.businessName}</p> : null}
-                    </div>
-                    <div className="col-span-12 sm:col-span-6 lg:col-span-2 lg:flex lg:items-center">
-                      <div className="min-w-0">
-                        <p className="truncate text-xs font-semibold text-[var(--text-primary)] sm:text-sm">{client.email || "N/A"}</p>
-                        <p className="mt-0.5 truncate text-xs text-[var(--text-muted)]">{client.phone || "N/A"}</p>
-                      </div>
-                    </div>
-                    <div className="col-span-12 sm:col-span-6 lg:col-span-3 lg:flex lg:items-center">
-                      <ClientWorkTags summary={getWorkSummary(client)} />
-                    </div>
-                    <div className="col-span-6 lg:col-span-2 lg:flex lg:items-center">
-                      <AdminDateTime value={client.createdAt} />
-                    </div>
-                    <div className="col-span-6 flex justify-end lg:col-span-2 lg:justify-start">
-                      <AdminDateTime value={lastUpdated} title={lastUpdatedTitle} />
-                    </div>
-                  </AdminDirectoryRow>
-                );
-              }}
+              renderRow={(client, index) => (
+                <AdminClientRow
+                  key={client._id}
+                  client={client}
+                  index={index}
+                  workTags={<ClientWorkTags summary={getWorkSummary(client)} />}
+                  onClick={() => handleClientOpen(client)}
+                />
+              )}
             />
           </div>
         </Surface>
