@@ -4,14 +4,24 @@ import React from "react";
 const dateFormat = new Intl.DateTimeFormat("en-IN", {
   day: "2-digit", month: "short", year: "numeric", timeZone: "Asia/Kolkata",
 });
+const shortDateFormat = new Intl.DateTimeFormat("en-IN", {
+  day: "2-digit", month: "short", timeZone: "Asia/Kolkata",
+});
 const timeFormat = new Intl.DateTimeFormat("en-IN", {
   hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata",
 });
 
-export default function AdminDateTime({ value, title }) {
+export default function AdminDateTime({ value, title, compact = false }) {
   const date = value ? new Date(value) : null;
   if (!date || Number.isNaN(date.getTime())) {
-    return <span className="text-sm text-slate-500">—</span>;
+    return <span className={compact ? "text-xs text-[var(--text-muted)]" : "text-sm text-slate-500"}>—</span>;
+  }
+  if (compact) {
+    return (
+      <time dateTime={date.toISOString()} title={title || "Indian Standard Time (IST)"} className="whitespace-nowrap text-[11px] text-[var(--text-muted)]">
+        {shortDateFormat.format(date)}, {timeFormat.format(date).toUpperCase()}
+      </time>
+    );
   }
   return (
     <time dateTime={date.toISOString()} title={title || "Indian Standard Time (IST)"} className="block whitespace-nowrap">

@@ -7,6 +7,7 @@ import { useResource } from '../hooks/useResource';
 import { DASHBOARD_CACHE } from '../utils/resourceCache';
 import SummaryApi from "../common";
 import AdminWorkspaceList from "../components/admin/AdminWorkspaceList";
+import AdminDirectoryRow from "../components/admin/AdminDirectoryRow";
 import AdminPageHeader from "../components/admin/AdminPageHeader";
 import AdminStatCard from "../components/admin/AdminStatCard";
 import WorkspacePanel from "../components/WorkspacePanel";
@@ -72,7 +73,7 @@ const AdminDashboard = () => {
             </GlassButton>
           )}
         >
-          <div className="p-3 sm:p-5">
+          <div className="p-0 sm:p-5">
             <AdminWorkspaceList
               columns={[
                 { label: "Client", className: "col-span-12 lg:col-span-5" },
@@ -85,14 +86,27 @@ const AdminDashboard = () => {
               items={recentClients}
               renderRow={(client, index) => {
                 const isInactive = String(client.status || "Active").toLowerCase() === "inactive";
+                const statusBadge = (
+                  <Badge tone={isInactive ? "neutral" : "success"} size="sm">
+                    {client.status || "Active"}
+                  </Badge>
+                );
                 return (
-                  <button
+                  <AdminDirectoryRow
                     key={client._id}
-                    type="button"
+                    as="button"
+                    index={index}
+                    name={client.name}
+                    businessName={client.businessName}
+                    email={client.email}
+                    phone={client.phone}
+                    altPhone={client.altPhone}
+                    badges={statusBadge}
+                    timestamp={client.createdAt}
+                    showArrow
                     onClick={() => navigate(`/admin-panel/clients/${client._id}`, {
                       state: { client, ...adminReturnState("/admin-panel/dashboard") },
                     })}
-                    className="grid w-full grid-cols-12 items-center gap-2.5 px-4 py-3.5 text-left transition outline-none hover:bg-[var(--glass-bg-hover)] focus-visible:bg-[var(--glass-bg-hover)] sm:gap-3 sm:px-6 sm:py-4"
                   >
                     <div className="col-span-12 lg:col-span-5">
                       <p className="truncate text-sm font-bold text-[var(--text-primary)] sm:text-base">
@@ -108,9 +122,7 @@ const AdminDashboard = () => {
                       </p>
                     </div>
                     <div className="col-span-6 flex justify-end lg:col-span-2 lg:justify-start">
-                      <Badge tone={isInactive ? "neutral" : "success"} size="sm">
-                        {client.status || "Active"}
-                      </Badge>
+                      {statusBadge}
                     </div>
                     <div className="col-span-12 flex items-center justify-between text-xs text-[var(--text-muted)] lg:col-span-2 lg:justify-end">
                       <span>
@@ -118,7 +130,7 @@ const AdminDashboard = () => {
                       </span>
                       <ArrowRight className="ml-2 h-4 w-4 text-[var(--text-muted)]" />
                     </div>
-                  </button>
+                  </AdminDirectoryRow>
                 );
               }}
             />

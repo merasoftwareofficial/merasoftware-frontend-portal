@@ -63,7 +63,7 @@ const AdminWorkspaceList = ({ columns, loading, emptyText, items, renderRow, foo
   };
 
   return (
-    <div className="overflow-hidden rounded-[1.5rem] border border-[var(--glass-border)] bg-[var(--glass-bg-subtle)]">
+    <div className="overflow-hidden border-t border-[var(--glass-border)] bg-[var(--glass-bg-subtle)] sm:rounded-[1.5rem] sm:border">
       <UpdatingSign show={updating && !loading} />
       <div className="hidden grid-cols-12 gap-3 border-b border-[var(--glass-border)] bg-[var(--glass-bg)] px-5 py-3 text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)] lg:grid lg:px-6">
         {columns.map((column) => (

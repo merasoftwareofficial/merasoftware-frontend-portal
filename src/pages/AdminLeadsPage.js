@@ -6,7 +6,9 @@ import { emailApi, reviewEmail } from '../helpers/emailReview';
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
-import { Loader2, Plus, RefreshCw, Search, Send, Trash2, X } from "lucide-react";
+import { Plus, RefreshCw, Search, Send, Trash2, X } from "lucide-react";
+import Spinner from "../components/Spinner";
+import AdminDirectoryRow from "../components/admin/AdminDirectoryRow";
 import SummaryApi from "../common";
 import AdminPageHeader from "../components/admin/AdminPageHeader";
 import Surface from "../components/Surface";
@@ -541,7 +543,7 @@ const AdminLeadsPage = () => {
               </div>
             </div>
 
-            <div className="relative p-3 sm:p-6">
+            <div className="relative p-0 sm:p-6">
           <AdminWorkspaceList
             columns={[
               { label: "Lead", sortKey: "name", className: "col-span-12 lg:col-span-2" },
@@ -560,38 +562,10 @@ const AdminLeadsPage = () => {
             emptyText={expired ? refreshError : "No leads yet. Use Add Lead to create one."}
             items={expired ? [] : displayedLeads}
             footer={expired ? null : `Showing ${displayedLeads.length} of ${leads.length} leads`}
-            renderRow={(lead, index) => (
-              <div
-                key={lead._id}
-                role="button"
-                tabIndex={0}
-                onClick={() => openLead(lead)}
-                onKeyDown={(e) => {
-                  // Only act on keys pressed on the row itself — a keydown on the row's own
-                  // Delete button bubbles up here, and preventDefault() on it would cancel the
-                  // browser's native click, so the button's action never ran.
-                  if (e.target !== e.currentTarget) return;
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    openLead(lead);
-                  } else if (e.key === "Delete" && !lead.convertedToUserId) {
-                    e.preventDefault();
-                    requestDeleteLead(lead);
-                  }
-                }}
-                className="group grid w-full cursor-pointer grid-cols-12 items-center gap-2.5 px-4 py-3.5 text-left transition outline-none hover:bg-[var(--glass-bg-hover)] focus-visible:bg-[var(--glass-bg-hover)] sm:gap-3 sm:px-6 sm:py-4"
-              >
-                <div className="col-span-12 lg:col-span-2">
-                  <p className="truncate text-sm font-bold text-[var(--text-primary)] sm:text-base">{index + 1}. {lead.name || lead.businessName || lead.phone || "N/A"}</p>
-                  {lead.name && lead.businessName ? <p className="mt-0.5 truncate text-xs font-semibold text-[var(--text-secondary)]">{lead.businessName}</p> : null}
-                </div>
-                <div className="col-span-6 lg:col-span-2 lg:flex lg:items-center">
-                  <div className="min-w-0">
-                    <p className="truncate text-xs font-semibold text-[var(--text-primary)] sm:text-sm">{lead.email || "N/A"}</p>
-                    <p className="mt-0.5 truncate text-xs text-[var(--text-muted)]">{lead.phone || "N/A"}</p>
-                  </div>
-                </div>
-                <div className="col-span-6 flex flex-wrap items-center justify-end gap-1.5 lg:col-span-2 lg:justify-start">
+            renderRow={(lead, index) => {
+              const lastUpdated = getLeadLastUpdated(lead);
+              const statusBadges = (
+                <>
                   <span className={["inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold", leadStatusStyle(lead.status)].join(" ")}>
                     {leadStatusLabel(lead.status)}
                   </span>
@@ -599,42 +573,85 @@ const AdminLeadsPage = () => {
                   {lead.contactBlock && !["dead", "wrong"].includes(lead.contactBlock.reason) ? (
                     <Badge tone="neutral" size="sm">{lead.contactBlock.label}</Badge>
                   ) : null}
-                </div>
-                <div className="col-span-6 lg:col-span-1 lg:flex lg:items-center">
-                  <Badge tone={lead.convertedToUserId ? "success" : "neutral"} size="sm">
-                    {lead.convertedToUserId ? "Client" : "Lead"}
-                  </Badge>
-                </div>
-                <div className="col-span-6 lg:col-span-1 lg:flex lg:items-center">
-                  <p className="truncate text-xs text-[var(--text-secondary)] sm:text-sm">{lead.source || "—"}</p>
-                </div>
-                <div className="col-span-6 lg:col-span-2 lg:flex lg:items-center">
-                  <AdminDateTime value={lead.createdAt} />
-                </div>
-                <div className="col-span-12 flex items-center justify-between gap-2 lg:col-span-2">
-                  <AdminDateTime value={getLeadLastUpdated(lead)} />
-                  {(!lead.convertedToUserId || lead.clientInTrash) ? (
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        requestDeleteLead(lead);
-                      }}
-                      disabled={deletingId === lead._id}
-                      aria-label={`Delete lead ${lead.name || ""}`}
-                      className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-red-600 px-2.5 py-1.5 text-xs font-semibold text-white opacity-100 transition hover:bg-red-700 focus:opacity-100 focus:outline-none focus:ring-2 focus:ring-red-300 disabled:cursor-not-allowed disabled:opacity-100 lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus:opacity-100"
-                    >
-                      {deletingId === lead._id ? (
-                        <Loader2 size={14} className="animate-spin" />
-                      ) : (
-                        <Trash2 size={14} />
-                      )}
-                      Delete
-                    </button>
-                  ) : null}
-                </div>
-              </div>
-            )}
+                </>
+              );
+
+              return (
+                <AdminDirectoryRow
+                  key={lead._id}
+                  as="div"
+                  index={index}
+                  name={lead.name || lead.businessName || lead.phone}
+                  businessName={lead.name && lead.businessName ? lead.businessName : null}
+                  email={lead.email}
+                  phone={lead.phone}
+                  altPhone={lead.altPhone}
+                  badges={statusBadges}
+                  timestamp={lastUpdated}
+                  onClick={() => openLead(lead)}
+                  onKeyDown={(e) => {
+                    // Only act on keys pressed on the row itself — a keydown on the row's own
+                    // Delete button bubbles up here, and preventDefault() on it would cancel the
+                    // browser's native click, so the button's action never ran.
+                    if (e.target !== e.currentTarget) return;
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      openLead(lead);
+                    } else if (e.key === "Delete" && !lead.convertedToUserId) {
+                      e.preventDefault();
+                      requestDeleteLead(lead);
+                    }
+                  }}
+                >
+                  <div className="col-span-12 lg:col-span-2">
+                    <p className="truncate text-sm font-bold text-[var(--text-primary)] sm:text-base">{index + 1}. {lead.name || lead.businessName || lead.phone || "N/A"}</p>
+                    {lead.name && lead.businessName ? <p className="mt-0.5 truncate text-xs font-semibold text-[var(--text-secondary)]">{lead.businessName}</p> : null}
+                  </div>
+                  <div className="col-span-6 lg:col-span-2 lg:flex lg:items-center">
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-semibold text-[var(--text-primary)] sm:text-sm">{lead.email || "N/A"}</p>
+                      <p className="mt-0.5 truncate text-xs text-[var(--text-muted)]">{lead.phone || "N/A"}</p>
+                    </div>
+                  </div>
+                  <div className="col-span-6 flex flex-wrap items-center justify-end gap-1.5 lg:col-span-2 lg:justify-start">
+                    {statusBadges}
+                  </div>
+                  <div className="col-span-6 lg:col-span-1 lg:flex lg:items-center">
+                    <Badge tone={lead.convertedToUserId ? "success" : "neutral"} size="sm">
+                      {lead.convertedToUserId ? "Client" : "Lead"}
+                    </Badge>
+                  </div>
+                  <div className="col-span-6 lg:col-span-1 lg:flex lg:items-center">
+                    <p className="truncate text-xs text-[var(--text-secondary)] sm:text-sm">{lead.source || "—"}</p>
+                  </div>
+                  <div className="col-span-6 lg:col-span-2 lg:flex lg:items-center">
+                    <AdminDateTime value={lead.createdAt} />
+                  </div>
+                  <div className="col-span-12 flex items-center justify-between gap-2 lg:col-span-2">
+                    <AdminDateTime value={lastUpdated} />
+                    {(!lead.convertedToUserId || lead.clientInTrash) ? (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          requestDeleteLead(lead);
+                        }}
+                        disabled={deletingId === lead._id}
+                        aria-label={`Delete lead ${lead.name || ""}`}
+                        className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-red-600 px-2.5 py-1.5 text-xs font-semibold text-white opacity-100 transition hover:bg-red-700 focus:opacity-100 focus:outline-none focus:ring-2 focus:ring-red-300 disabled:cursor-not-allowed disabled:opacity-100 lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus:opacity-100"
+                      >
+                        {deletingId === lead._id ? (
+                          <Spinner />
+                        ) : (
+                          <Trash2 size={14} />
+                        )}
+                        Delete
+                      </button>
+                    ) : null}
+                  </div>
+                </AdminDirectoryRow>
+              );
+            }}
           />
             </div>
           </Surface>
@@ -857,7 +874,7 @@ const AdminLeadsPage = () => {
                 disabled={finalMessageBusy}
                 className="flex-1 disabled:cursor-not-allowed disabled:opacity-60"
               >
-                {finalMessageBusy ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}
+                {finalMessageBusy ? <Spinner /> : <Send size={16} />}
                 Start
               </GlassButton>
             </div>
@@ -891,7 +908,7 @@ const AdminLeadsPage = () => {
                 disabled={Boolean(deletingId)}
                 className="flex-1 border-transparent bg-red-600 text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60"
               >
-                {deletingId ? <Loader2 size={16} className="animate-spin" /> : <Trash2 size={16} />}
+                {deletingId ? <Spinner /> : <Trash2 size={16} />}
                 {deletingId ? "Moving..." : "Move to Trash"}
               </GlassButton>
             </div>
