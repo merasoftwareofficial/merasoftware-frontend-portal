@@ -1,0 +1,11 @@
+# Local build outputs (Vercel builds from source via buildCommand)
+build/
+build-website-preview/
+.responsive-verification-build/
+
+# Tests and coverage
+tests/
+coverage/
+
+# Local environment files
+.env*

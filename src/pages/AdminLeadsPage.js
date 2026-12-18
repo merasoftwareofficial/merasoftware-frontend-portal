@@ -20,7 +20,7 @@ import KeyboardHint from "../components/KeyboardHint";
 import { adminReturnState } from "../helpers/adminReturnNavigation";
 import leadSourceOptions from "../helpers/leadSourceOptions";
 import { DEFAULT_SORT, nextSort, parseSort, sortRows, timeValue } from "../helpers/adminListSort";
-import { CLIENT_BEHAVIOUR_FILTERS, DEFAULT_CLIENT_BEHAVIOUR, DEFAULT_LEAD_STATUS, LEAD_STATUSES, PROPOSAL_SENT, leadStatusLabel, leadStatusStyle } from "../helpers/leadStatuses";
+import { DEFAULT_LEAD_STATUS, getLeadCategoryList, LEAD_STATUSES, leadStatusLabel, leadStatusStyle, PROPOSAL_SENT } from "../helpers/leadStatuses";
 import ProposalSentBadge from "../components/admin/ProposalSentBadge";
 import OfferSubscribedBadge from "../components/admin/OfferSubscribedBadge";
 import isAccountEmail from "../helpers/accountEmail";
@@ -57,9 +57,9 @@ const AdminLeadsPage = () => {
   const setSearchTerm = value => setFilter("q", value);
   const sort = parseSort(searchParams.get("sort"), sortColumns);
   const sortByColumn = key => setFilter("sort", nextSort(sort, sortColumns.find(column => column.key === key)), DEFAULT_SORT);
+  const typeFilter = ["leads", "clients"].includes(searchParams.get("type")) ? searchParams.get("type") : "all";
+  const setTypeFilter = value => setFilter("type", value, "all");
   const statusFilter = searchParams.get("status") || "all";
-  const behaviourFilter = searchParams.get("behaviour") || "all";
-  const setBehaviourFilter = value => setFilter("behaviour", value, "all");
   const setStatusFilter = value => setFilter("status", value, "all");
   const proposalSentOnly = searchParams.get("proposal") === "1";
   const setProposalSentOnly = value => setFilter("proposal", (typeof value === 'function' ? value(proposalSentOnly) : value) ? "1" : "");
@@ -370,12 +370,14 @@ const AdminLeadsPage = () => {
     const query = searchTerm.trim().toLowerCase();
     let result = leads;
 
-    if (statusFilter !== "all") {
-      result = result.filter((lead) => lead.status === statusFilter);
+    if (typeFilter === "leads") {
+      result = result.filter((lead) => !lead.convertedToUserId);
+    } else if (typeFilter === "clients") {
+      result = result.filter((lead) => Boolean(lead.convertedToUserId));
     }
 
-    if (statusFilter === "Won" && behaviourFilter !== "all") {
-      result = result.filter((lead) => (lead.clientBehaviour || DEFAULT_CLIENT_BEHAVIOUR) === behaviourFilter);
+    if (statusFilter !== "all") {
+      result = result.filter((lead) => (lead.status || DEFAULT_LEAD_STATUS) === statusFilter);
     }
 
     if (proposalSentOnly) {
@@ -395,14 +397,28 @@ const AdminLeadsPage = () => {
 
     return sortRows(result, sort, sortColumns);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `sort` is rebuilt from these two strings each render.
-  }, [behaviourFilter, leads, offerSubscribedOnly, proposalSentOnly, searchTerm, sort.key, sort.direction, statusFilter]);
+  }, [leads, offerSubscribedOnly, proposalSentOnly, searchTerm, sort.key, sort.direction, statusFilter, typeFilter]);
 
-  const statusFilterOptions = [
-    { value: "all", label: "All" },
-    ...LEAD_STATUSES
-      .filter((status) => !["Active", "Lazy", "Tough"].includes(status))
-      .map((status) => ({ value: status, label: leadStatusLabel(status) })),
-  ];
+  const statusFilterOptions = useMemo(() => {
+    const scoped = typeFilter === "leads"
+      ? leads.filter((l) => !l.convertedToUserId)
+      : typeFilter === "clients"
+        ? leads.filter((l) => Boolean(l.convertedToUserId))
+        : leads;
+    const counts = new Map();
+    for (const l of scoped) {
+      const s = l.status || DEFAULT_LEAD_STATUS;
+      counts.set(s, (counts.get(s) || 0) + 1);
+    }
+    return [
+      { value: "all", label: "All" },
+      ...getLeadCategoryList()
+        .filter((cat) => !cat.attributeManaged)
+        .filter((cat) => typeFilter !== "clients" || !cat.leadOnly)
+        .filter((cat) => !cat.systemOnly || (counts.get(cat.value) || 0) > 0 || statusFilter === cat.value)
+        .map((cat) => ({ value: cat.value, label: cat.label })),
+    ];
+  }, [leads, statusFilter, typeFilter]);
 
   const filterPillClass = (isActive) => [
     "rounded-full px-3.5 py-1.5 text-xs font-semibold transition",
@@ -486,20 +502,36 @@ const AdminLeadsPage = () => {
                 />
               </div>
 
-              <div className="mt-3 flex flex-wrap gap-2">
-                {statusFilterOptions.map((rawOption) => {
-                  const option = rawOption.value === "Won" ? { ...rawOption, label: "Clients" } : rawOption;
-                  return (
-                    <button
-                      key={option.value}
-                      type="button"
-                      onClick={() => setStatusFilter(option.value)}
-                      className={filterPillClass(statusFilter === option.value)}
-                    >
-                      {option.label}
-                    </button>
-                  );
-                })}
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                {[
+                  { value: "all", label: "All" },
+                  { value: "leads", label: "Leads Only" },
+                  { value: "clients", label: "Clients Only" },
+                ].map((opt) => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    aria-pressed={typeFilter === opt.value}
+                    onClick={() => setTypeFilter(opt.value)}
+                    className={filterPillClass(typeFilter === opt.value)}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="mt-2.5 flex flex-wrap gap-2">
+                {statusFilterOptions.map((option) => (
+                  <button
+                    key={option.value}
+                    type="button"
+                    aria-pressed={statusFilter === option.value}
+                    onClick={() => setStatusFilter(option.value)}
+                    className={filterPillClass(statusFilter === option.value)}
+                  >
+                    {option.label}
+                  </button>
+                ))}
 
                 <span className="mx-1 hidden w-px self-stretch bg-[var(--glass-border)] sm:block" aria-hidden="true" />
 
@@ -520,22 +552,6 @@ const AdminLeadsPage = () => {
                   Offer Subscribed
                 </button>
               </div>
-              {statusFilter === "Won" ? (
-                <div className="mt-3 flex flex-wrap items-center gap-2">
-                  <span className="text-xs font-semibold text-[var(--text-secondary)]">Client current status</span>
-                  {[{ value: "all", label: "All" }, ...CLIENT_BEHAVIOUR_FILTERS].map((option) => (
-                    <button
-                      key={option.value}
-                      type="button"
-                      aria-pressed={behaviourFilter === option.value}
-                      onClick={() => setBehaviourFilter(option.value)}
-                      className={filterPillClass(behaviourFilter === option.value)}
-                    >
-                      {option.label}
-                    </button>
-                  ))}
-                </div>
-              ) : null}
             </div>
 
             <div className="relative p-3 sm:p-6">
@@ -589,14 +605,14 @@ const AdminLeadsPage = () => {
                   </div>
                 </div>
                 <div className="col-span-6 flex flex-wrap items-center justify-end gap-1.5 lg:col-span-2 lg:justify-start">
-                  <span className={["inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold", leadStatusStyle(lead.status)].join(" ")}>
-                    {lead.convertedToUserId ? "Client" : leadStatusLabel(lead.status)}
-                  </span>
                   {lead.convertedToUserId ? (
-                    <span className={["inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold", leadStatusStyle(lead.clientBehaviour || DEFAULT_CLIENT_BEHAVIOUR)].join(" ")}>
-                      {leadStatusLabel(lead.clientBehaviour || DEFAULT_CLIENT_BEHAVIOUR)}
+                    <span className={["inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold", leadStatusStyle("Won")].join(" ")}>
+                      Client
                     </span>
                   ) : null}
+                  <span className={["inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold", leadStatusStyle(lead.status)].join(" ")}>
+                    {leadStatusLabel(lead.status)}
+                  </span>
                   {lead.proposalSentAt ? <ProposalSentBadge /> : null}
                   {lead.offerSubscribedAt ? <OfferSubscribedBadge /> : null}
                   {lead.contactBlock && !["dead", "wrong"].includes(lead.contactBlock.reason) ? (

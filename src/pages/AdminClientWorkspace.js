@@ -1665,7 +1665,7 @@ const AdminClientWorkspace = () => {
           meta={
             <>
               <AdminInfoPill label="Status" value={dataLoading && !client ? "..." : clientStatus} />
-              {customer?.leadId && customer.clientBehaviour ? <AdminInfoPill label="Current status" value={leadStatusLabel(customer.clientBehaviour)} /> : null}
+              {customer?.leadId && (customer.category || customer.clientBehaviour) ? <AdminInfoPill label="Category" value={leadStatusLabel(customer.category || customer.clientBehaviour)} /> : null}
               {customer?.leadId ? (
                 <GlassButton size="sm" onClick={() => navigate(`/admin-panel/leads/${customer.leadId}`)}>View Lead</GlassButton>
               ) : null}

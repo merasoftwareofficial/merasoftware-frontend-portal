@@ -14,6 +14,8 @@ import { adminReturnState, getAdminPath } from "../helpers/adminReturnNavigation
 import AdminWorkspaceList from "../components/admin/AdminWorkspaceList";
 import AdminDateTime from "../components/admin/AdminDateTime";
 import { DEFAULT_SORT, nextSort, parseSort, sortRows, timeValue } from "../helpers/adminListSort";
+import { CLIENT_CATEGORY_OPTIONS, DEFAULT_CLIENT_CATEGORY, leadStatusLabel, leadStatusStyle } from "../helpers/leadStatuses";
+
 import { matchesSearch } from "../helpers/searchText";
 
 const getClientLastUpdated = (client) => client?.latestActivityAt || client?.createdAt || null;
@@ -80,6 +82,7 @@ const AdminClientsPage = () => {
   const [params, setParams] = useSearchParams();
   const searchTerm = params.get('q') || '';
   const workFilter = WORK_FILTERS.some((f) => f.value === params.get('work')) ? params.get('work') : 'all';
+  const categoryFilter = params.get('category') || 'all';
   const sort = parseSort(params.get('sort'), sortColumns);
   const updateParam = (name, value) => setParams(previous => {
     const next = new URLSearchParams(previous);
@@ -88,6 +91,7 @@ const AdminClientsPage = () => {
   }, { replace: true, preventScrollReset: true });
   const setSearchTerm = value => updateParam('q', value);
   const setWorkFilter = value => updateParam('work', value === 'all' ? '' : value);
+  const setCategoryFilter = value => updateParam('category', value === 'all' ? '' : value);
   const sortByColumn = key => {
     const next = nextSort(sort, sortColumns.find(column => column.key === key));
     updateParam('sort', next === DEFAULT_SORT ? '' : next);
@@ -117,6 +121,10 @@ const AdminClientsPage = () => {
       result = result.filter((client) => activeFilter.matches(getWorkSummary(client)));
     }
 
+    if (categoryFilter !== 'all') {
+      result = result.filter((client) => (client.category || DEFAULT_CLIENT_CATEGORY) === categoryFilter);
+    }
+
     if (query) {
       // Business name and alternate number come from the client's lead (getAdminClients.js).
       result = result.filter((client) => matchesSearch(query, {
@@ -127,7 +135,7 @@ const AdminClientsPage = () => {
 
     return sortRows(result, sort, sortColumns);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `sort` is rebuilt from these two strings each render.
-  }, [clients, searchTerm, workFilter, sort.key, sort.direction]);
+  }, [categoryFilter, clients, searchTerm, workFilter, sort.key, sort.direction]);
 
   return (
     <div className="relative min-h-[calc(100vh-4rem)] overflow-hidden px-4 py-5 sm:px-6 sm:py-8 lg:px-8">
@@ -183,6 +191,26 @@ const AdminClientsPage = () => {
                   </button>
                 );
               })}
+              <span className="mx-1 hidden w-px self-stretch bg-[var(--glass-border)] sm:block" aria-hidden="true" />
+              {[{ value: "all", label: "All Categories" }, ...CLIENT_CATEGORY_OPTIONS].map((option) => {
+                const isActive = categoryFilter === option.value;
+                return (
+                  <button
+                    key={option.value}
+                    type="button"
+                    aria-pressed={isActive}
+                    onClick={() => setCategoryFilter(option.value)}
+                    className={[
+                      "rounded-full px-3.5 py-1.5 text-xs font-semibold transition",
+                      isActive
+                        ? "bg-[var(--nav-active-bg)] text-[var(--nav-active-fg)] shadow-[var(--nav-active-shadow)]"
+                        : "border border-[var(--glass-border-strong)] bg-[var(--badge-neutral-bg)] text-[var(--text-primary)] hover:bg-[var(--glass-bg-hover)]",
+                    ].join(" ")}
+                  >
+                    {option.label}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -211,7 +239,14 @@ const AdminClientsPage = () => {
                   className="grid w-full grid-cols-12 items-center gap-2.5 px-4 py-3.5 text-left transition outline-none hover:bg-[var(--glass-bg-hover)] focus-visible:bg-[var(--glass-bg-hover)] sm:gap-3 sm:px-6 sm:py-4"
                 >
                   <div className="col-span-12 lg:col-span-3">
-                    <p className="truncate text-sm font-bold text-[var(--text-primary)] sm:text-base">{index + 1}. {client.name || "N/A"}</p>
+                    <div className="flex items-center gap-2">
+                      <p className="truncate text-sm font-bold text-[var(--text-primary)] sm:text-base">{index + 1}. {client.name || "N/A"}</p>
+                      {client.category ? (
+                        <span className={["inline-flex shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold", leadStatusStyle(client.category)].join(" ")}>
+                          {leadStatusLabel(client.category)}
+                        </span>
+                      ) : null}
+                    </div>
                     {client.businessName ? <p className="mt-0.5 truncate text-xs font-semibold text-[var(--text-secondary)]">{client.businessName}</p> : null}
                   </div>
                   <div className="col-span-12 sm:col-span-6 lg:col-span-2 lg:flex lg:items-center">

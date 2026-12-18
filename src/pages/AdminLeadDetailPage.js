@@ -445,12 +445,12 @@ const AdminLeadDetailPage = () => {
     `${SummaryApi.leadDetail.url}/${leadId}`, (data, initial) => {
       setLead(data);
       if (data) {
-        const { name, nameFromWhatsapp, businessName, phone, altPhone, email, source, status, updatedAt, proposalSentAt, offerSubscribedAt, clientBehaviour, convertedToUserId } = data;
-        patchCachedRow(SummaryApi.adminLeads.url, data._id, { name, nameFromWhatsapp, businessName, phone, altPhone, email, source, status, updatedAt, proposalSentAt, offerSubscribedAt, clientBehaviour, convertedToUserId });
+        const { name, nameFromWhatsapp, businessName, phone, altPhone, email, source, status, updatedAt, proposalSentAt, offerSubscribedAt, convertedToUserId } = data;
+        patchCachedRow(SummaryApi.adminLeads.url, data._id, { name, nameFromWhatsapp, businessName, phone, altPhone, email, source, status, updatedAt, proposalSentAt, offerSubscribedAt, convertedToUserId });
       }
       // Live reads must not overwrite an in-progress follow-up selection. "Initial" is also the first
       // current answer after kept data, which corrects the kept stage unless the admin already chose one.
-      if (initial && !badgeChosen.current) setFollowUpBadge(data?.convertedToUserId ? data.clientBehaviour || DEFAULT_CLIENT_BEHAVIOUR : data?.status || DEFAULT_LEAD_STATUS);
+      if (initial && !badgeChosen.current) setFollowUpBadge(data?.status || DEFAULT_LEAD_STATUS);
     }, { cache: LEAD_CACHE, eventId: leadId });
   const shownLead = expired ? null : lead || leadPreview;
   // Kept data can be read at once, but nothing is acted on until it is confirmed current.
@@ -475,9 +475,7 @@ const AdminLeadDetailPage = () => {
   const liveStatus = useLeadUpdates(() => { void fetchLead(); }, leadId);
 
   const isConverted = Boolean(lead?.convertedToUserId);
-  const isMatured = isConverted || lead?.status === "Won";
-  // One current status for the panel and the follow-up form: a client's status, or a lead's stage.
-  const currentStatus = isConverted ? lead?.clientBehaviour || DEFAULT_CLIENT_BEHAVIOUR : lead?.status;
+  const currentStatus = lead?.status || (isConverted ? DEFAULT_CLIENT_BEHAVIOUR : DEFAULT_LEAD_STATUS);
 
   const offerTargets = useMemo(() => lead?.offerTargets || [], [lead]);
   const targetFor = (slug) => offerTargets.find((row) => row.offerSlug === slug);
@@ -591,7 +589,7 @@ const AdminLeadDetailPage = () => {
       // follow-up also moves the lead's stage to the chosen badge (backend merge).
       const formData = new FormData();
       formData.append("action", "followUp");
-      formData.append("badge", chosenTarget || isConverted ? followUpBadge : isMatured ? "Won" : followUpBadge);
+      formData.append("badge", followUpBadge);
       formData.append("note", followUpNote);
       if (chosenTarget) formData.append("offerSlug", chosenTarget.offerSlug);
       if (followUpFile) {
@@ -815,7 +813,7 @@ const AdminLeadDetailPage = () => {
           }
           meta={
             <>
-              <AdminInfoPill label={isConverted ? "Identity" : "Status"} value={isConverted ? "Client" : shownLead || !loading ? leadStatusLabel(shownLead?.status) : "..."} />
+              <AdminInfoPill label={isConverted ? "Identity" : "Category"} value={isConverted ? "Client" : shownLead || !loading ? leadStatusLabel(shownLead?.status) : "..."} />
               <AdminInfoPill label="Source" value={shownLead?.source || (loading ? "..." : "N/A")} />
               <AdminInfoPill label="Added" value={lead?.createdAt ? new Date(lead.createdAt).toLocaleDateString("en-IN") : loading ? "..." : "N/A"} />
             </>
@@ -1367,9 +1365,9 @@ const AdminLeadDetailPage = () => {
                       </label>
                       <KeyboardSelect
                         ref={followUpBadgeRef}
-                        value={chosenTarget || isConverted ? followUpBadge : isMatured ? "Won" : followUpBadge}
+                        value={followUpBadge}
                         onChange={(value) => { badgeChosen.current = true; setFollowUpBadge(value); }}
-                        options={chosenTarget ? offerStageOptions(chosenTarget.stage) : isConverted ? clientBehaviourOptions(currentStatus) : isMatured ? [{ value: "Won", label: "Matured", className: leadStatusStyle("Won") }] : leadStatusOptions(lead?.status)}
+                        options={chosenTarget ? offerStageOptions(chosenTarget.stage) : isConverted ? clientBehaviourOptions(currentStatus) : leadStatusOptions(lead?.status)}
                         onConfirm={() => followUpFileRef.current?.focus()}
                         className="font-semibold"
                       />
@@ -1463,7 +1461,7 @@ const AdminLeadDetailPage = () => {
                                 ref={editBadgeRef}
                                 value={editBadge}
                                 onChange={(value) => setEditBadge(value)}
-                                options={item.offerSlug ? offerStageOptions(targetFor(item.offerSlug)?.stage, item.badge) : isMatured ? [{ value: item.badge, label: leadStatusLabel(item.badge), className: leadStatusStyle(item.badge) }] : leadStatusOptions(item.badge)}
+                                options={item.offerSlug ? offerStageOptions(targetFor(item.offerSlug)?.stage, item.badge) : isConverted ? [{ value: item.badge, label: leadStatusLabel(item.badge), className: leadStatusStyle(item.badge) }] : leadStatusOptions(item.badge)}
                                 onConfirm={() => editNoteRef.current?.focus()}
                                 className="font-semibold"
                               />
