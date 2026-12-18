@@ -1,5 +1,6 @@
 import { useListState } from '../hooks/useListState';
 import { useResource } from '../hooks/useResource';
+import { ADMIN_TRASH_CACHE } from '../utils/resourceCache';
 import { useListScroll } from '../hooks/useListScroll';
 import React, { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -37,7 +38,7 @@ const AdminTrashPage = () => {
   const [busyKey, setBusyKey] = useState(null); // `${type}:${id}` while restoring/purging
   const [toPurge, setToPurge] = useState(null);
 
-  const { loading, refreshing, error, refresh: fetchTrash } = useResource(SummaryApi.getTrash.url, next => setItems(next || []));
+  const { loading, refreshing, error, refresh: fetchTrash } = useResource(SummaryApi.getTrash.url, next => setItems(next || []), { cache: ADMIN_TRASH_CACHE });
   useListScroll(!loading);
   const handleRefresh = () => fetchTrash();
   useEffect(() => { if (error) toast.error(error); }, [error]);

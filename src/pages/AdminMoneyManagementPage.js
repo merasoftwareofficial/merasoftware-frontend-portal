@@ -1,4 +1,5 @@
 import { useResource } from '../hooks/useResource';
+import { ADMIN_SETTINGS_CACHE } from '../utils/resourceCache';
 import React, { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
@@ -14,7 +15,7 @@ const AdminMoneyManagementPage = () => {
 
   const { loading, error } = useResource(SummaryApi.getAdminSettings.url, (next, initial) => {
     if (initial) setRewardAmount(String(next?.leadReferralRewardAmount ?? 0));
-  });
+  }, { cache: ADMIN_SETTINGS_CACHE });
   useEffect(() => { if (error) toast.error(error); }, [error]);
 
   const handleSave = async (event) => {

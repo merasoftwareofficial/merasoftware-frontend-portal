@@ -1,4 +1,5 @@
 import { useResource } from '../hooks/useResource';
+import { ADMIN_CATALOG_CACHE } from '../utils/resourceCache';
 import { invalidatePortalResources } from '../hooks/usePortalUpdates';
 import React, { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -321,7 +322,7 @@ const AdminFeatureProductsPage = () => {
   const { categories } = useProjectCategories("admin");
   const categoryLabel = (key) => categories.find((entry) => entry.category === key)?.label || key;
 
-  const { loading, error, refresh: fetchFeatures } = useResource(SummaryApi.adminFeatureProducts.url, next => setFeatures(Array.isArray(next) ? next : []));
+  const { loading, error, refresh: fetchFeatures } = useResource(SummaryApi.adminFeatureProducts.url, next => setFeatures(Array.isArray(next) ? next : []), { cache: ADMIN_CATALOG_CACHE });
   useEffect(() => { if (error) toast.error(error); }, [error]);
 
   const handleAddFeature = () => {

@@ -1,4 +1,5 @@
 import { useResource } from '../hooks/useResource';
+import { ADMIN_CATALOG_CACHE } from '../utils/resourceCache';
 import React from 'react';
 import { useSearchParams } from 'react-router-dom';
 import AdminPageHeader from '../components/admin/AdminPageHeader';
@@ -9,7 +10,7 @@ import SummaryApi from '../common';
 
 export default function AdminPlansPage() {
   const [search] = useSearchParams();
-  const { data: catalogue, error, refresh } = useResource(SummaryApi.adminPlanCatalogue.url);
+  const { data: catalogue, error, refresh } = useResource(SummaryApi.adminPlanCatalogue.url, undefined, { cache: ADMIN_CATALOG_CACHE });
 
   return (
     <div className="relative min-h-[calc(100vh-4rem)] overflow-hidden px-4 py-5 sm:px-6 sm:py-8 lg:px-8">

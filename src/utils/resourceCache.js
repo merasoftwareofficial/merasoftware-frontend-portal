@@ -10,6 +10,10 @@ const MAX_ENTRIES = 50;
 // WhatsApp queue, so any change in those re-checks every lead screen. A client's "Updated" reads tickets.
 export const LEAD_CACHE = { domains: ['leads', 'users', 'communication'] };
 export const CLIENT_CACHE = { domains: ['clients', 'users', 'leads', 'tickets', 'orders'] };
+export const DASHBOARD_CACHE = { domains: ['users', 'orders'], confirmedOnly: true };
+export const ADMIN_CATALOG_CACHE = { domains: ['catalog'], confirmedOnly: true };
+export const ADMIN_SETTINGS_CACHE = { domains: ['settings'], confirmedOnly: true };
+export const ADMIN_TRASH_CACHE = { domains: ['users', 'leads', 'orders', 'catalog'], confirmedOnly: true };
 
 // Only endpoints with audited, owner-scoped reads opt in. Policy identity stays stable
 // across renders; URL and query parameters remain part of the cache key.

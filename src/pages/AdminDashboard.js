@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { ArrowRight, BarChart3, Clock3, Layers3, Loader2, RefreshCw, Users } from "lucide-react";
 import { useResource } from '../hooks/useResource';
+import { DASHBOARD_CACHE } from '../utils/resourceCache';
 import SummaryApi from "../common";
 import AdminWorkspaceList from "../components/admin/AdminWorkspaceList";
 import AdminPageHeader from "../components/admin/AdminPageHeader";
@@ -22,7 +23,7 @@ const AdminDashboard = () => {
     });
     return `${SummaryApi.adminDashboard.url}?${query}`;
   }, []);
-  const { data: summary, loading, refreshing, error, refresh: handleRefresh } = useResource(dashboardUrl);
+  const { data: summary, loading, refreshing, error, refresh: handleRefresh } = useResource(dashboardUrl, undefined, { cache: DASHBOARD_CACHE });
   useEffect(() => { if (error) toast.error(error); }, [error]);
 
   const activeClients = summary?.active || 0;
