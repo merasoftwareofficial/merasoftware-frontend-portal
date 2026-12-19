@@ -43,7 +43,7 @@ const ClientSubmissionsPanel = ({
           <p className="mt-1 text-sm text-slate-500">
             Data and files this client sent through this {String(recordLabel).toLowerCase()}.
             Download an upload to get all of its files as one zip.
-            {onSetStatus ? " Downloading a plan upload marks it Under review." : ""}
+            {onSetStatus ? " Downloading an upload marks it Under review." : ""}
           </p>
         </div>
         {embedded ? (

@@ -110,11 +110,9 @@ const UploadedDataList = ({
               {showNew && attempt.isNew ? (
                 <span className="rounded-full bg-amber-500 px-2 py-0.5 text-xs font-bold text-white">New</span>
               ) : null}
-              {!showNew || attempt.isPlanUpload ? (
-                <span className={`rounded-full border px-2 py-0.5 text-xs font-semibold ${meta.tone}`}>
-                  {meta.label}
-                </span>
-              ) : null}
+              <span className={`rounded-full border px-2 py-0.5 text-xs font-semibold ${meta.tone}`}>
+                {meta.label}
+              </span>
             </div>
 
             {normalizedNotes.length > 0 ? (
@@ -148,7 +146,7 @@ const UploadedDataList = ({
                   <li key={`${entry.status}-${index}`}>
                     <span className="font-semibold">{STATUS_WORD[entry.status] || entry.status}</span>
                     {entry.at ? ` · ${new Date(entry.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` : ''}
-                    {entry.auto ? ' · when our team downloaded the files' : ''}
+                    {entry.auto ? (entry.status === 'completed' ? ' · when project reached 100%' : ' · when our team downloaded the files') : ''}
                     {entry.note ? <span className="block whitespace-pre-line">{entry.note}</span> : null}
                   </li>
                 ))}
@@ -156,7 +154,7 @@ const UploadedDataList = ({
               </ul>
             ) : null}
 
-            {onSetStatus && attempt.isPlanUpload && STATUS_NEXT[attempt.status || 'pending'] ? (
+            {onSetStatus && STATUS_NEXT[attempt.status || 'pending'] ? (
               draft?.id === attempt.id ? (
                 <div className="mt-2 space-y-2">
                   <textarea
@@ -186,7 +184,9 @@ const UploadedDataList = ({
                   {((attempt.status || 'pending') === 'pending' && !attempt.hasDownloadableFiles
                     ? ['in_progress']
                     : STATUS_NEXT[attempt.status || 'pending']
-                  ).map((status) => (
+                  )
+                    .filter((status) => attempt.isPlanUpload || status !== 'completed')
+                    .map((status) => (
                     <button
                       key={status}
                       type="button"

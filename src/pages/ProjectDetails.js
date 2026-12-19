@@ -1108,6 +1108,7 @@ const ProjectDetails = ({ isAdminView = false }) => {
                             emptyText="Nothing uploaded yet. Anything you send appears here."
                             onDownload={handleUploadDownload}
                             downloadingId={downloadingUploadId}
+                            showStatusHistory
                           />
                         </div>
                       </div>
