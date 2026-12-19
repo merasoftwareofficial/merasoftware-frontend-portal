@@ -547,7 +547,6 @@ const AdminClientWorkspace = () => {
   // and the backend writes a new name or phone to this account too).
   const [editingLead, setEditingLead] = useState(null);
   const [editLeadLoading, setEditLeadLoading] = useState(false);
-  const [activeProject, setActiveProject] = useState(null);
 
 
   const [activeProjectRefreshKey, setActiveProjectRefreshKey] = useState(0);
@@ -556,7 +555,6 @@ const AdminClientWorkspace = () => {
   const [uploadStatusBusyId, setUploadStatusBusyId] = useState("");
   const [startPlanOpen, setStartPlanOpen] = useState(false);
   const [selectedProjectCheckpointId, setSelectedProjectCheckpointId] = useState(null);
-  const [activePlan, setActivePlan] = useState(null);
 
 
   // Account & Access section state
@@ -569,9 +567,8 @@ const AdminClientWorkspace = () => {
   const [trashing, setTrashing] = useState(false);
   // Documents section state (admin-sent documents timeline for this client)
   // Uploaded data for whichever project/plan subpage is open, from the shared
-  // GET /api/orders/:orderId/uploads. Keyed by nothing — only one record is open at a
-  // time, and switching records refetches.
-  const [submissions, setSubmissions] = useState([]);
+  // GET /api/orders/:orderId/uploads. Derived directly from useResource so cached
+  // reads are never wiped on revisit.
 
 
   const [documentsList, setDocumentsList] = useState(null);
@@ -775,14 +772,15 @@ const AdminClientWorkspace = () => {
     });
   };
 
-  const projectResource = useResource(activeProjectId ? `${SummaryApi.orderDetails.url}/${activeProjectId}` : null, next => setActiveProject(next || null), { revision: activeProjectRefreshKey, cache: ADMIN_ORDER_DETAIL_CACHE });
-  const planResource = useResource(activePlanId ? `${SummaryApi.orderDetails.url}/${activePlanId}` : null, next => setActivePlan(next || null), { revision: activePlanRefreshKey, cache: ADMIN_ORDER_DETAIL_CACHE });
+  const projectResource = useResource(activeProjectId ? `${SummaryApi.orderDetails.url}/${activeProjectId}` : null, undefined, { revision: activeProjectRefreshKey, cache: ADMIN_ORDER_DETAIL_CACHE });
+  const planResource = useResource(activePlanId ? `${SummaryApi.orderDetails.url}/${activePlanId}` : null, undefined, { revision: activePlanRefreshKey, cache: ADMIN_ORDER_DETAIL_CACHE });
+  const activeProject = isSameId(projectResource.data?._id, activeProjectId) ? projectResource.data : null;
+  const activePlan = isSameId(planResource.data?._id, activePlanId) ? planResource.data : null;
   const activeProjectLoading = projectResource.loading;
   const activeProjectError = projectResource.error;
   const activePlanLoading = planResource.loading;
   const activePlanError = planResource.error;
-  useEffect(() => { setActiveProject(null); setSelectedProjectCheckpointId(null); }, [activeProjectId]);
-  useEffect(() => { setActivePlan(null); }, [activePlanId]);
+  useEffect(() => { setSelectedProjectCheckpointId(null); }, [activeProjectId]);
 
   useEffect(() => {
     const nodes = activeProject?.projectNodes || [];
@@ -1268,7 +1266,7 @@ const AdminClientWorkspace = () => {
 
   const linkOwner = useRef(customerId); linkOwner.current = customerId;
   useEffect(() => { linkOwner.current = customerId; return () => { linkOwner.current = null; }; }, [customerId]);
-  const activeUploadLinkOrderId = activePlanId || (activeProjectView === "uploads" ? activeProjectId : null);
+  const activeUploadLinkOrderId = (activePlanView === "uploads" ? activePlanId : null) || (activeProjectView === "uploads" ? activeProjectId : null);
   const linkHistory = useResource(
     activeUploadLinkOrderId && customerId
       ? `${SummaryApi.adminUploadLinks.url}/${customerId}/upload-links?limit=20&orderId=${encodeURIComponent(activeUploadLinkOrderId)}`
@@ -1347,8 +1345,10 @@ const AdminClientWorkspace = () => {
   // A project reads its uploads only when Uploaded Data opens: its button's count arrives with the
   // project's own record.
   const openOrderId = activePlanId || (activeProjectView === "uploads" ? activeProjectId : null);
-  const { loading: submissionsLoading, error: submissionsError } = useResource(openOrderId ? `${SummaryApi.orderUploads.url}/${openOrderId}/uploads` : null, next => setSubmissions(next || []), { revision: uploadsRefreshKey, cache: ADMIN_UPLOADS_CACHE });
-  useEffect(() => { setSubmissions([]); }, [openOrderId]);
+  const submissionsResource = useResource(openOrderId ? `${SummaryApi.orderUploads.url}/${openOrderId}/uploads` : null, undefined, { revision: uploadsRefreshKey, cache: ADMIN_UPLOADS_CACHE });
+  const submissions = openOrderId && Array.isArray(submissionsResource.data) ? submissionsResource.data : [];
+  const submissionsLoading = submissionsResource.loading;
+  const submissionsError = submissionsResource.error;
 
   // Plan uploads only (the backend refuses others): In progress / Done / Rejected with the note
   // the client sees. A rejected upload can give its update back, so the open plan reloads too.
@@ -1631,6 +1631,10 @@ const AdminClientWorkspace = () => {
   const projectItem = projectReady
     ? activeProject
     : projectOrders.find((order) => isSameId(order?._id, activeProjectId)) || { _id: activeProjectId };
+  const planReady = isSameId(activePlan?._id, activePlanId);
+  const planItem = planReady
+    ? activePlan
+    : planOrders.find((order) => isSameId(order?._id, activePlanId)) || { _id: activePlanId };
 
   const handleBack = () => {
     if (activeProjectId) {
@@ -1860,12 +1864,15 @@ const AdminClientWorkspace = () => {
                 onLoadMoreUploadLinks={linkHistory.loadMore}
                 onRefreshUploadLinks={() => loadUploadLinks()}
               />
-            ) : activePlan ? (
+            ) : activePlanId ? (
               <WorkspaceDetailSubpage
                 customerId={customerId}
                 customer={customer}
                 projectOrders={projectOrders}
-                item={activePlan}
+                item={planItem}
+                ready={planReady}
+                workspaceLoading={dataLoading}
+                onRetry={() => planResource.refresh(false)}
                 loading={activePlanLoading}
                 error={activePlanError}
                 onBack={handleBackToPlans}
@@ -6629,13 +6636,28 @@ const WorkspaceDetailSubpage = ({
                 </button>
               </div>
             ) : null}
-            <PortfolioSourceSettings key={item._id} item={item} onSaved={onSoftRefresh} />
             {loading ? (
-              <div className="rounded-xl border border-slate-200 bg-white p-6 text-center text-sm text-slate-500">Loading plan details...</div>
+              <div className="rounded-xl border border-slate-200 bg-white p-8 flex justify-center">
+                <DataSpinner />
+              </div>
             ) : error ? (
-              <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">{error}</div>
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">
+                <span>{error}</span>
+                {onRetry ? (
+                  <button
+                    type="button"
+                    onClick={onRetry}
+                    className="rounded-lg border border-rose-200 bg-white px-3 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-100"
+                  >
+                    Retry
+                  </button>
+                ) : null}
+              </div>
             ) : (
-              <PlanOverviewPanel item={item} onChanged={onSoftRefresh} />
+              <>
+                <PortfolioSourceSettings key={item._id} item={item} onSaved={onSoftRefresh} />
+                <PlanOverviewPanel item={item} onChanged={onSoftRefresh} />
+              </>
             )}
             {actionablePaymentsSection}
           </div>
