@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Download, FileText } from 'lucide-react';
+import { toast } from 'sonner';
 
 import { formatFileSize, getRequestStatusMeta } from '../helpers/clientSubmissions';
 import { normalizeInstructions } from '../helpers/instructionExport';
@@ -26,9 +27,26 @@ import InstructionsDocumentModal from './InstructionsDocumentModal';
 // ones the backend lets change. `onRetryDelivery(attempt)` adds the admin's Retry delivery button
 // on an upload whose files could not reach Drive.
 
-const STATUS_NEXT = { pending: ['in_progress', 'completed', 'rejected'], in_progress: ['completed', 'rejected'] };
-const STATUS_ACTION = { in_progress: 'Mark in progress', completed: 'Mark done', rejected: 'Reject' };
-const STATUS_WORD = { in_progress: 'In progress', completed: 'Done', rejected: 'Rejected' };
+const STATUS_NEXT = {
+  pending: ['under_review'],
+  under_review: ['in_progress'],
+  in_progress: ['paused', 'rejected', 'completed'],
+  paused: ['in_progress', 'rejected', 'completed'],
+};
+const STATUS_ACTION = {
+  under_review: 'Under review',
+  in_progress: 'Mark in progress',
+  paused: 'Pause',
+  completed: 'Mark done',
+  rejected: 'Stop',
+};
+const STATUS_WORD = {
+  under_review: 'Under review',
+  in_progress: 'In progress',
+  paused: 'Paused',
+  completed: 'Done',
+  rejected: 'Stopped',
+};
 
 const UploadedDataList = ({
   uploads = [],
@@ -146,7 +164,7 @@ const UploadedDataList = ({
                     onChange={(event) => setDraft({ ...draft, note: event.target.value })}
                     maxLength={2000}
                     rows={2}
-                    placeholder={draft.status === 'rejected' ? 'Reason the client sees (required): what to send again' : 'Note the client sees (optional)'}
+                    placeholder={draft.status === 'rejected' ? 'Reason the client sees (required): what to send again' : draft.status === 'paused' ? 'Reason for pause (client sees this)' : 'Note the client sees (optional)'}
                     className={t('w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900', 'w-full rounded-xl border border-[var(--glass-border)] bg-[var(--glass-bg)] px-3 py-2 text-sm text-[var(--text-primary)]')}
                   />
                   <div className="flex flex-wrap gap-2">
@@ -165,14 +183,23 @@ const UploadedDataList = ({
                 </div>
               ) : (
                 <div className="mt-2 flex flex-wrap gap-2">
-                  {STATUS_NEXT[attempt.status || 'pending'].map((status) => (
+                  {((attempt.status || 'pending') === 'pending' && !attempt.hasDownloadableFiles
+                    ? ['in_progress']
+                    : STATUS_NEXT[attempt.status || 'pending']
+                  ).map((status) => (
                     <button
                       key={status}
                       type="button"
                       disabled={Boolean(statusBusyId)}
-                      onClick={() => setDraft({ id: attempt.id, status, note: '' })}
+                      onClick={() => {
+                        if (status === 'under_review') {
+                          toast.error('Download the uploaded files first');
+                          return;
+                        }
+                        setDraft({ id: attempt.id, status, note: '' });
+                      }}
                       className={t(
-                        `rounded-lg border px-2.5 py-1.5 text-xs font-semibold disabled:opacity-50 ${status === 'rejected' ? 'border-rose-200 text-rose-700 hover:bg-rose-50' : 'border-slate-200 text-slate-700 hover:bg-slate-50'}`,
+                        `rounded-lg border px-2.5 py-1.5 text-xs font-semibold disabled:opacity-50 ${status === 'rejected' ? 'border-rose-200 text-rose-700 hover:bg-rose-50' : status === 'paused' ? 'border-amber-200 text-amber-800 hover:bg-amber-50' : 'border-slate-200 text-slate-700 hover:bg-slate-50'}`,
                         'rounded-lg border border-[var(--glass-border)] px-2.5 py-1.5 text-xs font-semibold text-[var(--text-primary)] disabled:opacity-50'
                       )}
                     >

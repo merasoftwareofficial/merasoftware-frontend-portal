@@ -33,7 +33,7 @@ export const getFileIcon = (fileType = "") =>
   String(fileType || "").startsWith("image/") ? ImageIcon : FileText;
 
 // Update-request status is the `status` enum on updateRequestModel:
-// pending | in_progress | completed | rejected.
+// pending | under_review | in_progress | paused | completed | rejected.
 //
 // Two tone sets, same four labels — the portal runs two visual systems and a
 // single map would force one surface to wear the other's theme:
@@ -43,9 +43,11 @@ export const getFileIcon = (fileType = "") =>
 // rose = rejected, neutral slate/white = in progress.
 const REQUEST_STATUS_LABELS = {
   pending: "Pending",
+  under_review: "Under Review",
   in_progress: "In Progress",
+  paused: "Paused",
   completed: "Completed",
-  rejected: "Rejected",
+  rejected: "Stopped",
 };
 
 const REQUEST_STATUS_TONES = {
@@ -56,13 +58,17 @@ const REQUEST_STATUS_TONES = {
   // The `light` map below is the ADMIN panel's and is deliberately left alone.
   glass: {
     pending: "badge badge-pending",
+    under_review: "badge badge-neutral",
     in_progress: "badge badge-neutral",
+    paused: "badge badge-pending",
     completed: "badge badge-success",
     rejected: "badge badge-error",
   },
   light: {
     pending: "border-amber-200 bg-amber-50 text-amber-700",
+    under_review: "border-amber-200 bg-amber-50 text-amber-800",
     in_progress: "border-slate-200 bg-slate-100 text-slate-700",
+    paused: "border-amber-200 bg-amber-50 text-amber-700",
     completed: "border-emerald-200 bg-emerald-50 text-emerald-700",
     rejected: "border-rose-200 bg-rose-50 text-rose-700",
   },

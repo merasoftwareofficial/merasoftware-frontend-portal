@@ -14,7 +14,9 @@ const formatDate = (date) => new Date(date).toLocaleDateString('en-GB', { day: '
 
 const STATUS = {
   pending: { label: 'Sent', className: 'badge badge-neutral', bar: 'bg-[var(--text-muted)]' },
+  under_review: { label: 'Under review', className: 'badge badge-pending', bar: 'bg-[var(--text-muted)]' },
   in_progress: { label: 'In progress', className: 'badge badge-pending', bar: 'bg-[rgb(var(--accent-solid))]' },
+  paused: { label: 'Paused', className: 'badge badge-pending', bar: 'bg-[var(--text-muted)]' },
   completed: { label: 'Done', className: 'badge badge-success', bar: 'bg-[var(--badge-success-fg)]' },
 };
 
