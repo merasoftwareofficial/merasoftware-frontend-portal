@@ -28,6 +28,7 @@ export function customerReturnTarget(value) {
   if (/^\/service-plan-detail\/[a-f\d]{24}$/i.test(path) && (search === undefined || isKnownQuery(search, PLAN_CHOICE_QUERY))) return value;
   if (/^\/checkout\/[a-f\d]{24}$/i.test(path) && (search === undefined || isKnownQuery(search, CHECKOUT_QUERY))) return value;
   if (/^\/checkout\/done\/[a-f\d]{24}$/i.test(path) && (search === undefined || isKnownQuery(search, CHECKOUT_FROM))) return value;
+  if (/^\/project-details\/[a-f\d]{24}\/upgrades\/[a-f\d]{24}$/i.test(path)) return value;
   if (value === '/start-new-project/services' || value === '/start-new-project/services?tab=services') return value;
   return null;
 }

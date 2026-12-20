@@ -3,7 +3,7 @@
 // the plan validity-days calculation those depend on. Used by CustomerDashboard.js
 // and ProjectsAndPlans.js so both render identical labels/logic.
 
-import { isProjectItem, isPlanItem } from './orderType';
+import { isProjectItem, isPlanItem, hasActiveComplimentaryUpgrade } from './orderType';
 import { isOrderApproved } from './orderVisibility';
 
 // The name to show for a purchased order, in order of trustworthiness.
@@ -80,6 +80,7 @@ const ACTIVE_STATE_CODES = ['in_progress', 'approved_not_started', 'payment_due'
 // Is this order live work? Plans additionally need validity left, which callers add themselves
 // via getRemainingDays — that is a quantity, not a state, so it does not belong in the engine.
 export const isActiveWorkItem = (order) => {
+  if (hasActiveComplimentaryUpgrade(order)) return true;
   const code = getOrderStateCode(order);
   if (code) return ACTIVE_STATE_CODES.includes(code);
 

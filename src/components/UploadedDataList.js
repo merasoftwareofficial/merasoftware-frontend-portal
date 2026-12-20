@@ -61,6 +61,7 @@ const UploadedDataList = ({
   statusBusyId = '',
   // Admin project page: a "New" tag, and no status on a project's own uploads, which keep none.
   showNew = false,
+  showUpgradeTag = true,
   onRetryDelivery,
   compactInstructions = false,
   documentTitle = 'Client Instructions',
@@ -110,6 +111,14 @@ const UploadedDataList = ({
               {showNew && attempt.isNew ? (
                 <span className="rounded-full bg-amber-500 px-2 py-0.5 text-xs font-bold text-white">New</span>
               ) : null}
+              {showUpgradeTag && attempt.isUpgradeUpload ? (
+                <span className={t(
+                  'rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-xs font-semibold text-indigo-700',
+                  'rounded-full border border-indigo-400/30 bg-indigo-500/15 px-2 py-0.5 text-xs font-semibold text-indigo-200'
+                )}>
+                  {attempt.upgradeNumber ? `Complimentary Upgrade #${attempt.upgradeNumber}` : 'Complimentary Upgrade'}
+                </span>
+              ) : null}
               <span className={`rounded-full border px-2 py-0.5 text-xs font-semibold ${meta.tone}`}>
                 {meta.label}
               </span>
@@ -146,7 +155,7 @@ const UploadedDataList = ({
                   <li key={`${entry.status}-${index}`}>
                     <span className="font-semibold">{STATUS_WORD[entry.status] || entry.status}</span>
                     {entry.at ? ` · ${new Date(entry.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` : ''}
-                    {entry.auto ? (entry.status === 'completed' ? ' · when project reached 100%' : ' · when our team downloaded the files') : ''}
+                    {entry.auto ? (entry.status === 'completed' ? (attempt.isUpgradeUpload ? ' · when upgrade completed' : ' · when project reached 100%') : ' · when our team downloaded the files') : ''}
                     {entry.note ? <span className="block whitespace-pre-line">{entry.note}</span> : null}
                   </li>
                 ))}

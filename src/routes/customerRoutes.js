@@ -34,6 +34,7 @@ const OrderPage = lazyPage(() => import('../pages/OrderPage'));
 const OrderDetailPage = lazyPage(() => import('../pages/OrderDetailPage'));
 const InvoiceDetailPage = lazyPage(() => import('../pages/InvoiceDetailPage'));
 const ProjectDetails = lazyPage(() => import('../pages/ProjectDetails'));
+const ComplimentaryUpgradeDetail = lazyPage(() => import('../pages/ComplimentaryUpgradeDetail'));
 const PlanDetails = lazyPage(() => import('../pages/PlanDetails'));
 const WalletDetails = lazyPage(() => import('../pages/WalletDetails'));
 const UserInvoices = lazyPage(() => import('../pages/UserInvoices'));
@@ -168,6 +169,14 @@ export const customerRoutes = [
     element: (
       <CustomerProtectedRoute>
         <ProjectDetails/>
+      </CustomerProtectedRoute>
+    )
+  },
+  {
+    path: "project-details/:orderId/upgrades/:upgradeId",
+    element: (
+      <CustomerProtectedRoute>
+        <ComplimentaryUpgradeDetail/>
       </CustomerProtectedRoute>
     )
   },

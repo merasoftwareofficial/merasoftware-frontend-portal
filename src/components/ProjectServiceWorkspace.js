@@ -1,7 +1,8 @@
 import OrderLinkStrip from './OrderLinkStrip';
 import React, { useMemo } from 'react';
-import { ArrowLeft, ArrowRight, Clock3, Layers3, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Clock3, Gift, Layers3, ShieldCheck } from 'lucide-react';
 import { getOrderDisplayName } from '../helpers/orderPresentation';
+import { formatUpgradeDateTime, formatUpgradeDuration, formatWorkType, sortComplimentaryUpgrades } from '../helpers/complimentaryUpgrade';
 import Surface from './Surface';
 import Badge from './Badge';
 
@@ -34,7 +35,11 @@ const BADGE_TONE = {
   slate: 'neutral',
 };
 
-const ProjectServiceWorkspace = ({ project, onAddService, onBack, onOpenService, onOpenProject }) => {
+const ProjectServiceWorkspace = ({ project, onAddService, onBack, onOpenService, onOpenUpgrade, onOpenProject }) => {
+  const upgrades = useMemo(
+    () => sortComplimentaryUpgrades(project?.complimentaryUpgrades),
+    [project?.complimentaryUpgrades]
+  );
   const services = useMemo(
     () => [...(project.linkedServices || [])].sort((left, right) => {
       const priority = getServicePresentation(left).priority - getServicePresentation(right).priority;
@@ -77,6 +82,54 @@ const ProjectServiceWorkspace = ({ project, onAddService, onBack, onOpenService,
             </button>
           </div>
 
+          {upgrades.length > 0 && (
+            <div className="border-t border-[var(--glass-border)] p-5 sm:p-6">
+              <div className="flex items-center gap-3">
+                <Gift className="h-5 w-5 text-[var(--accent-soft-fg)]" />
+                <div>
+                  <h2 className="text-lg font-bold text-[var(--text-primary)]">Complimentary upgrades</h2>
+                  <p className="text-sm text-[var(--text-secondary)]">Active upgrades appear first; open one to view changes and upload data.</p>
+                </div>
+              </div>
+              <div className="mt-4 space-y-3">
+                {upgrades.map((upgrade) => {
+                  const isInProgress = upgrade.status === 'in_progress';
+                  const duration = formatUpgradeDuration(upgrade.startedAt, upgrade.completedAt || new Date());
+                  return (
+                    <button
+                      key={upgrade._id}
+                      type="button"
+                      onClick={() => onOpenUpgrade?.(upgrade._id)}
+                      className="flex w-full items-center gap-4 rounded-2xl border border-[var(--glass-border)] bg-[var(--glass-bg-subtle)] p-4 text-left transition hover:border-[var(--accent-soft-border)] hover:bg-[var(--glass-bg)]"
+                    >
+                      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)] text-[var(--accent-soft-fg)]">
+                        <Gift className="h-5 w-5" />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="flex flex-wrap items-center gap-2">
+                          <span className="truncate text-base font-semibold text-[var(--text-primary)]">
+                            Complimentary Upgrade #{upgrade.upgradeNumber || 1}
+                          </span>
+                          <Badge tone={isInProgress ? 'pending' : 'success'}>
+                            {isInProgress ? 'In Progress' : 'Completed'}
+                          </Badge>
+                          <Badge tone="neutral">{formatWorkType(upgrade.workType)}</Badge>
+                        </span>
+                        <span className="mt-1 flex flex-wrap items-center gap-1.5 text-sm text-[var(--text-secondary)]">
+                          <Clock3 className="h-4 w-4" />
+                          <span>Started {formatUpgradeDateTime(upgrade.startedAt)}</span>
+                          {duration && <span>· {isInProgress ? `Running ${duration}` : `Duration ${duration}`}</span>}
+                        </span>
+                      </span>
+                      <ArrowRight className="h-5 w-5 shrink-0 text-[var(--text-secondary)]" />
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {services.length > 0 && (
           <div className="border-t border-[var(--glass-border)] p-5 sm:p-6">
             <div className="flex items-center gap-3">
               <Layers3 className="h-5 w-5 text-[var(--accent-soft-fg)]" />
@@ -110,6 +163,7 @@ const ProjectServiceWorkspace = ({ project, onAddService, onBack, onOpenService,
               })}
             </div>
           </div>
+          )}
         </Surface>
 
         <OrderLinkStrip orderId={project._id} />

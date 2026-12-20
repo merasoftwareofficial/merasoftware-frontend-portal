@@ -27,6 +27,7 @@ const AdminLeadDetailPage = adminPage(() => import('../pages/AdminLeadDetailPage
 const AdminClientWorkspace = adminPage(() => import('../pages/AdminClientWorkspace'));
 const AdminPaymentRecordDetail = adminPage(() => import('../pages/AdminPaymentRecordDetail'));
 const ProjectDetails = adminPage(() => import('../pages/ProjectDetails'));
+const ComplimentaryUpgradeDetail = adminPage(() => import('../pages/ComplimentaryUpgradeDetail'));
 const AdminPlansPage = adminPage(() => import('../pages/AdminPlansPage'));
 const AdminCategoryBasePricePage = adminPage(() => import('../pages/AdminCategoryBasePricePage'));
 const AdminFeatureProductsPage = adminPage(() => import('../pages/AdminFeatureProductsPage'));
@@ -136,6 +137,14 @@ export const adminRoutes = [
     element: (
       <ProtectedRoute requireRole={['admin']}>
         <ProjectDetails isAdminView={true}/>
+      </ProtectedRoute>
+    )
+  },
+  {
+    path: "admin-panel/project-details/:orderId/upgrades/:upgradeId",
+    element: (
+      <ProtectedRoute requireRole={['admin']}>
+        <ComplimentaryUpgradeDetail isAdminView={true}/>
       </ProtectedRoute>
     )
   }

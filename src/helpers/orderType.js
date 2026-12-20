@@ -34,10 +34,19 @@ export const isProjectItem = (order) =>
 export const isPlanItem = (order) =>
   Boolean(order?.isServicePlan) || PLAN_CATEGORIES.has(order?.productId?.category?.toLowerCase());
 
+export const getActiveComplimentaryUpgrade = (order) => (
+  Array.isArray(order?.complimentaryUpgrades)
+    ? order.complimentaryUpgrades.find((item) => item?.status === 'in_progress') || null
+    : null
+);
+
+export const hasActiveComplimentaryUpgrade = (order) => Boolean(getActiveComplimentaryUpgrade(order));
+
 // A finished item is a completed project or a closed plan. Same conditions used
 // by ProjectsAndPlans.js's getStatusMeta, kept here so every list ranks it the
 // same way (single source of truth).
 export const isFinishedItem = (order) => {
+  if (hasActiveComplimentaryUpgrade(order)) return false;
   if (isProjectItem(order)) {
     return order?.projectProgress >= 100 || order?.currentPhase === 'completed';
   }
@@ -53,9 +62,11 @@ export const isFinishedItem = (order) => {
   return false;
 };
 
-// Rank finished items last; within the same rank, latest update first.
-// Used by both the dashboard "recent" list and the Projects & Plans list.
+// Rank active complimentary-upgrade projects first, then running items, then finished items;
+// within the same rank, latest update first.
 export const sortItemsLatestFirst = (a, b) => {
+  const upgradeDiff = (hasActiveComplimentaryUpgrade(b) ? 1 : 0) - (hasActiveComplimentaryUpgrade(a) ? 1 : 0);
+  if (upgradeDiff !== 0) return upgradeDiff;
   const rankDiff = (isFinishedItem(a) ? 1 : 0) - (isFinishedItem(b) ? 1 : 0);
   if (rankDiff !== 0) return rankDiff;
   return new Date(b?.updatedAt || b?.createdAt || 0) - new Date(a?.updatedAt || a?.createdAt || 0);

@@ -15,7 +15,7 @@ const LEGACY_MAX_FILE_COUNT = 20;
 // plan's allowance shown on something that has no plan behind it at all.
 const PROJECT_MAX_FILE_COUNT = 100;
 
-const UpdateRequestModal = ({ plan, onClose, onSubmitSuccess }) => {
+const UpdateRequestModal = ({ plan, upgradeId = null, onClose, onSubmitSuccess }) => {
   const [message, setMessage] = useState('');
   const [files, setFiles] = useState([]);
   const [messages, setMessages] = useState([]);
@@ -202,6 +202,7 @@ const UpdateRequestModal = ({ plan, onClose, onSubmitSuccess }) => {
       const formData = new FormData();
       formData.append('planId', selectedService?._id || plan._id);
       if (selectedService) formData.append('serviceOrderId', selectedService._id);
+      if (upgradeId) formData.append('upgradeId', upgradeId);
       formData.append('instructions', JSON.stringify(messages));
       files.forEach(file => formData.append('files', file.file, file.name));
       startUpload({

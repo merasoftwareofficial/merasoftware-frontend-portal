@@ -706,10 +706,11 @@ const ProjectDetails = ({ isAdminView = false }) => {
     );
   }
 
+  const hasLinkedServices = Array.isArray(order.linkedServices) && order.linkedServices.length > 0;
+  const hasComplimentaryUpgrades = Array.isArray(order.complimentaryUpgrades) && order.complimentaryUpgrades.length > 0;
   const shouldShowServiceWorkspace = !isAdminView &&
     searchParams.get('view') !== 'project' &&
-    Array.isArray(order.linkedServices) &&
-    order.linkedServices.length > 0;
+    (hasLinkedServices || hasComplimentaryUpgrades);
 
   if (shouldShowServiceWorkspace) {
     return (
@@ -718,6 +719,10 @@ const ProjectDetails = ({ isAdminView = false }) => {
           project={order}
           onAddService={handleAddService}
           onBack={handleBack}
+          onOpenUpgrade={(upgradeId) => navigate(
+            `/project-details/${order._id}/upgrades/${upgradeId}`,
+            { state: customerChildState(location) }
+          )}
           onOpenService={(serviceOrderId) => navigate(
             `/project-details/${order._id}/services/${serviceOrderId}`,
             { state: customerChildState(location) }

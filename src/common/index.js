@@ -235,7 +235,9 @@ const SummaryApi = {
         url : `${backendDomain}/api/get-projects`,
         method : "get"
     },
-    // Send Upgrade on a completed project: `${url}/${orderId}/complimentary-upgrade`, body { event }.
+    // Complimentary Upgrades on a completed project:
+    //   Start:    POST `${url}/${orderId}/complimentary-upgrades` { workType, servicesText }
+    //   Complete: POST `${url}/${orderId}/complimentary-upgrades/${upgradeId}/complete`
     complimentaryUpgrade: {
         url: `${backendDomain}/api/admin/projects`,
         method: "post"

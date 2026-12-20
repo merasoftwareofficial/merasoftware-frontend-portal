@@ -74,7 +74,8 @@ import { adminReturnState, getAdminReturnTarget, goToAdminReturn } from "../help
 import DataSpinner from "../components/admin/DataSpinner";
 import focusFirstInteractiveElement, { getInteractiveElements } from "../utils/focusFirstInteractiveElement";
 import { getItemSummary, getOrderCategoryLabel, getOrderDisplayName } from "../helpers/orderPresentation";
-import { isPlanItem } from "../helpers/orderType";
+import { isPlanItem, hasActiveComplimentaryUpgrade } from "../helpers/orderType";
+import ComplimentaryUpgrades from "../components/ComplimentaryUpgrades";
 import { getPaymentMethodText, isFreeInvoice, isComplimentaryInvoice, COMPLIMENTARY_INVOICE_LABEL } from "../helpers/invoicePresentation";
 import PaymentMethodFields from "../components/PaymentMethodFields";
 import {
@@ -269,6 +270,7 @@ const isRejectedOrder = (order) => {
 // projects. Completed/rejected still rank below everything (they're finished/closed work), so
 // they stay at the bottom regardless of how recently they were touched.
 const getProjectSortRank = (order) => {
+  if (hasActiveComplimentaryUpgrade(order)) return 0;
   if (isCompletedOrder(order)) return 2;
   if (isRejectedOrder(order)) return 1;
   return 0;
@@ -281,6 +283,8 @@ const getPlanSortRank = (plan) => {
 };
 
 const sortWorkspaceItem = (a, b, getRank) => {
+  const upgradeDiff = (hasActiveComplimentaryUpgrade(b) ? 1 : 0) - (hasActiveComplimentaryUpgrade(a) ? 1 : 0);
+  if (upgradeDiff !== 0) return upgradeDiff;
   const rankDiff = getRank(a) - getRank(b);
   if (rankDiff !== 0) return rankDiff;
   return (safeDateTime(b?.updatedAt || b?.createdAt)?.getTime() || 0) - (safeDateTime(a?.updatedAt || a?.createdAt)?.getTime() || 0);
@@ -2070,9 +2074,16 @@ const AdminClientWorkspace = () => {
                     : null;
                   return (
                     <div className="flex flex-col items-end gap-1">
-                      <span className={["inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold", getBadgeClassName(status)].join(" ")}>
-                        {status}
-                      </span>
+                      <div className="flex flex-wrap justify-end gap-1.5">
+                        {!isPlan && hasActiveComplimentaryUpgrade(order) ? (
+                          <span className="inline-flex rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
+                            Complimentary Upgrade In Progress
+                          </span>
+                        ) : null}
+                        <span className={["inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold", getBadgeClassName(status)].join(" ")}>
+                          {status}
+                        </span>
+                      </div>
                       <span className="text-xs text-slate-500">{formatDateTime(order.servicePlanStartDate || order.createdAt)}</span>
                       {shortcut ? (
                         <button
@@ -6949,6 +6960,15 @@ const WorkspaceDetailSubpage = ({
               </button>
             </div>
           ) : (
+              <div className="space-y-4">
+                {!item?.isServicePlan ? (
+                  <ComplimentaryUpgrades
+                    order={item}
+                    isAdminView
+                    canSend={isCompletedOrder(item) && item?.orderVisibility !== "cancelled"}
+                    onChanged={onPaymentChanged || onSoftRefresh}
+                  />
+                ) : null}
               <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1.15fr_0.85fr]">
                 <div className="rounded-[1.5rem] border border-slate-200 bg-slate-50 p-5">
                   <div className="flex items-center justify-between gap-3">
@@ -7163,6 +7183,7 @@ const WorkspaceDetailSubpage = ({
                   onSaveCorrection={handleSaveCorrection}
                   onCancelEdit={handleCancelEditNode}
                 />
+              </div>
               </div>
           )}
           {actionablePaymentsSection}

@@ -56,7 +56,7 @@ window.fetch = async (input, options) => {
   const url = new URL(raw, window.location.href);
   const base = new URL(`${process.env.REACT_APP_BACKEND_URL}/api/`, window.location.href);
   const preparing = url.origin === base.origin && url.pathname.startsWith(base.pathname)
-    && /\/admin\/(leads\/[^/]+\/(message|final-message)|projects\/[^/]+\/complimentary-upgrade)$/.test(url.pathname)
+    && /\/admin\/(leads\/[^/]+\/(message|final-message)|projects\/[^/]+\/complimentary-upgrades(\/[^/]+\/complete)?)$/.test(url.pathname)
     && (options?.method || input?.method || 'GET').toUpperCase() === 'POST';
   if (preparing) { preparingReviews++; window.dispatchEvent(new CustomEvent('email-review-preparing', { detail: preparingReviews > 0 })); }
   try { return await fetchWithReview(input, options); }
