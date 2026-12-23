@@ -44,11 +44,11 @@ const AdminLeadDetailPage = () => {
   const [finalCountdown, setFinalCountdown] = useState("");
   const [messageBusy, setMessageBusy] = useState(false);
 
-  // Inline Send Message UI state (SSOT Client Templates vs System/Countdown Messages)
-  const [msgSourceMode, setMsgSourceMode] = useState("template"); // "template" | "system"
-  const [savedClientTemplates, setSavedClientTemplates] = useState([]);
+  // Inline Send Message UI state (SSOT Client Templates / Reminders vs System/Countdown Messages)
+  const [msgSourceMode, setMsgSourceMode] = useState("template"); // "template" | "reminder" | "system"
+  const [savedLibrary, setSavedLibrary] = useState({ template: [], reminder: [] });
   const [libBusy, setLibBusy] = useState(false);
-  const [selectedTplId, setSelectedTplId] = useState("");
+  const [selectedLibIds, setSelectedLibIds] = useState({ template: "", reminder: "" });
   const [selectedSysKey, setSelectedSysKey] = useState("lead.message");
   const [msgChannel, setMsgChannel] = useState("whatsapp");
   const [msgSubject, setMsgSubject] = useState("");
@@ -81,19 +81,28 @@ const AdminLeadDetailPage = () => {
 
   useEffect(() => {
     let cancelled = false;
-    const loadTemplates = async () => {
+    const loadLibrary = async () => {
       try {
-        const res = await fetch(`${SummaryApi.messageLibrary.url}?kind=template&audience=client`, { credentials: "include" });
-        const json = await res.json().catch(() => null);
-        if (!cancelled && res.ok && Array.isArray(json?.data)) {
-          setSavedClientTemplates(json.data);
+        const [tplRes, remRes] = await Promise.all([
+          fetch(`${SummaryApi.messageLibrary.url}?kind=template&audience=client`, { credentials: "include" }),
+          fetch(`${SummaryApi.messageLibrary.url}?kind=reminder&audience=client`, { credentials: "include" }),
+        ]);
+        const [tplJson, remJson] = await Promise.all([
+          tplRes.json().catch(() => null),
+          remRes.json().catch(() => null),
+        ]);
+        if (!cancelled) {
+          setSavedLibrary((curr) => ({
+            template: tplRes.ok && Array.isArray(tplJson?.data) ? tplJson.data : curr.template,
+            reminder: remRes.ok && Array.isArray(remJson?.data) ? remJson.data : curr.reminder,
+          }));
         }
       } catch {
         // Keep empty list if offline
       }
     };
-    void loadTemplates();
-    const onFocus = () => { void loadTemplates(); };
+    void loadLibrary();
+    const onFocus = () => { void loadLibrary(); };
     window.addEventListener("focus", onFocus);
     return () => {
       cancelled = true;
@@ -133,21 +142,24 @@ const AdminLeadDetailPage = () => {
     return () => { cancelled = true; };
   }, [leadId, lead?.proposals?.length, lead?.updatedAt]);
 
-  const activeClientTpl = savedClientTemplates.find(t => t.id === selectedTplId) || null;
+  const activeLibKind = msgSourceMode === "reminder" ? "reminder" : "template";
+  const activeLibList = savedLibrary[activeLibKind] || [];
+  const selectedLibId = selectedLibIds[activeLibKind] || "";
+  const activeLibItem = activeLibList.find(t => t.id === selectedLibId) || null;
   const activeSysOpt = systemMessageOptions.find(o => o.id === selectedSysKey) || null;
-  const tplIsDirty = activeClientTpl
-    ? activeClientTpl.channel !== msgChannel || activeClientTpl.subject !== msgSubject || activeClientTpl.text !== msgText
+  const libIsDirty = activeLibItem
+    ? activeLibItem.channel !== msgChannel || activeLibItem.subject !== msgSubject || activeLibItem.text !== msgText
     : Boolean(msgText.trim());
   const sysIsDirty = activeSysOpt
     ? activeSysOpt.channel !== msgChannel || activeSysOpt.subject !== msgSubject || activeSysOpt.text !== msgText
     : false;
 
-  const handleSelectClientTemplate = (id) => {
-    setSelectedTplId(id);
+  const handleSelectLibraryItem = (id, kind = activeLibKind) => {
+    setSelectedLibIds(curr => ({ ...curr, [kind]: id }));
     setTplPromptMode("");
     setTplPromptError("");
     setTplNotice("");
-    const picked = savedClientTemplates.find(t => t.id === id);
+    const picked = (savedLibrary[kind] || []).find(t => t.id === id);
     if (picked) {
       setMsgChannel(picked.channel);
       setMsgSubject(picked.subject);
@@ -197,8 +209,8 @@ const AdminLeadDetailPage = () => {
     }
   };
 
-  const handleTemplateSave = async () => {
-    if (!activeClientTpl) {
+  const handleLibrarySave = async () => {
+    if (!activeLibItem) {
       setTplPromptMode("save_as");
       setTplPromptName("");
       setTplPromptError("");
@@ -206,7 +218,7 @@ const AdminLeadDetailPage = () => {
     }
     try {
       setLibBusy(true);
-      const res = await fetch(`${SummaryApi.messageLibrary.url}/${activeClientTpl.id}`, {
+      const res = await fetch(`${SummaryApi.messageLibrary.url}/${activeLibItem.id}`, {
         method: "PUT",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
@@ -214,13 +226,16 @@ const AdminLeadDetailPage = () => {
       });
       const json = await res.json().catch(() => null);
       if (!res.ok || !json?.data) {
-        toast.error(json?.message || "Could not save template");
+        toast.error(json?.message || `Could not save ${activeLibKind}`);
         return;
       }
-      setSavedClientTemplates(curr => curr.map(t => (t.id === activeClientTpl.id ? json.data : t)));
+      setSavedLibrary(curr => ({
+        ...curr,
+        [activeLibKind]: curr[activeLibKind].map(t => (t.id === activeLibItem.id ? json.data : t)),
+      }));
       setTplNotice("Saved ✓");
     } catch {
-      toast.error("Could not save template");
+      toast.error(`Could not save ${activeLibKind}`);
     } finally {
       setLibBusy(false);
     }
@@ -229,12 +244,12 @@ const AdminLeadDetailPage = () => {
   const handleConfirmTplPrompt = async () => {
     const clean = tplPromptName.trim();
     if (!clean || libBusy) return;
-    const dup = savedClientTemplates.some(t =>
-      (tplPromptMode === "rename" && activeClientTpl ? t.id !== activeClientTpl.id : true)
+    const dup = activeLibList.some(t =>
+      (tplPromptMode === "rename" && activeLibItem ? t.id !== activeLibItem.id : true)
       && t.name.toLowerCase() === clean.toLowerCase(),
     );
     if (dup) {
-      setTplPromptError("A saved template with this name already exists.");
+      setTplPromptError(`A saved ${activeLibKind} with this name already exists.`);
       return;
     }
     try {
@@ -258,8 +273,8 @@ const AdminLeadDetailPage = () => {
         }
         setSystemMessageOptions(curr => curr.map(o => (o.id === activeSysOpt.id ? { ...o, ...json.data } : o)));
         setTplNotice("Renamed ✓");
-      } else if (tplPromptMode === "rename" && activeClientTpl) {
-        const res = await fetch(`${SummaryApi.messageLibrary.url}/${activeClientTpl.id}`, {
+      } else if (tplPromptMode === "rename" && activeLibItem) {
+        const res = await fetch(`${SummaryApi.messageLibrary.url}/${activeLibItem.id}`, {
           method: "PUT",
           credentials: "include",
           headers: { "Content-Type": "application/json" },
@@ -267,10 +282,13 @@ const AdminLeadDetailPage = () => {
         });
         const json = await res.json().catch(() => null);
         if (!res.ok || !json?.data) {
-          setTplPromptError(json?.message || "Could not rename template");
+          setTplPromptError(json?.message || `Could not rename ${activeLibKind}`);
           return;
         }
-        setSavedClientTemplates(curr => curr.map(t => (t.id === activeClientTpl.id ? json.data : t)));
+        setSavedLibrary(curr => ({
+          ...curr,
+          [activeLibKind]: curr[activeLibKind].map(t => (t.id === activeLibItem.id ? json.data : t)),
+        }));
         setTplNotice("Renamed ✓");
       } else {
         const isNew = tplPromptMode === "new";
@@ -279,7 +297,7 @@ const AdminLeadDetailPage = () => {
           credentials: "include",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            kind: "template",
+            kind: activeLibKind,
             audience: "client",
             name: clean,
             channel: msgChannel,
@@ -289,11 +307,14 @@ const AdminLeadDetailPage = () => {
         });
         const json = await res.json().catch(() => null);
         if (!res.ok || !json?.data) {
-          setTplPromptError(json?.message || "Could not save template");
+          setTplPromptError(json?.message || `Could not save ${activeLibKind}`);
           return;
         }
-        setSavedClientTemplates(curr => [...curr, json.data]);
-        setSelectedTplId(json.data.id);
+        setSavedLibrary(curr => ({
+          ...curr,
+          [activeLibKind]: [...curr[activeLibKind], json.data],
+        }));
+        setSelectedLibIds(curr => ({ ...curr, [activeLibKind]: json.data.id }));
         if (isNew) {
           setMsgSubject("");
           setMsgText("");
@@ -306,30 +327,33 @@ const AdminLeadDetailPage = () => {
       setTplPromptName("");
       setTplPromptError("");
     } catch {
-      setTplPromptError("Could not save template");
+      setTplPromptError(`Could not save ${activeLibKind}`);
     } finally {
       setLibBusy(false);
     }
   };
 
-  const handleDeleteClientTemplate = async () => {
-    if (!activeClientTpl || libBusy) return;
+  const handleDeleteLibraryItem = async () => {
+    if (!activeLibItem || libBusy) return;
     try {
       setLibBusy(true);
-      const res = await fetch(`${SummaryApi.messageLibrary.url}/${activeClientTpl.id}/delete`, {
+      const res = await fetch(`${SummaryApi.messageLibrary.url}/${activeLibItem.id}/delete`, {
         method: "POST",
         credentials: "include",
       });
       const json = await res.json().catch(() => null);
       if (!res.ok) {
-        toast.error(json?.message || "Could not delete template");
+        toast.error(json?.message || `Could not delete ${activeLibKind}`);
         return;
       }
-      setSavedClientTemplates(curr => curr.filter(t => t.id !== activeClientTpl.id));
-      setSelectedTplId("");
+      setSavedLibrary(curr => ({
+        ...curr,
+        [activeLibKind]: curr[activeLibKind].filter(t => t.id !== activeLibItem.id),
+      }));
+      setSelectedLibIds(curr => ({ ...curr, [activeLibKind]: "" }));
       setTplNotice("Deleted");
     } catch {
-      toast.error("Could not delete template");
+      toast.error(`Could not delete ${activeLibKind}`);
     } finally {
       setLibBusy(false);
     }
@@ -871,33 +895,40 @@ const AdminLeadDetailPage = () => {
                       setTplNotice("");
                       if (nextMode === "system") {
                         handleSelectSystemMessage(selectedSysKey || systemMessageOptions[0]?.id || "");
-                      } else if (selectedTplId) {
-                        handleSelectClientTemplate(selectedTplId);
                       } else {
-                        setMsgChannel("whatsapp");
-                        setMsgSubject("");
-                        setMsgText("");
+                        const nextKind = nextMode === "reminder" ? "reminder" : "template";
+                        const nextId = selectedLibIds[nextKind] || "";
+                        if (nextId) {
+                          handleSelectLibraryItem(nextId, nextKind);
+                        } else {
+                          setMsgChannel("whatsapp");
+                          setMsgSubject("");
+                          setMsgText("");
+                        }
                       }
                     }}
                     className="w-full rounded-xl border border-[var(--glass-border)] bg-[var(--glass-bg)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[var(--glass-border-strong)] focus:outline-none"
                   >
                     <option value="template">Saved Templates</option>
+                    <option value="reminder">Saved Reminders</option>
                     <option value="system">System Messages</option>
                   </select>
                 </div>
 
-                {msgSourceMode === "template" ? (
+                {msgSourceMode !== "system" ? (
                   <>
                     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                       <div>
-                        <label className="mb-1 block text-xs font-semibold text-[var(--text-secondary)]">Saved template</label>
+                        <label className="mb-1 block text-xs font-semibold text-[var(--text-secondary)]">
+                          {activeLibKind === "reminder" ? "Saved reminder" : "Saved template"}
+                        </label>
                         <select
-                          value={selectedTplId}
-                          onChange={(e) => handleSelectClientTemplate(e.target.value)}
+                          value={selectedLibId}
+                          onChange={(e) => handleSelectLibraryItem(e.target.value)}
                           className="w-full rounded-xl border border-[var(--glass-border)] bg-[var(--glass-bg)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[var(--glass-border-strong)] focus:outline-none"
                         >
                           <option value="">Custom / Select saved…</option>
-                          {savedClientTemplates.map((t) => (
+                          {activeLibList.map((t) => (
                             <option key={t.id} value={t.id}>{t.name}</option>
                           ))}
                         </select>
@@ -919,15 +950,15 @@ const AdminLeadDetailPage = () => {
                     <div className="flex flex-wrap items-center gap-1.5">
                       <button
                         type="button"
-                        disabled={activeClientTpl ? !tplIsDirty : !msgText.trim()}
-                        onClick={handleTemplateSave}
+                        disabled={activeLibItem ? !libIsDirty : !msgText.trim()}
+                        onClick={handleLibrarySave}
                         className="rounded-lg bg-[var(--nav-active-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--nav-active-fg)] transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
                       >
                         Save
                       </button>
                       <button
                         type="button"
-                        onClick={() => { setTplPromptMode("save_as"); setTplPromptName(activeClientTpl ? `${activeClientTpl.name} copy` : ""); setTplPromptError(""); }}
+                        onClick={() => { setTplPromptMode("save_as"); setTplPromptName(activeLibItem ? `${activeLibItem.name} copy` : ""); setTplPromptError(""); }}
                         className="rounded-lg border border-[var(--glass-border)] bg-[var(--glass-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--glass-bg-hover)]"
                       >
                         Save as new
@@ -941,16 +972,17 @@ const AdminLeadDetailPage = () => {
                       </button>
                       <button
                         type="button"
-                        disabled={!activeClientTpl}
-                        onClick={() => { if (!activeClientTpl) return; setTplPromptMode("rename"); setTplPromptName(activeClientTpl.name); setTplPromptError(""); }}
+                        disabled={!activeLibItem}
+                        onClick={() => { if (!activeLibItem) return; setTplPromptMode("rename"); setTplPromptName(activeLibItem.name); setTplPromptError(""); }}
                         className="rounded-lg border border-[var(--glass-border)] bg-[var(--glass-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--glass-bg-hover)] disabled:cursor-not-allowed disabled:opacity-40"
                       >
                         Rename
                       </button>
-                      {activeClientTpl ? (
+                      {activeLibItem ? (
                         <button
                           type="button"
-                          onClick={handleDeleteClientTemplate}
+                          disabled={libBusy}
+                          onClick={handleDeleteLibraryItem}
                           className="rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--danger-fg)] hover:bg-[var(--danger-bg-hover)]"
                         >
                           Delete
@@ -1172,7 +1204,13 @@ const AdminLeadDetailPage = () => {
                     variant="primary"
                     size="md"
                     onClick={async () => {
-                      if (followUpState.mode === "repeat") {
+                      const isRepeat = followUpState.mode === "repeat";
+                      const isScheduledOnce = !isRepeat && Boolean(followUpState.scheduleLater);
+                      if (isRepeat || isScheduledOnce) {
+                        if (isScheduledOnce && (!followUpState.scheduledDate || !followUpState.scheduledTime)) {
+                          toast.error("Please select a schedule date and time");
+                          return;
+                        }
                         setMessageBusy(true);
                         try {
                           const res = await fetch(SummaryApi.startFollowUp.url, {
@@ -1185,20 +1223,26 @@ const AdminLeadDetailPage = () => {
                               channel: msgChannel,
                               subject: msgSubject,
                               text: msgText,
-                              everyDays: followUpState.everyDays,
-                              sendTime: followUpState.sendTime,
-                              limitMode: followUpState.limitMode,
-                              maxTimes: followUpState.maxTimes,
-                              stopOn: followUpState.stopOn,
+                              mode: isScheduledOnce ? "scheduled" : "repeat",
+                              ...(isScheduledOnce ? {
+                                scheduledDate: followUpState.scheduledDate,
+                                scheduledTime: followUpState.scheduledTime,
+                              } : {
+                                everyDays: followUpState.everyDays,
+                                sendTime: followUpState.sendTime,
+                                limitMode: followUpState.limitMode,
+                                maxTimes: followUpState.maxTimes,
+                                stopOn: followUpState.stopOn,
+                              }),
                               includeStopFooter: followUpState.includeStopFooter,
                             }),
                           });
                           const json = await res.json();
-                          if (!res.ok || !json?.success) throw new Error(json?.message || "Could not start follow-up");
+                          if (!res.ok || !json?.success) throw new Error(json?.message || "Could not schedule message");
                           setActiveFollowUp(json.data);
-                          toast.success("Repeat follow-up scheduled");
+                          toast.success(isScheduledOnce ? "Message scheduled" : "Repeat follow-up scheduled");
                         } catch (err) {
-                          toast.error(err?.message || "Could not start follow-up");
+                          toast.error(err?.message || "Could not schedule message");
                         } finally {
                           setMessageBusy(false);
                         }
@@ -1210,7 +1254,7 @@ const AdminLeadDetailPage = () => {
                     className="w-full disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <Send size={15} />
-                    {messageBusy ? "Sending…" : followUpState.mode === "repeat" ? "Start Follow-up" : "Send Message"}
+                    {messageBusy ? "Sending…" : followUpState.mode === "repeat" ? "Start Follow-up" : followUpState.scheduleLater ? "Schedule Message" : "Send Message"}
                   </GlassButton>
                   {missingVars.some((k) => !String(customVarValues[k] || "").trim()) ? (
                     <GlassButton

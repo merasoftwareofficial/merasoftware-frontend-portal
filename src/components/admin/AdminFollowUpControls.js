@@ -12,6 +12,9 @@ export const FOLLOW_UP_STOP_OPTIONS = [
 export const DEFAULT_FOLLOW_UP_STATE = {
   orderId: "",
   mode: "once",
+  scheduleLater: false,
+  scheduledDate: "",
+  scheduledTime: "16:00",
   everyDays: 1,
   sendTime: "16:00",
   limitMode: "until_stopped",
@@ -19,6 +22,10 @@ export const DEFAULT_FOLLOW_UP_STATE = {
   stopOn: ["payment.received", "whatsapp.reply"],
   includeStopFooter: false,
 };
+
+function todayIstYmd() {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
+}
 
 export default function AdminFollowUpControls({
   value = DEFAULT_FOLLOW_UP_STATE,
@@ -89,7 +96,7 @@ export default function AdminFollowUpControls({
                 : "border-[var(--glass-border)] bg-[var(--glass-bg)] text-[var(--text-secondary)] hover:bg-[var(--glass-bg-hover)]"
             }`}
           >
-            One-time (Send now)
+            One-time
           </button>
           <button
             type="button"
@@ -104,6 +111,53 @@ export default function AdminFollowUpControls({
           </button>
         </div>
       </div>
+
+      {value.mode !== "repeat" ? (
+        <div className="space-y-2.5 border-t border-[var(--glass-border)] pt-2.5">
+          <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-[var(--text-primary)]">
+            <input
+              type="checkbox"
+              checked={Boolean(value.scheduleLater)}
+              onChange={(e) => {
+                const checked = e.target.checked;
+                update({
+                  scheduleLater: checked,
+                  ...(checked && !value.scheduledDate ? { scheduledDate: todayIstYmd() } : {}),
+                });
+              }}
+              className="rounded border-[var(--glass-border-strong)] text-accent-text focus:ring-[var(--nav-active-bg)]"
+            />
+            <span>Schedule for later (Date &amp; Time)</span>
+          </label>
+          {value.scheduleLater ? (
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="mb-1 block text-[11px] font-semibold text-[var(--text-secondary)]">
+                  Date
+                </label>
+                <input
+                  type="date"
+                  min={todayIstYmd()}
+                  value={value.scheduledDate || ""}
+                  onChange={(e) => update({ scheduledDate: e.target.value })}
+                  className="w-full rounded-xl border border-[var(--glass-border)] bg-[var(--glass-bg)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] focus:border-[var(--glass-border-strong)] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-[11px] font-semibold text-[var(--text-secondary)]">
+                  Send time (IST)
+                </label>
+                <input
+                  type="time"
+                  value={value.scheduledTime || "16:00"}
+                  onChange={(e) => update({ scheduledTime: e.target.value })}
+                  className="w-full rounded-xl border border-[var(--glass-border)] bg-[var(--glass-bg)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] focus:border-[var(--glass-border-strong)] focus:outline-none"
+                />
+              </div>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
 
       {value.mode === "repeat" ? (
         <div className="space-y-3 border-t border-[var(--glass-border)] pt-2.5">

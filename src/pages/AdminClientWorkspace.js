@@ -2179,7 +2179,14 @@ const AdminClientWorkspace = () => {
                   onClick={async () => {
                     setFollowUpBusy(true);
                     try {
-                      const isOnce = followUpState.mode !== "repeat";
+                      const isRepeat = followUpState.mode === "repeat";
+                      const isScheduledOnce = !isRepeat && Boolean(followUpState.scheduleLater);
+                      if (isScheduledOnce && (!followUpState.scheduledDate || !followUpState.scheduledTime)) {
+                        toast.error("Please select a schedule date and time");
+                        setFollowUpBusy(false);
+                        return;
+                      }
+                      const isOnce = !isRepeat;
                       const res = await fetch(SummaryApi.startFollowUp.url, {
                         method: "post",
                         credentials: "include",
@@ -2190,6 +2197,11 @@ const AdminClientWorkspace = () => {
                           channel: followUpChannel,
                           subject: followUpSubject,
                           text: followUpMessage,
+                          mode: isScheduledOnce ? "scheduled" : isRepeat ? "repeat" : "once",
+                          ...(isScheduledOnce ? {
+                            scheduledDate: followUpState.scheduledDate,
+                            scheduledTime: followUpState.scheduledTime,
+                          } : {}),
                           everyDays: isOnce ? 1 : followUpState.everyDays,
                           sendTime: followUpState.sendTime,
                           limitMode: isOnce ? "limited" : followUpState.limitMode,
@@ -2200,7 +2212,7 @@ const AdminClientWorkspace = () => {
                       });
                       const json = await res.json();
                       if (!res.ok || !json?.success) throw new Error(json?.message || "Could not schedule follow-up");
-                      if (!isOnce) setActiveFollowUp(json.data);
+                      if (!isOnce || isScheduledOnce) setActiveFollowUp(json.data);
                       toast.success(isOnce ? "Message scheduled" : "Repeat follow-up started");
                       setFollowUpModalOpen(false);
                     } catch (err) {
@@ -2211,7 +2223,7 @@ const AdminClientWorkspace = () => {
                   }}
                   className="disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  {followUpBusy ? "Saving…" : followUpState.mode === "repeat" ? "Start Follow-up" : "Send Message"}
+                  {followUpBusy ? "Saving…" : followUpState.mode === "repeat" ? "Start Follow-up" : followUpState.scheduleLater ? "Schedule Message" : "Send Message"}
                 </GlassButton>
               </div>
             )}
