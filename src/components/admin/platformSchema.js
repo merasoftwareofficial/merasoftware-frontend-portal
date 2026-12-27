@@ -198,6 +198,22 @@ export function getSelectablePlatformSections({
       sections.push({ id: "hosting", title: "2. Hosting & Access Details", fields: hostingFields });
     }
 
+    if (sections.length > 0) {
+      sections.push({
+        id: "extra_note",
+        title: "3. Extra Note / Description",
+        fields: [
+          {
+            key: "cred.extraNote",
+            label: "Extra Note / Description",
+            placeholder: "Write any detailed notes, instructions, or important details to keep in mind...",
+            multiline: true,
+            wide: true,
+          },
+        ],
+      });
+    }
+
     return sections;
   }
 
@@ -225,6 +241,19 @@ export function getSelectablePlatformSections({
   if (setupFields.length > 0) {
     sections.push({ id: "setup", title: "2. Setup Data", fields: setupFields });
   }
+  sections.push({
+    id: "extra_note",
+    title: "3. Extra Note / Description",
+    fields: [
+      {
+        key: "cred.extraNote",
+        label: "Extra Note / Description",
+        placeholder: "Write any detailed notes, instructions, or important details to keep in mind...",
+        multiline: true,
+        wide: true,
+      },
+    ],
+  });
   return sections;
 }
 

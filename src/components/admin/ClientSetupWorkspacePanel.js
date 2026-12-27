@@ -7,6 +7,7 @@ import {
   ExternalLink,
   Eye,
   EyeOff,
+  FileText,
   Globe,
   GripVertical,
   KeyRound,
@@ -118,6 +119,7 @@ function getSendableEntriesForItem(item) {
         password: creds.password,
         url: creds.loginUrl || setup.domainUrl || "",
         note: creds.note || "",
+        extraNote: creds.extraNote || "",
       });
     }
     if (hostingIsClient && (setup.hostingUsername || setup.hostingPassword)) {
@@ -128,6 +130,7 @@ function getSendableEntriesForItem(item) {
         password: setup.hostingPassword,
         url: setup.hostingUrl || "",
         note: setup.hostingNote || "",
+        extraNote: entries.length === 0 ? creds.extraNote || "" : "",
       });
     }
     return entries;
@@ -142,6 +145,7 @@ function getSendableEntriesForItem(item) {
         password: item.credentials.password,
         url: item.credentials.loginUrl,
         note: item.credentials.note,
+        extraNote: item.credentials.extraNote || "",
       },
     ];
   }
@@ -158,7 +162,7 @@ function copyText(value, label = "Copied") {
   }
 }
 
-function formatCredentialBlock(items) {
+function formatCredentialBlock(items, includeExtraNote = true) {
   return items
     .map((item, idx) => {
       const lines = [
@@ -168,6 +172,7 @@ function formatCredentialBlock(items) {
       ];
       if (item.url) lines.push(`   Login URL: ${item.url}`);
       if (item.note) lines.push(`   Note: ${item.note}`);
+      if (includeExtraNote && item.extraNote) lines.push(`   Description: ${item.extraNote}`);
       return lines.join("\n");
     })
     .join("\n\n");
@@ -1156,7 +1161,7 @@ export default function ClientSetupWorkspacePanel({
   // Platform Form state
   const [selectedType, setSelectedType] = useState(PLATFORM_DEFINITIONS[0].id);
   const [customName, setCustomName] = useState("");
-  const [credsDraft, setCredsDraft] = useState({ username: "", password: "", loginUrl: "", note: "" });
+  const [credsDraft, setCredsDraft] = useState({ username: "", password: "", loginUrl: "", note: "", extraNote: "" });
   const [setupDraft, setSetupDraft] = useState({});
   const [showFormPassword, setShowFormPassword] = useState(false);
 
@@ -1342,6 +1347,7 @@ export default function ClientSetupWorkspacePanel({
           password: row.password || "",
           loginUrl: row.url || "",
           note: row.note || "",
+          extraNote: row.extraNote || "",
         },
         setup: row.setupData || {},
         updatedAt: row.updatedAt,
@@ -1463,7 +1469,7 @@ export default function ClientSetupWorkspacePanel({
   const openAddModal = () => {
     setSelectedType("");
     setCustomName("");
-    setCredsDraft({ username: "", password: "", loginUrl: "", note: "" });
+    setCredsDraft({ username: "", password: "", loginUrl: "", note: "", extraNote: "" });
     setSetupDraft({ domainOwnership: "", hostingOwnership: "" });
     setShowFormPassword(false);
     setShowHostingPassword(false);
@@ -1489,6 +1495,7 @@ export default function ClientSetupWorkspacePanel({
       password: item.credentials?.password || "",
       loginUrl: item.credentials?.loginUrl || "",
       note: item.credentials?.note || "",
+      extraNote: item.credentials?.extraNote || "",
     });
     setSetupDraft(setupObj);
     setShowFormPassword(false);
@@ -1500,12 +1507,12 @@ export default function ClientSetupWorkspacePanel({
   const handlePlatformSelectChange = (nextKey) => {
     setSelectedType(nextKey);
     if (!nextKey) {
-      setCredsDraft({ username: "", password: "", loginUrl: "", note: "" });
+      setCredsDraft({ username: "", password: "", loginUrl: "", note: "", extraNote: "" });
       setSetupDraft({});
       return;
     }
     if (nextKey === "website_hosting") {
-      setCredsDraft({ username: "", password: "", loginUrl: "", note: "" });
+      setCredsDraft({ username: "", password: "", loginUrl: "", note: "", extraNote: "" });
       setSetupDraft({ domainOwnership: "", hostingOwnership: "" });
       return;
     }
@@ -1589,6 +1596,7 @@ export default function ClientSetupWorkspacePanel({
       hostingPassword: hostingPasswordPayload,
       url: domainIsAgency ? "" : credsDraft.loginUrl.trim(),
       note: domainIsAgency ? "" : credsDraft.note.trim(),
+      extraNote: credsDraft.extraNote.trim(),
       setupData: cleanSetup,
     };
 
@@ -1610,6 +1618,7 @@ export default function ClientSetupWorkspacePanel({
             password: saved.password || "",
             loginUrl: saved.url || "",
             note: saved.note || "",
+            extraNote: saved.extraNote || "",
           },
           setup: saved.setupData || {},
           updatedAt: saved.updatedAt,
@@ -1632,6 +1641,7 @@ export default function ClientSetupWorkspacePanel({
             password: saved.password || "",
             loginUrl: saved.url || "",
             note: saved.note || "",
+            extraNote: saved.extraNote || "",
           },
           setup: saved.setupData || {},
           updatedAt: saved.updatedAt,
@@ -1891,12 +1901,14 @@ export default function ClientSetupWorkspacePanel({
     }
   };
 
-  const buildSendMessage = (mode, targetItems) => {
+  const [includeExtraNote, setIncludeExtraNote] = useState(true);
+
+  const buildSendMessage = (mode, targetItems, withExtraNote = includeExtraNote) => {
     const clientName = customer?.name || customer?.businessName || "Client";
     if (!targetItems || targetItems.length === 0) {
       return `Hi ${clientName},\n\nPlease select at least one platform above.`;
     }
-    const block = formatCredentialBlock(targetItems);
+    const block = formatCredentialBlock(targetItems, withExtraNote);
     return mode === "single" && targetItems.length === 1
       ? `Hi ${clientName},\n\nHere are your ${targetItems[0]?.platform || ""} login details:\n\n${block}\n\nLet us know if you need any help.`
       : `Hi ${clientName},\n\nHere are your saved account credentials:\n\n${block}\n\nPlease keep these details safe.`;
@@ -1905,14 +1917,15 @@ export default function ClientSetupWorkspacePanel({
   const openSendModal = (mode, initialTargetItems) => {
     const keys = (initialTargetItems || []).map((it) => it.key);
     setSelectedSendKeys(keys);
-    setDraftMessage(buildSendMessage(mode, initialTargetItems));
+    setIncludeExtraNote(true);
+    setDraftMessage(buildSendMessage(mode, initialTargetItems, true));
     setSendModal({ mode });
   };
 
-  const updateSendSelection = (nextKeys) => {
+  const updateSendSelection = (nextKeys, nextIncludeExtraNote = includeExtraNote) => {
     setSelectedSendKeys(nextKeys);
     const chosen = sendableItems.filter((it) => nextKeys.includes(it.key));
-    setDraftMessage(buildSendMessage(chosen.length === 1 ? "single" : "all", chosen));
+    setDraftMessage(buildSendMessage(chosen.length === 1 ? "single" : "all", chosen, nextIncludeExtraNote));
   };
 
   const handleSendCredentials = async () => {
@@ -1996,6 +2009,7 @@ export default function ClientSetupWorkspacePanel({
     if (fieldKey === "cred.password") return Boolean(String(existing.credentials?.password || "").trim());
     if (fieldKey === "cred.loginUrl") return Boolean(String(existing.credentials?.loginUrl || "").trim());
     if (fieldKey === "cred.note") return Boolean(String(existing.credentials?.note || "").trim());
+    if (fieldKey === "cred.extraNote") return Boolean(String(existing.credentials?.extraNote || "").trim());
     if (fieldKey.startsWith("setup.")) {
       const k = fieldKey.slice(6);
       return Boolean(String(existing.setup?.[k] || "").trim());
@@ -2015,12 +2029,13 @@ export default function ClientSetupWorkspacePanel({
         });
         const domainSec = webSecs.find((s) => s.id === "domain");
         const hostingSec = webSecs.find((s) => s.id === "hosting");
+        const extraNoteSec = webSecs.find((s) => s.id === "extra_note");
         if (domainSec) {
           out.push({
             sectionKey: "website_domain",
             platformKey: "website_hosting",
             title: "Website Domain",
-            fields: domainSec.fields,
+            fields: [...domainSec.fields, ...(extraNoteSec ? extraNoteSec.fields : [])],
             setupFields: [],
             defaultLoginUrl: "",
           });
@@ -2491,6 +2506,21 @@ export default function ClientSetupWorkspacePanel({
               ) : null}
             </div>
             )}
+
+            {!viewItem.isPortalSystem ? (
+              <div className="mt-5">
+                <div className="mb-2 flex items-center gap-1.5 text-sm font-bold text-slate-800">
+                  <FileText size={15} className="text-indigo-600" />
+                  3. Extra Note / Description
+                </div>
+                <div className="rounded-xl border border-slate-300 bg-slate-50/40 px-4">
+                  <DocumentFieldLine
+                    label="Extra Note / Description"
+                    value={viewItem.credentials?.extraNote}
+                  />
+                </div>
+              </div>
+            ) : null}
             </div>
           </div>
         </div>
@@ -3193,6 +3223,26 @@ export default function ClientSetupWorkspacePanel({
               </div>
               </>
               )}
+
+              {/* Section 3: Extra Note / Description (all platforms) */}
+              {selectedType ? (
+                <div className="rounded-xl border border-slate-300 bg-slate-50/60 p-4">
+                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                    <span className="flex items-center gap-1.5 text-sm font-bold text-slate-800">
+                      <FileText size={15} className="text-indigo-600" /> 3. Extra Note / Description
+                    </span>
+                    <span className="text-[12px] text-slate-500">Sendable with credentials</span>
+                  </div>
+                  <textarea
+                    rows={4}
+                    {...NO_BROWSER_AUTOFILL_PROPS}
+                    value={credsDraft.extraNote}
+                    onChange={(e) => setCredsDraft((p) => ({ ...p, extraNote: e.target.value }))}
+                    placeholder="Write detailed notes, instructions, or important things to keep in mind for this credential..."
+                    className={`${inputCls} resize-y`}
+                  />
+                </div>
+              ) : null}
 
               </div>
 
@@ -4029,7 +4079,8 @@ export default function ClientSetupWorkspacePanel({
               </div>
             </div>
 
-            <div className="mt-4 flex flex-wrap items-center gap-2">
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
               <span className="text-[13px] font-semibold text-slate-700">Channel:</span>
               {[
                 { id: "whatsapp", label: "WhatsApp", icon: MessageSquare },
@@ -4054,6 +4105,21 @@ export default function ClientSetupWorkspacePanel({
                   </button>
                 );
               })}
+              </div>
+
+              <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-300 bg-slate-50 px-3 py-1.5 text-[13px] font-semibold text-slate-800 hover:bg-white">
+                <input
+                  type="checkbox"
+                  checked={includeExtraNote}
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    setIncludeExtraNote(checked);
+                    updateSendSelection(selectedSendKeys, checked);
+                  }}
+                  className="h-4 w-4 rounded border-slate-400 accent-slate-900"
+                />
+                <span>Include Extra Note</span>
+              </label>
             </div>
 
             <div className="mt-4">
