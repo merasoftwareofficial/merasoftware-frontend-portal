@@ -67,6 +67,8 @@ export default function MyOffers() {
       const paused = row.status === 'start_requested';
       const expired = row.status !== 'confirmed' && !review && !paused && seconds === 0;
       const locked = row.status === 'confirmed';
+      const offerEndsAt = row.periodEndsAt ? Date.parse(row.periodEndsAt) : 0;
+      const waitingOfferEnd = !expired && row.status === 'reserved' && Number.isFinite(offerEndsAt) && offerEndsAt > now;
       return <article key={row.id} className={`px-5 py-5 sm:px-6 ${expired ? 'bg-[var(--glass-bg-subtle)]' : ''}`}>
         <div className="grid grid-cols-12 items-start gap-4">
           <div className="col-span-12 min-w-0 lg:col-span-4">
@@ -84,7 +86,7 @@ export default function MyOffers() {
             <p className="mb-1 text-sm text-[var(--text-secondary)] lg:hidden">Payment deadline</p>
             <p className="text-base font-medium">{paused ? 'Paused – our team is setting up your project' : date(due)}</p>
             {row.extendedUntil && !paused && <p className="mt-1 text-sm text-[var(--text-secondary)]">(extended by our team)</p>}
-            {!expired && row.status === 'reserved' && <p className="mt-2 flex items-center gap-2 text-sm font-semibold tabular-nums text-[var(--badge-pending-fg)]"><Clock3 size={16} aria-hidden="true" />{Math.floor(seconds / 3600)}h {Math.floor(seconds % 3600 / 60)}m {seconds % 60}s remaining</p>}
+            {!expired && row.status === 'reserved' && <p className="mt-2 flex items-center gap-2 text-sm font-semibold tabular-nums text-[var(--badge-pending-fg)]"><Clock3 size={16} aria-hidden="true" />{waitingOfferEnd ? `Hold starts after offer ends (${date(row.periodEndsAt)}) · ` : ''}{Math.floor(seconds / 3600)}h {Math.floor(seconds % 3600 / 60)}m {seconds % 60}s remaining</p>}
           </div>
         </div>
         {review && <p className="mt-4 text-base text-[var(--text-secondary)]">Your payment was submitted before the deadline and is being verified. Your reserved price is held.</p>}
