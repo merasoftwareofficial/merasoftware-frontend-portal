@@ -64,7 +64,7 @@ import ClientSetupWorkspacePanel from "../components/admin/ClientSetupWorkspaceP
 import { ClientWorkHistoryPanel } from "../components/admin/ClientCredentialsPanel";
 import { PlanOverviewPanel, StartPlanForClient } from "../components/admin/AdminPlanPanels";
 import ReservedOffersPanel from "../components/admin/ReservedOffersPanel";
-import AdminFollowUpControls, { DEFAULT_FOLLOW_UP_STATE } from "../components/admin/AdminFollowUpControls";
+import AdminFollowUpControls, { DEFAULT_FOLLOW_UP_STATE, validateFollowUpState, buildFollowUpPayload } from "../components/admin/AdminFollowUpControls";
 import {
   formatCurrency,
   getLedgerStatusLabel,
@@ -2189,38 +2189,27 @@ const AdminClientWorkspace = () => {
                   size="md"
                   disabled={followUpBusy || !followUpMessage.trim()}
                   onClick={async () => {
+                    const isRepeat = followUpState.mode === "repeat";
+                    const isScheduledOnce = !isRepeat && Boolean(followUpState.scheduleLater);
+                    const validationErr = validateFollowUpState(followUpState);
+                    if (validationErr) {
+                      toast.error(validationErr);
+                      return;
+                    }
                     setFollowUpBusy(true);
                     try {
-                      const isRepeat = followUpState.mode === "repeat";
-                      const isScheduledOnce = !isRepeat && Boolean(followUpState.scheduleLater);
-                      if (isScheduledOnce && (!followUpState.scheduledDate || !followUpState.scheduledTime)) {
-                        toast.error("Please select a schedule date and time");
-                        setFollowUpBusy(false);
-                        return;
-                      }
                       const isOnce = !isRepeat;
                       const res = await fetch(SummaryApi.startFollowUp.url, {
                         method: "post",
                         credentials: "include",
                         headers: { "content-type": "application/json" },
-                        body: JSON.stringify({
+                        body: JSON.stringify(buildFollowUpPayload({
+                          state: followUpState,
                           clientId: customerId,
-                          orderId: followUpState.orderId || undefined,
                           channel: followUpChannel,
                           subject: followUpSubject,
                           text: followUpMessage,
-                          mode: isScheduledOnce ? "scheduled" : isRepeat ? "repeat" : "once",
-                          ...(isScheduledOnce ? {
-                            scheduledDate: followUpState.scheduledDate,
-                            scheduledTime: followUpState.scheduledTime,
-                          } : {}),
-                          everyDays: isOnce ? 1 : followUpState.everyDays,
-                          sendTime: followUpState.sendTime,
-                          limitMode: isOnce ? "limited" : followUpState.limitMode,
-                          maxTimes: isOnce ? 1 : followUpState.maxTimes,
-                          stopOn: isOnce ? [] : followUpState.stopOn,
-                          includeStopFooter: followUpState.includeStopFooter,
-                        }),
+                        })),
                       });
                       const json = await res.json();
                       if (!res.ok || !json?.success) throw new Error(json?.message || "Could not schedule follow-up");

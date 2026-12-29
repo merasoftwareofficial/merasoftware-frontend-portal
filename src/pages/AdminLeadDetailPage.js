@@ -25,7 +25,7 @@ import { LeadFollowUpItemCard } from "../components/admin/LeadRemarksModal";
 import LeadRichMessageEditor from "../components/admin/LeadRichMessageEditor";
 import ProposalSentBadge from "../components/admin/ProposalSentBadge";
 import WhatsAppPhoneBadge from "../components/admin/WhatsAppPhoneBadge";
-import AdminFollowUpControls, { DEFAULT_FOLLOW_UP_STATE } from "../components/admin/AdminFollowUpControls";
+import AdminFollowUpControls, { DEFAULT_FOLLOW_UP_STATE, validateFollowUpState, buildFollowUpPayload } from "../components/admin/AdminFollowUpControls";
 
 const AdminLeadDetailPage = () => {
   const navigate = useNavigate();
@@ -1225,8 +1225,9 @@ const AdminLeadDetailPage = () => {
                 const isRepeat = followUpState.mode === "repeat";
                 const isScheduledOnce = !isRepeat && Boolean(followUpState.scheduleLater);
                 if (isRepeat || isScheduledOnce) {
-                  if (isScheduledOnce && (!followUpState.scheduledDate || !followUpState.scheduledTime)) {
-                    toast.error("Please select a schedule date and time");
+                  const validationErr = validateFollowUpState(followUpState);
+                  if (validationErr) {
+                    toast.error(validationErr);
                     return;
                   }
                   setMessageBusy(true);
@@ -1235,25 +1236,13 @@ const AdminLeadDetailPage = () => {
                       method: "post",
                       credentials: "include",
                       headers: { "content-type": "application/json" },
-                      body: JSON.stringify({
+                      body: JSON.stringify(buildFollowUpPayload({
+                        state: followUpState,
                         leadId,
-                        orderId: followUpState.orderId || undefined,
                         channel: msgChannel,
                         subject: msgSubject,
                         text: msgText,
-                        mode: isScheduledOnce ? "scheduled" : "repeat",
-                        ...(isScheduledOnce ? {
-                          scheduledDate: followUpState.scheduledDate,
-                          scheduledTime: followUpState.scheduledTime,
-                        } : {
-                          everyDays: followUpState.everyDays,
-                          sendTime: followUpState.sendTime,
-                          limitMode: followUpState.limitMode,
-                          maxTimes: followUpState.maxTimes,
-                          stopOn: followUpState.stopOn,
-                        }),
-                        includeStopFooter: followUpState.includeStopFooter,
-                      }),
+                      })),
                     });
                     const json = await res.json();
                     if (!res.ok || !json?.success) throw new Error(json?.message || "Could not schedule message");

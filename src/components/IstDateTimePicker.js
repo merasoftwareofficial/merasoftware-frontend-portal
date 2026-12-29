@@ -40,6 +40,7 @@ const IstDateTimePicker = ({
   timeId,
   dateAriaLabel = 'Date',
   timeAriaLabel = 'Time (IST)',
+  mode = 'date_time',
   disabled = false,
   required = false,
   allowClear = false,
@@ -49,13 +50,20 @@ const IstDateTimePicker = ({
   const currentDate = dateProp !== undefined ? String(dateProp || '') : partsFromValue.date;
   const currentTime = timeProp !== undefined ? String(timeProp || '') : partsFromValue.time;
   const fallbackTime = defaultTime === 'now' ? nowIstHm() : (defaultTime || '23:59');
-  const displayTime = currentDate ? (currentTime || fallbackTime) : (timeProp !== undefined ? currentTime : fallbackTime);
+  const isTimeOnly = mode === 'time';
+  const displayTime = isTimeOnly
+    ? (currentTime || fallbackTime)
+    : (currentDate ? (currentTime || fallbackTime) : (timeProp !== undefined ? currentTime : fallbackTime));
 
   const palette = THEME_CLASSES[theme] || THEME_CLASSES.light;
   const resolvedInputCls = inputClassName || (compact ? palette.compact : palette.normal);
   const resolvedLabelCls = labelClassName || palette.label;
 
   const emit = (nextDate, nextTime) => {
+    if (isTimeOnly) {
+      onChange?.({ date: '', time: nextTime || fallbackTime, iso: '', dateObj: null });
+      return;
+    }
     if (!nextDate) {
       onChange?.({ date: '', time: '', iso: '', dateObj: null });
       return;
@@ -72,24 +80,26 @@ const IstDateTimePicker = ({
 
   return (
     <div className={className}>
-      <div className="grid grid-cols-2 gap-2">
-        <div>
-          {showLabels && (
-            <label htmlFor={dateId} className={resolvedLabelCls}>{dateLabel}</label>
-          )}
-          <input
-            id={dateId}
-            type="date"
-            aria-label={dateAriaLabel}
-            min={resolveDateBound(minDate)}
-            max={resolveDateBound(maxDate)}
-            value={currentDate}
-            required={required}
-            disabled={disabled}
-            onChange={(event) => emit(event.target.value, currentTime || (defaultTime === 'now' ? nowIstHm() : defaultTime))}
-            className={resolvedInputCls}
-          />
-        </div>
+      <div className={isTimeOnly ? '' : 'grid grid-cols-2 gap-2'}>
+        {!isTimeOnly ? (
+          <div>
+            {showLabels && (
+              <label htmlFor={dateId} className={resolvedLabelCls}>{dateLabel}</label>
+            )}
+            <input
+              id={dateId}
+              type="date"
+              aria-label={dateAriaLabel}
+              min={resolveDateBound(minDate)}
+              max={resolveDateBound(maxDate)}
+              value={currentDate}
+              required={required}
+              disabled={disabled}
+              onChange={(event) => emit(event.target.value, currentTime || (defaultTime === 'now' ? nowIstHm() : defaultTime))}
+              className={resolvedInputCls}
+            />
+          </div>
+        ) : null}
         <div>
           {showLabels && (
             <label htmlFor={timeId} className={resolvedLabelCls}>{timeLabel}</label>
@@ -99,14 +109,14 @@ const IstDateTimePicker = ({
             type="time"
             aria-label={timeAriaLabel}
             value={displayTime}
-            required={required || Boolean(currentDate)}
-            disabled={disabled || !currentDate}
+            required={required || (!isTimeOnly && Boolean(currentDate))}
+            disabled={disabled || (!isTimeOnly && !currentDate)}
             onChange={(event) => emit(currentDate, event.target.value)}
             className={resolvedInputCls}
           />
         </div>
       </div>
-      {allowClear && currentDate && !disabled ? (
+      {!isTimeOnly && allowClear && currentDate && !disabled ? (
         <div className="mt-1 flex justify-end">
           <button
             type="button"

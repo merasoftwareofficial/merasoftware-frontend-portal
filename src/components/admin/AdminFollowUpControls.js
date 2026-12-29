@@ -1,6 +1,107 @@
-import React from "react";
+import React, { useMemo } from "react";
 import IstDateTimePicker from "../IstDateTimePicker";
-import { todayIstYmd } from "../../helpers/istDateTime";
+import { todayIstYmd, fromIstParts, INDIA_TIME_ZONE } from "../../helpers/istDateTime";
+
+const addIstDays = (ymd, days) => {
+  const base = fromIstParts(ymd, "12:00");
+  if (!base) return ymd;
+  return todayIstYmd(new Date(base.getTime() + days * 86400000));
+};
+
+const formatPreviewSlot = (date) => new Intl.DateTimeFormat("en-IN", {
+  timeZone: INDIA_TIME_ZONE,
+  day: "2-digit",
+  month: "short",
+  hour: "2-digit",
+  minute: "2-digit",
+  hour12: true,
+}).format(date);
+
+export const computeFollowUpPreview = ({ everyDays = 1, sendTime = "16:00", limitMode = "until_stopped", endDate = "" } = {}, now = new Date()) => {
+  const safeDays = Math.max(1, Math.min(90, Number(everyDays) || 1));
+  const safeTime = /^\d{2}:\d{2}$/.test(String(sendTime || "").trim()) ? String(sendTime).trim() : "16:00";
+  const today = todayIstYmd(now);
+  const todaySlot = fromIstParts(today, safeTime);
+  const firstDue = (todaySlot && todaySlot.getTime() > now.getTime() + 60_000)
+    ? todaySlot
+    : fromIstParts(addIstDays(today, 1), safeTime);
+
+  if (!firstDue) return { valid: false, message: "Choose a valid send time (IST)." };
+  if (limitMode !== "limited") {
+    return { valid: true, summary: `First: ${formatPreviewSlot(firstDue)} IST · Every ${safeDays}d until stopped` };
+  }
+  const endDue = fromIstParts(endDate, safeTime);
+  if (!endDue) return { valid: false, message: "Please select an end date & time (IST)." };
+  if (endDue.getTime() < firstDue.getTime()) {
+    return { valid: false, message: "End date & time must be on or after the first send." };
+  }
+
+  let count = 1;
+  let cursor = firstDue;
+  let cursorYmd = todayIstYmd(cursor);
+  while (cursor.getTime() < endDue.getTime() && count < 120) {
+    const nextYmd = addIstDays(cursorYmd, safeDays);
+    const nextSlot = fromIstParts(nextYmd, safeTime);
+    if (!nextSlot) break;
+    if (nextSlot.getTime() > endDue.getTime()) {
+      cursor = endDue;
+      count += 1;
+      break;
+    }
+    cursor = nextSlot;
+    cursorYmd = nextYmd;
+    count += 1;
+  }
+  return {
+    valid: true,
+    summary: `First: ${formatPreviewSlot(firstDue)} · Last: ${formatPreviewSlot(cursor)} · Total: ${count} ${count === 1 ? "send" : "sends"}`,
+  };
+};
+
+export const validateFollowUpState = (state = {}) => {
+  if (state.mode === "repeat") {
+    if (state.limitMode === "limited") {
+      const preview = computeFollowUpPreview(state);
+      if (!preview.valid) return preview.message;
+    }
+    return "";
+  }
+  if (state.scheduleLater && (!state.scheduledDate || !state.scheduledTime)) {
+    return "Please select a schedule date and time";
+  }
+  return "";
+};
+
+export const buildFollowUpPayload = ({ state = {}, channel, subject, text, leadId, clientId }) => {
+  const isRepeat = state.mode === "repeat";
+  const isScheduledOnce = !isRepeat && Boolean(state.scheduleLater);
+  return {
+    ...(leadId ? { leadId } : {}),
+    ...(clientId ? { clientId } : {}),
+    orderId: state.orderId || undefined,
+    channel,
+    subject,
+    text,
+    mode: isScheduledOnce ? "scheduled" : isRepeat ? "repeat" : "once",
+    ...(isScheduledOnce ? {
+      scheduledDate: state.scheduledDate,
+      scheduledTime: state.scheduledTime,
+    } : isRepeat ? {
+      everyDays: state.everyDays,
+      sendTime: state.sendTime,
+      limitMode: state.limitMode,
+      ...(state.limitMode === "limited" ? { endDate: state.endDate } : {}),
+      stopOn: state.stopOn,
+    } : {
+      everyDays: 1,
+      sendTime: state.sendTime,
+      limitMode: "limited",
+      maxTimes: 1,
+      stopOn: [],
+    }),
+    includeStopFooter: state.includeStopFooter,
+  };
+};
 
 export const FOLLOW_UP_STOP_OPTIONS = [
   { key: "payment.received", label: "Payment received" },
@@ -20,7 +121,7 @@ export const DEFAULT_FOLLOW_UP_STATE = {
   everyDays: 1,
   sendTime: "16:00",
   limitMode: "until_stopped",
-  maxTimes: 5,
+  endDate: "",
   stopOn: ["payment.received", "whatsapp.reply"],
   includeStopFooter: false,
 };
@@ -32,6 +133,11 @@ export default function AdminFollowUpControls({
   activeRule = null,
   onStopActive,
 }) {
+  const preview = useMemo(
+    () => (value.mode === "repeat" ? computeFollowUpPreview(value) : null),
+    [value],
+  );
+
   const update = (patch) => onChange({ ...value, ...patch });
 
   const toggleStopCondition = (key) => {
@@ -161,47 +267,59 @@ export default function AdminFollowUpControls({
             </div>
             <div>
               <label className="mb-1 block text-[11px] font-semibold text-[var(--text-secondary)]">
-                Send time (IST)
-              </label>
-              <input
-                type="time"
-                value={value.sendTime || "16:00"}
-                onChange={(e) => update({ sendTime: e.target.value })}
-                className="w-full rounded-xl border border-[var(--glass-border)] bg-[var(--glass-bg)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] focus:border-[var(--glass-border-strong)] focus:outline-none"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-2">
-            <div>
-              <label className="mb-1 block text-[11px] font-semibold text-[var(--text-secondary)]">
                 Repeat limit
               </label>
               <select
                 value={value.limitMode || "until_stopped"}
-                onChange={(e) => update({ limitMode: e.target.value })}
+                onChange={(e) => {
+                  const nextMode = e.target.value;
+                  update({
+                    limitMode: nextMode,
+                    ...(nextMode === "limited" && !value.endDate ? { endDate: addIstDays(todayIstYmd(), 3) } : {}),
+                  });
+                }}
                 className="w-full rounded-xl border border-[var(--glass-border)] bg-[var(--glass-bg)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] focus:border-[var(--glass-border-strong)] focus:outline-none"
               >
                 <option value="until_stopped">Until stopped</option>
                 <option value="limited">Limited sends</option>
               </select>
             </div>
-            {value.limitMode === "limited" ? (
-              <div>
-                <label className="mb-1 block text-[11px] font-semibold text-[var(--text-secondary)]">
-                  Max sends
-                </label>
-                <input
-                  type="number"
-                  min={1}
-                  max={60}
-                  value={value.maxTimes || 5}
-                  onChange={(e) => update({ maxTimes: Math.max(1, Number(e.target.value) || 1) })}
-                  className="w-full rounded-xl border border-[var(--glass-border)] bg-[var(--glass-bg)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] focus:border-[var(--glass-border-strong)] focus:outline-none"
-                />
-              </div>
-            ) : null}
           </div>
+
+          {value.limitMode === "limited" ? (
+            <IstDateTimePicker
+              date={value.endDate || ""}
+              time={value.sendTime || "16:00"}
+              defaultTime="16:00"
+              minDate="today"
+              theme="glass"
+              compact
+              showLabels
+              dateLabel="End date"
+              timeLabel="Send time (IST)"
+              onChange={({ date, time }) => update({
+                endDate: date,
+                ...(time ? { sendTime: time } : {}),
+              })}
+            />
+          ) : (
+            <IstDateTimePicker
+              mode="time"
+              time={value.sendTime || "16:00"}
+              defaultTime="16:00"
+              theme="glass"
+              compact
+              showLabels
+              timeLabel="Send time (IST)"
+              onChange={({ time }) => update({ sendTime: time })}
+            />
+          )}
+
+          {preview ? (
+            <p className={`text-[11px] font-medium ${preview.valid ? "text-[var(--text-secondary)]" : "text-[var(--badge-pending-fg)]"}`}>
+              {preview.valid ? preview.summary : preview.message}
+            </p>
+          ) : null}
 
           <div>
             <label className="mb-1 block text-[11px] font-semibold text-[var(--text-secondary)]">
