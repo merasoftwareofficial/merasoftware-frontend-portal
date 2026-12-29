@@ -18,7 +18,7 @@ import UpdatingSign from "./UpdatingSign";
  * `focusId` focuses that row instead of the first, for a list returned to. A column with
  * `sortKey` has a clickable heading: `sort` is the current { key, direction }, `onSort` gets the key.
  */
-const AdminWorkspaceList = ({ columns, loading, emptyText, items, renderRow, footer, focusId, updating, sort, onSort }) => {
+const AdminWorkspaceList = ({ columns, loading, emptyText, items, renderRow, footer, focusId, updating, sort, onSort, desktopGridClass = "lg:grid-cols-12" }) => {
   const rowRefs = useRef([]);
   const hasAutoFocused = useRef(false);
 
@@ -65,7 +65,7 @@ const AdminWorkspaceList = ({ columns, loading, emptyText, items, renderRow, foo
   return (
     <div className="overflow-hidden border-t border-[var(--glass-border)] bg-[var(--glass-bg-subtle)] sm:rounded-[1.5rem] sm:border">
       <UpdatingSign show={updating && !loading} />
-      <div className="hidden grid-cols-12 gap-3 border-b border-[var(--glass-border)] bg-[var(--glass-bg)] px-5 py-3 text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)] lg:grid lg:px-6">
+      <div className={["hidden grid-cols-12 gap-2 border-b border-[var(--glass-border)] bg-[var(--glass-bg)] px-4 py-3 text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)] lg:grid lg:px-4", desktopGridClass].join(" ")}>
         {columns.map((column) => (
           <div key={column.label} className={column.className}>
             {column.sortKey ? (

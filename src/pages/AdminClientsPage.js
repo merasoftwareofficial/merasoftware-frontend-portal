@@ -192,14 +192,16 @@ const AdminClientsPage = () => {
             </div>
           </div>
 
-          <div className="relative p-0 sm:p-6">
+          <div className="relative p-0 sm:p-4">
             <AdminWorkspaceList
+              desktopGridClass="lg:grid-cols-[minmax(165px,1.3fr)_minmax(135px,1fr)_minmax(165px,1.3fr)_105px_105px_minmax(190px,1.6fr)]"
               columns={[
-                { label: "Client", sortKey: "name", className: "col-span-12 lg:col-span-3" },
-                { label: "Contact", sortKey: "contact", className: "col-span-12 sm:col-span-6 lg:col-span-2" },
-                { label: "Projects & Plans", sortKey: "work", className: "col-span-12 sm:col-span-6 lg:col-span-3" },
-                { label: "Joined", sortKey: "added", className: "col-span-6 lg:col-span-2" },
-                { label: "Updated", sortKey: "lastUpdated", className: "col-span-6 lg:col-span-2" },
+                { label: "Client", sortKey: "name", className: "col-span-12 lg:col-span-1" },
+                { label: "Contact", sortKey: "contact", className: "col-span-12 sm:col-span-6 lg:col-span-1" },
+                { label: "Projects & Plans", sortKey: "work", className: "col-span-12 sm:col-span-6 lg:col-span-1" },
+                { label: "Joined", sortKey: "added", className: "col-span-6 lg:col-span-1" },
+                { label: "Updated", sortKey: "lastUpdated", className: "col-span-6 lg:col-span-1" },
+                { label: "Remarks", className: "col-span-6 lg:col-span-1 text-right lg:text-center" },
               ]}
               loading={loading}
               updating={refreshing}
@@ -214,6 +216,7 @@ const AdminClientsPage = () => {
                   key={client._id}
                   client={client}
                   index={index}
+                  desktopGridClass="lg:grid-cols-[minmax(165px,1.3fr)_minmax(135px,1fr)_minmax(165px,1.3fr)_105px_105px_minmax(190px,1.6fr)]"
                   workTags={<ClientWorkTags summary={getWorkSummary(client)} />}
                   onOpenRemarks={setRemarksClient}
                   onClick={() => handleClientOpen(client)}

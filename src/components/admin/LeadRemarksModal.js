@@ -108,6 +108,53 @@ export const LeadRemarksButton = ({
 };
 
 /**
+ * Full-width compact 3-line remarks preview box for directory rows (SSOT for Leads & Clients).
+ * Renders `latestRemark` when available, or a lightweight count/empty prompt until loaded.
+ */
+export const LeadRemarksBox = ({
+  remarksCount = 0,
+  hasLeadNotes = false,
+  latestRemark = "",
+  onClick,
+  className = "",
+}) => {
+  const count = Number(remarksCount) || 0;
+  const trimmedRemark = typeof latestRemark === "string" ? latestRemark.trim() : "";
+  const hasContent = Boolean(trimmedRemark || count > 0 || hasLeadNotes);
+  const displayText = trimmedRemark
+    || (count > 0 ? `${count} ${count === 1 ? "remark" : "remarks"} · Click to view` : null)
+    || (hasLeadNotes ? "Initial notes available · Click to view" : "No remark");
+
+  return (
+    <button
+      type="button"
+      onClick={(e) => {
+        e.stopPropagation();
+        onClick?.(e);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.stopPropagation();
+        }
+      }}
+      className={[
+        "row-action-trigger group/remark flex h-full min-h-[48px] w-full min-w-0 cursor-pointer items-center justify-between gap-2 rounded-none border border-transparent bg-transparent px-2.5 py-1.5 text-left transition-colors duration-150 hover:border-accent-500/60 focus:outline-none focus:ring-2 focus:ring-[var(--nav-active-bg)]",
+        className,
+      ].join(" ")}
+    >
+      <span
+        className={[
+          "line-clamp-3 min-w-0 flex-1 text-[13px] leading-[18px] transition-colors group-hover/remark:text-accent-text",
+          hasContent ? "text-[var(--text-primary)]" : "text-[var(--text-muted)]",
+        ].join(" ")}
+      >
+        {displayText}
+      </span>
+    </button>
+  );
+};
+
+/**
  * Normalizes a client record into the lead preview shape expected by LeadRemarksModal.
  */
 export const clientLeadPreview = (client, overrides = {}) => (client?.leadId ? {

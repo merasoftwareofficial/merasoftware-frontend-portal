@@ -21,7 +21,7 @@ import { adminReturnState } from "../helpers/adminReturnNavigation";
 import { DEFAULT_SORT, nextSort, parseSort, sortRows, timeValue } from "../helpers/adminListSort";
 import { DEFAULT_LEAD_STATUS, getLeadCategoryList, LEAD_STATUSES, leadStatusLabel, leadStatusStyle, PROPOSAL_SENT } from "../helpers/leadStatuses";
 import ProposalSentBadge from "../components/admin/ProposalSentBadge";
-import LeadRemarksModal, { LeadRemarksButton } from "../components/admin/LeadRemarksModal";
+import LeadRemarksModal, { LeadRemarksBox, LeadRemarksButton } from "../components/admin/LeadRemarksModal";
 import CreateLeadModal from "../components/admin/CreateLeadModal";
 import CallingSheetModal from "../components/admin/CallingSheetModal";
 import { matchesSearch } from "../helpers/searchText";
@@ -343,16 +343,18 @@ const AdminLeadsPage = () => {
               </div>
             </div>
 
-            <div className="relative p-0 sm:p-6">
+            <div className="relative p-0 sm:p-4">
           <AdminWorkspaceList
+            desktopGridClass="lg:grid-cols-[minmax(150px,1.2fr)_minmax(130px,0.9fr)_108px_58px_100px_100px_minmax(210px,2fr)_20px]"
             columns={[
-              { label: "Lead", sortKey: "name", className: "col-span-12 lg:col-span-2" },
-              { label: "Contact", sortKey: "contact", className: "col-span-6 lg:col-span-2" },
-              { label: "Status", sortKey: "status", className: "col-span-6 lg:col-span-2" },
+              { label: "Lead", sortKey: "name", className: "col-span-12 lg:col-span-1" },
+              { label: "Contact", sortKey: "contact", className: "col-span-6 lg:col-span-1" },
+              { label: "Status", sortKey: "status", className: "col-span-6 lg:col-span-1" },
               { label: "Type", sortKey: "type", className: "col-span-6 lg:col-span-1" },
-              { label: "Source", sortKey: "source", className: "col-span-6 lg:col-span-1" },
-              { label: "Added", sortKey: "added", className: "col-span-6 lg:col-span-2" },
-              { label: "Modified", sortKey: "lastUpdated", className: "col-span-6 lg:col-span-2" },
+              { label: "Added", sortKey: "added", className: "col-span-6 lg:col-span-1" },
+              { label: "Modified", sortKey: "lastUpdated", className: "col-span-6 lg:col-span-1" },
+              { label: "Remarks", className: "col-span-6 lg:col-span-1 lg:text-center" },
+              { label: "", className: "col-span-6 lg:col-span-1 text-right" },
             ]}
             loading={loading}
             updating={updating}
@@ -369,15 +371,35 @@ const AdminLeadsPage = () => {
                   {leadStatusLabel(lead.status)}
                 </span>
               );
-              const statusBadges = (
-                <>
-                  {categoryBadge}
-                  {lead.proposalSentAt ? <ProposalSentBadge /> : null}
-                  {lead.contactBlock && !["dead", "wrong"].includes(lead.contactBlock.reason) ? (
-                    <Badge tone="neutral" size="sm">{lead.contactBlock.label}</Badge>
-                  ) : null}
-                </>
-              );
+              const isNeutralOrInquiry = !lead.status || lead.status === "Contacted" || lead.status === "Inquiry";
+              const blockReason = lead.contactBlock?.reason;
+              let primaryStatusBadge = categoryBadge;
+
+              if (isNeutralOrInquiry) {
+                if (blockReason === "final-message" || blockReason === "needs-decision") {
+                  primaryStatusBadge = (
+                    <Badge tone="neutral" size="sm" title={lead.contactBlock.label}>
+                      Final message...
+                    </Badge>
+                  );
+                } else if (blockReason === "client-dead") {
+                  primaryStatusBadge = (
+                    <span className={["inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold sm:px-2.5 sm:text-xs", leadStatusStyle("Dead")].join(" ")}>
+                      {leadStatusLabel("Dead")}
+                    </span>
+                  );
+                } else if (blockReason === "client-unsubscribed") {
+                  primaryStatusBadge = (
+                    <span className={["inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold sm:px-2.5 sm:text-xs", leadStatusStyle("Unsubscribed")].join(" ")}>
+                      {leadStatusLabel("Unsubscribed")}
+                    </span>
+                  );
+                } else if (lead.proposalSentAt) {
+                  primaryStatusBadge = <ProposalSentBadge />;
+                }
+              }
+
+              const statusBadges = primaryStatusBadge;
 
               const remarksControl = (
                 <LeadRemarksButton
@@ -387,17 +409,27 @@ const AdminLeadsPage = () => {
                 />
               );
 
+              const remarksBoxControl = (
+                <LeadRemarksBox
+                  remarksCount={lead.remarksCount}
+                  hasLeadNotes={lead.hasLeadNotes}
+                  latestRemark={lead.latestRemark}
+                  onClick={() => setRemarksLead(lead)}
+                />
+              );
+
               return (
                 <AdminDirectoryRow
                   key={lead._id}
                   as="div"
                   index={index}
+                  desktopGridClass="lg:grid-cols-[minmax(150px,1.2fr)_minmax(130px,0.9fr)_108px_58px_100px_100px_minmax(210px,2fr)_20px]"
                   name={lead.name || lead.businessName || lead.phone}
                   businessName={lead.name && lead.businessName ? lead.businessName : null}
                   email={lead.email}
                   phone={lead.phone}
                   altPhone={lead.altPhone}
-                  badges={categoryBadge}
+                  badges={primaryStatusBadge}
                   timestamp={lastUpdated}
                   mobileActions={remarksControl}
                   onClick={() => openLead(lead)}
@@ -415,54 +447,53 @@ const AdminLeadsPage = () => {
                     }
                   }}
                 >
-                  <div className="col-span-12 lg:col-span-2">
-                    <p className="truncate text-sm font-bold text-[var(--text-primary)] sm:text-base">{index + 1}. {lead.name || lead.businessName || lead.phone || "N/A"}</p>
+                  <div className="col-span-12 min-w-0 lg:col-span-1">
+                    <p className="truncate text-sm font-bold text-[var(--text-primary)] transition-colors group-hover:text-accent-text sm:text-base">{index + 1}. {lead.name || lead.businessName || lead.phone || "N/A"}</p>
                     {lead.name && lead.businessName ? <p className="mt-0.5 truncate text-xs font-semibold text-[var(--text-secondary)]">{lead.businessName}</p> : null}
                   </div>
-                  <div className="col-span-6 lg:col-span-2 lg:flex lg:items-center">
+                  <div className="col-span-6 min-w-0 lg:col-span-1 lg:flex lg:items-center">
                     <div className="min-w-0">
-                      <p className="truncate text-xs font-semibold text-[var(--text-primary)] sm:text-sm">{lead.email || "N/A"}</p>
+                      <p className="truncate text-xs text-[var(--text-primary)]" title={lead.email || undefined}>{lead.email || "N/A"}</p>
                       <p className="mt-0.5 truncate text-xs text-[var(--text-muted)]">{lead.phone || "N/A"}</p>
                     </div>
                   </div>
-                  <div className="col-span-6 flex flex-wrap items-center justify-end gap-1.5 lg:col-span-2 lg:justify-start">
+                  <div className="col-span-6 flex min-w-0 flex-wrap items-center justify-end gap-1.5 lg:col-span-1 lg:justify-start">
                     {statusBadges}
                   </div>
-                  <div className="col-span-6 lg:col-span-1 lg:flex lg:items-center">
+                  <div className="col-span-6 min-w-0 lg:col-span-1 lg:flex lg:items-center">
                     <Badge tone={lead.convertedToUserId ? "success" : "neutral"} size="sm">
                       {lead.convertedToUserId ? "Client" : "Lead"}
                     </Badge>
                   </div>
-                  <div className="col-span-6 lg:col-span-1 lg:flex lg:items-center">
-                    <p className="truncate text-xs text-[var(--text-secondary)] sm:text-sm">{lead.source || "—"}</p>
-                  </div>
-                  <div className="col-span-6 lg:col-span-2 lg:flex lg:items-center">
+                  <div className="col-span-6 min-w-0 lg:col-span-1 lg:flex lg:items-center">
                     <AdminDateTime value={lead.createdAt} />
                   </div>
-                  <div className="col-span-12 flex items-center justify-between gap-2 lg:col-span-2">
+                  <div className="col-span-6 min-w-0 lg:col-span-1 lg:flex lg:items-center">
                     <AdminDateTime value={lastUpdated} />
-                    <div className="flex flex-col items-end gap-1">
-                      {remarksControl}
-                      {(!lead.convertedToUserId || lead.clientInTrash) ? (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            requestDeleteLead(lead);
-                          }}
-                          disabled={deletingId === lead._id}
-                          aria-label={`Delete lead ${lead.name || ""}`}
-                          className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-red-600 px-2.5 py-1.5 text-xs font-semibold text-white opacity-100 transition hover:bg-red-700 focus:opacity-100 focus:outline-none focus:ring-2 focus:ring-red-300 disabled:cursor-not-allowed disabled:opacity-100 lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus:opacity-100"
-                        >
-                          {deletingId === lead._id ? (
-                            <Spinner />
-                          ) : (
-                            <Trash2 size={14} />
-                          )}
-                          Delete
-                        </button>
-                      ) : null}
-                    </div>
+                  </div>
+                  <div className="col-span-6 min-w-0 lg:col-span-1 lg:-my-3.5 lg:flex lg:items-stretch lg:self-stretch">
+                    {remarksBoxControl}
+                  </div>
+                  <div className="col-span-12 flex items-center justify-end lg:col-span-1 lg:-my-3.5 lg:-ml-2 lg:-mr-4 lg:flex lg:items-stretch lg:self-stretch">
+                    {(!lead.convertedToUserId || lead.clientInTrash) ? (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          requestDeleteLead(lead);
+                        }}
+                        disabled={deletingId === lead._id}
+                        aria-label={`Delete lead ${lead.name || ""}`}
+                        title="Delete lead"
+                        className="row-action-trigger inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-red-600 text-white opacity-100 transition hover:bg-red-700 focus:opacity-100 focus:outline-none focus:ring-2 focus:ring-red-300 disabled:cursor-not-allowed disabled:opacity-100 lg:h-full lg:min-h-[48px] lg:w-full lg:rounded-none lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus:opacity-100"
+                      >
+                        {deletingId === lead._id ? (
+                          <Spinner />
+                        ) : (
+                          <Trash2 size={18} />
+                        )}
+                      </button>
+                    ) : null}
                   </div>
                 </AdminDirectoryRow>
               );

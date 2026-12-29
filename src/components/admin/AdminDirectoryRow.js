@@ -1,7 +1,7 @@
 import React from "react";
 import { ArrowRight } from "lucide-react";
 import AdminDateTime from "./AdminDateTime";
-import { LeadRemarksButton } from "./LeadRemarksModal";
+import { LeadRemarksBox, LeadRemarksButton } from "./LeadRemarksModal";
 import { leadStatusLabel, leadStatusStyle } from "../../helpers/leadStatuses";
 
 /**
@@ -22,6 +22,7 @@ const AdminDirectoryRow = React.forwardRef(({
   timestampTitle,
   showArrow = false,
   mobileActions = null,
+  desktopGridClass = "lg:grid-cols-12",
   onClick,
   onKeyDown,
   children,
@@ -36,7 +37,7 @@ const AdminDirectoryRow = React.forwardRef(({
       tabIndex={0}
       onClick={onClick}
       onKeyDown={onKeyDown}
-      className="group grid w-full cursor-pointer grid-cols-12 items-center gap-2.5 px-4 py-3 text-left transition outline-none hover:bg-[var(--glass-bg-hover)] focus-visible:bg-[var(--glass-bg-hover)] sm:gap-3 sm:px-6 sm:py-4"
+      className={["group grid w-full cursor-pointer grid-cols-12 items-center gap-2 px-3 py-3 text-left transition outline-none [&:hover:not(:has(.row-action-trigger:hover))]:bg-accent-500/[0.06] [&:hover:not(:has(.row-action-trigger:hover))]:ring-1 [&:hover:not(:has(.row-action-trigger:hover))]:ring-inset [&:hover:not(:has(.row-action-trigger:hover))]:ring-accent-500/60 focus-visible:bg-accent-500/[0.06] focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-accent-500/60 sm:gap-2 sm:px-4 sm:py-3.5", desktopGridClass].join(" ")}
     >
       {/* Mobile (< lg): 2-3 line symmetrical layout */}
       <div className="col-span-12 space-y-1 lg:hidden">
@@ -105,6 +106,7 @@ export const AdminClientRow = React.forwardRef(({
   onOpenRemarks = null,
   workTags = null,
   showJoined = true,
+  desktopGridClass = "lg:grid-cols-12",
 }, ref) => {
   const categoryBadge = client?.category ? (
     <span className={["inline-flex shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold", leadStatusStyle(client.category)].join(" ")}>
@@ -114,6 +116,14 @@ export const AdminClientRow = React.forwardRef(({
   const lastUpdated = getClientLastUpdated(client);
   const lastUpdatedTitle = `IST · ${(client?.latestActivitySource || "client_created").replaceAll("_", " ")}`;
   const hasRemarks = Boolean(onOpenRemarks && client?.leadId && (client.remarksCount > 0 || client.hasLeadNotes));
+  const remarksBoxControl = onOpenRemarks && client?.leadId ? (
+    <LeadRemarksBox
+      remarksCount={client.remarksCount}
+      hasLeadNotes={client.hasLeadNotes}
+      latestRemark={client.latestRemark}
+      onClick={() => onOpenRemarks(client)}
+    />
+  ) : null;
   const remarksControl = hasRemarks ? (
     <LeadRemarksButton
       remarksCount={client.remarksCount}
@@ -127,6 +137,7 @@ export const AdminClientRow = React.forwardRef(({
       ref={ref}
       as="button"
       index={index}
+      desktopGridClass={desktopGridClass}
       name={client?.name}
       businessName={client?.businessName}
       email={client?.email}
@@ -138,33 +149,49 @@ export const AdminClientRow = React.forwardRef(({
       mobileActions={remarksControl}
       onClick={onClick}
     >
-      <div className={workTags ? "col-span-12 lg:col-span-3" : "col-span-12 lg:col-span-5"}>
+      <div className={desktopGridClass !== "lg:grid-cols-12" ? "col-span-12 min-w-0 lg:col-span-1" : (workTags ? "col-span-12 lg:col-span-3" : "col-span-12 lg:col-span-5")}>
         <div className="flex items-center gap-2">
-          <p className="truncate text-sm font-bold text-[var(--text-primary)] sm:text-base">{index + 1}. {client?.name || "N/A"}</p>
+          <p className="truncate text-sm font-bold text-[var(--text-primary)] transition-colors group-hover:text-accent-text sm:text-base">{index + 1}. {client?.name || "N/A"}</p>
           {categoryBadge}
         </div>
         {client?.businessName ? <p className="mt-0.5 truncate text-xs font-semibold text-[var(--text-secondary)]">{client.businessName}</p> : null}
       </div>
-      <div className={workTags ? "col-span-12 sm:col-span-6 lg:col-span-2 lg:flex lg:items-center" : "col-span-12 sm:col-span-6 lg:col-span-3 lg:flex lg:items-center"}>
+      <div className={desktopGridClass !== "lg:grid-cols-12" ? "col-span-12 min-w-0 sm:col-span-6 lg:col-span-1 lg:flex lg:items-center" : (workTags ? "col-span-12 sm:col-span-6 lg:col-span-2 lg:flex lg:items-center" : "col-span-12 sm:col-span-6 lg:col-span-3 lg:flex lg:items-center")}>
         <div className="min-w-0">
-          <p className="truncate text-xs font-semibold text-[var(--text-primary)] sm:text-sm">{client?.email || "N/A"}</p>
+          <p className="truncate text-xs text-[var(--text-primary)]" title={client?.email || undefined}>{client?.email || "N/A"}</p>
           <p className="mt-0.5 truncate text-xs text-[var(--text-muted)]">{client?.phone || "N/A"}</p>
         </div>
       </div>
       {workTags ? (
-        <div className="col-span-12 sm:col-span-6 lg:col-span-3 lg:flex lg:items-center">
+        <div className={desktopGridClass !== "lg:grid-cols-12" ? "col-span-12 min-w-0 sm:col-span-6 lg:col-span-1 lg:flex lg:items-center" : "col-span-12 sm:col-span-6 lg:col-span-3 lg:flex lg:items-center"}>
           {workTags}
         </div>
       ) : null}
-      {showJoined ? (
-        <div className="col-span-6 lg:col-span-2 lg:flex lg:items-center">
-          <AdminDateTime value={client?.createdAt} />
-        </div>
-      ) : null}
-      <div className={showJoined ? "col-span-6 flex items-center justify-end gap-2 lg:col-span-2 lg:justify-between" : "col-span-6 flex items-center justify-end gap-2 lg:col-span-2 lg:justify-end"}>
-        <AdminDateTime value={lastUpdated} title={lastUpdatedTitle} />
-        {remarksControl}
-      </div>
+      {desktopGridClass !== "lg:grid-cols-12" ? (
+        <>
+          <div className="col-span-6 min-w-0 lg:col-span-1 lg:flex lg:items-center">
+            <AdminDateTime value={client?.createdAt} />
+          </div>
+          <div className="col-span-6 min-w-0 lg:col-span-1 lg:flex lg:items-center">
+            <AdminDateTime value={lastUpdated} title={lastUpdatedTitle} />
+          </div>
+          <div className="col-span-6 flex min-w-0 items-stretch justify-end lg:col-span-1 lg:-my-3.5 lg:self-stretch">
+            {remarksBoxControl}
+          </div>
+        </>
+      ) : (
+        <>
+          {showJoined ? (
+            <div className="col-span-6 lg:col-span-2 lg:flex lg:items-center">
+              <AdminDateTime value={client?.createdAt} />
+            </div>
+          ) : null}
+          <div className={showJoined ? "col-span-6 flex items-center justify-end gap-2 lg:col-span-2 lg:justify-between" : "col-span-6 flex items-center justify-end gap-2 lg:col-span-2 lg:justify-end"}>
+            <AdminDateTime value={lastUpdated} title={lastUpdatedTitle} />
+            {remarksControl}
+          </div>
+        </>
+      )}
     </AdminDirectoryRow>
   );
 });
