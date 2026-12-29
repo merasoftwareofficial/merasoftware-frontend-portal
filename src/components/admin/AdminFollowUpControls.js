@@ -72,13 +72,15 @@ export const validateFollowUpState = (state = {}) => {
   return "";
 };
 
-export const buildFollowUpPayload = ({ state = {}, channel, subject, text, leadId, clientId }) => {
+export const buildFollowUpPayload = ({ state = {}, channel, subject, text, leadId, clientId, orderId, customValues }) => {
   const isRepeat = state.mode === "repeat";
   const isScheduledOnce = !isRepeat && Boolean(state.scheduleLater);
+  const effectiveOrderId = orderId || state.orderId || undefined;
   return {
     ...(leadId ? { leadId } : {}),
     ...(clientId ? { clientId } : {}),
-    orderId: state.orderId || undefined,
+    ...(effectiveOrderId ? { orderId: effectiveOrderId } : {}),
+    ...(customValues && Object.keys(customValues).length ? { customValues } : {}),
     channel,
     subject,
     text,

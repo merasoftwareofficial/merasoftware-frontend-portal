@@ -11,7 +11,7 @@ const wrapInlineMark = (text, mark) => {
 };
 
 /** Converts stored message markup (**bold**, _italic_, lists) into TipTap HTML. */
-function markupToHtml(value) {
+export function markupToHtml(value) {
   const raw = String(value || "").replace(/\r\n/g, "\n");
   if (!raw.trim()) return "<p></p>";
   const formatInline = (line) =>

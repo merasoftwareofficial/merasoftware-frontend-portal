@@ -22,7 +22,7 @@ import isAccountEmail from "../helpers/accountEmail";
 import { clientBehaviourOptions, DEFAULT_CLIENT_BEHAVIOUR, DEFAULT_LEAD_STATUS, leadStatusLabel, leadStatusOptions } from "../helpers/leadStatuses";
 import LeadProposals from "../components/admin/LeadProposals";
 import { LeadFollowUpItemCard } from "../components/admin/LeadRemarksModal";
-import LeadRichMessageEditor from "../components/admin/LeadRichMessageEditor";
+import LeadRichMessageEditor, { markupToHtml } from "../components/admin/LeadRichMessageEditor";
 import ProposalSentBadge from "../components/admin/ProposalSentBadge";
 import WhatsAppPhoneBadge from "../components/admin/WhatsAppPhoneBadge";
 import AdminFollowUpControls, { DEFAULT_FOLLOW_UP_STATE, validateFollowUpState, buildFollowUpPayload } from "../components/admin/AdminFollowUpControls";
@@ -73,6 +73,7 @@ const AdminLeadDetailPage = () => {
   const [clientOrders, setClientOrders] = useState([]);
   const [selectedOrderId, setSelectedOrderId] = useState("");
   const [customVarValues, setCustomVarValues] = useState({});
+  const [msgPreviewOpen, setMsgPreviewOpen] = useState(false);
   const msgSourceModeRef = useRef(msgSourceMode);
   msgSourceModeRef.current = msgSourceMode;
 
@@ -361,6 +362,23 @@ const AdminLeadDetailPage = () => {
     [clientOrders, selectedOrderId],
   );
 
+  const baseLeadValues = useMemo(() => ({
+    name: lead?.name || lead?.businessName || "",
+    customerName: lead?.name || lead?.businessName || "",
+    email: lead?.email || "",
+    customerEmail: lead?.email || "",
+    phone: lead?.phone || "",
+    ...(selectedClientOrder?.values || {}),
+  }), [lead, selectedClientOrder]);
+
+  const resolvedLeadValues = useMemo(() => {
+    const merged = { ...baseLeadValues };
+    for (const [k, v] of Object.entries(customVarValues || {})) {
+      if (typeof v === "string" && v.trim()) merged[k] = v.trim();
+    }
+    return merged;
+  }, [baseLeadValues, customVarValues]);
+
   const missingVars = useMemo(() => {
     const tokens = [];
     const seen = new Set();
@@ -370,13 +388,33 @@ const AdminLeadDetailPage = () => {
       const k = m[1];
       if (k === "name" || seen.has(k)) continue;
       seen.add(k);
-      const orderVals = selectedClientOrder?.values || {};
-      const safeDefaults = new Set(["package", "packageName", "plan", "planName", "project", "portalLink", "link"]);
-      const hasOrderVal = Boolean(String(orderVals[k] ?? "").trim());
-      if (!hasOrderVal && !safeDefaults.has(k)) tokens.push(k);
+      const hasVal = Boolean(String(baseLeadValues[k] ?? "").trim());
+      if (!hasVal) tokens.push(k);
     }
     return tokens;
-  }, [msgText, selectedClientOrder]);
+  }, [msgText, baseLeadValues]);
+
+  const previewRendered = useMemo(() => {
+    const fillLine = (raw) => {
+      const lines = String(raw || "").split(/\r?\n/).flatMap((line) => {
+        let found = 0;
+        let filled = 0;
+        const out = line.replace(/\{\{\s*(\w+)\s*\}\}/g, (_, key) => {
+          found += 1;
+          const val = String(resolvedLeadValues[key] ?? "").trim();
+          if (val) filled += 1;
+          return val;
+        });
+        if (found && !filled) return [];
+        return [out];
+      });
+      return lines.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+    };
+    return {
+      subject: fillLine(msgSubject),
+      text: fillLine(msgText),
+    };
+  }, [msgSubject, msgText, resolvedLeadValues]);
 
   const handleInlineSend = async (skipMissing = false) => {
     if (!msgText.trim()) {
@@ -1183,7 +1221,7 @@ const AdminLeadDetailPage = () => {
       <Modal
         open={sendMessageModalOpen && Boolean(lead)}
         onClose={() => {
-          if (messageBusy) return;
+          if (messageBusy || msgPreviewOpen) return;
           setSendMessageModalOpen(false);
           setTplPromptMode("");
           setTplPromptError("");
@@ -1205,6 +1243,15 @@ const AdminLeadDetailPage = () => {
               }}
             >
               Close
+            </GlassButton>
+            <GlassButton
+              type="button"
+              size="md"
+              onClick={() => setMsgPreviewOpen(true)}
+              disabled={!msgText.trim()}
+              className="disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Message Preview
             </GlassButton>
             {missingVars.some((k) => !String(customVarValues[k] || "").trim()) ? (
               <GlassButton
@@ -1239,6 +1286,8 @@ const AdminLeadDetailPage = () => {
                       body: JSON.stringify(buildFollowUpPayload({
                         state: followUpState,
                         leadId,
+                        orderId: selectedClientOrder?.id,
+                        customValues: customVarValues,
                         channel: msgChannel,
                         subject: msgSubject,
                         text: msgText,
@@ -1591,6 +1640,50 @@ const AdminLeadDetailPage = () => {
           />
         </div>
       </Modal>
+
+      {msgPreviewOpen ? (
+        <Modal
+          open={msgPreviewOpen}
+          onClose={() => setMsgPreviewOpen(false)}
+          eyebrow="Message Preview"
+          title={selectedClientOrder ? selectedClientOrder.label : (lead?.name || lead?.phone || "Lead")}
+          size="lg"
+          placement="center"
+          footer={(
+            <div className="flex justify-end">
+              <GlassButton type="button" size="md" onClick={() => setMsgPreviewOpen(false)}>
+                Close
+              </GlassButton>
+            </div>
+          )}
+        >
+          <div className="space-y-3">
+            {msgChannel !== "whatsapp" ? (
+              <div className="rounded-xl border border-[var(--glass-border)] bg-[var(--glass-bg-subtle)] px-3 py-2 text-xs text-[var(--text-secondary)]">
+                <strong className="text-[var(--text-primary)]">Subject:</strong>{" "}
+                {previewRendered.subject || "(No subject)"}
+              </div>
+            ) : null}
+            <div className="rounded-2xl border border-[var(--glass-border)] bg-[var(--glass-bg-subtle)] p-4">
+              {previewRendered.text ? (
+                <div
+                  className="prose prose-sm max-w-none text-sm leading-relaxed text-[var(--text-primary)] [&_ol]:my-1.5 [&_ol]:list-decimal [&_ol]:pl-5 [&_p]:my-1.5 [&_ul]:my-1.5 [&_ul]:list-disc [&_ul]:pl-5"
+                  dangerouslySetInnerHTML={{ __html: markupToHtml(previewRendered.text) }}
+                />
+              ) : (
+                <p className="text-xs italic text-[var(--text-muted)]">
+                  (Message is empty or all variables on the lines are missing)
+                </p>
+              )}
+            </div>
+            {missingVars.some((k) => !String(customVarValues[k] || "").trim()) ? (
+              <p className="text-xs text-[var(--badge-pending-fg)]">
+                Note: Lines with unfilled variables are hidden above (same as when sent with Skip missing variables).
+              </p>
+            ) : null}
+          </div>
+        </Modal>
+      ) : null}
 
       {editLeadMode && lead ? (
         <EditLeadModal
