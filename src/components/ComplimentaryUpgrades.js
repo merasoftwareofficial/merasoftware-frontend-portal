@@ -4,12 +4,14 @@ import { toast } from 'sonner';
 import { Gift, ChevronRight, Plus, CheckCircle2, Clock3, Sparkles } from 'lucide-react';
 import SummaryApi from '../common';
 import Badge from './Badge';
+import IstDateTimePicker from './IstDateTimePicker';
 import { customerChildState } from '../helpers/customerReturnNavigation';
 import {
   WORK_TYPE_OPTIONS,
   formatWorkType,
   formatUpgradeDateTime,
   formatUpgradeDuration,
+  formatUpgradeTargetSummary,
   sortComplimentaryUpgrades,
   renderHighlightedServiceLine,
 } from '../helpers/complimentaryUpgrade';
@@ -19,6 +21,7 @@ const ComplimentaryUpgrades = ({ order, isAdminView, canSend, onChanged }) => {
   const location = useLocation();
   const [formOpen, setFormOpen] = useState(false);
   const [workType, setWorkType] = useState('ui_and_backend');
+  const [expectedCompletionDate, setExpectedCompletionDate] = useState('');
   const [servicesText, setServicesText] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -42,13 +45,28 @@ const ComplimentaryUpgrades = ({ order, isAdminView, canSend, onChanged }) => {
       toast.error('Add at least one service or change (one per line).');
       return;
     }
+    if (expectedCompletionDate) {
+      const parsed = new Date(expectedCompletionDate);
+      if (!Number.isFinite(parsed.getTime())) {
+        toast.error('Enter a valid expected completion date and time.');
+        return;
+      }
+      if (parsed.getTime() <= Date.now()) {
+        toast.error('Expected completion date and time must be in the future.');
+        return;
+      }
+    }
     try {
       setBusy(true);
       const response = await fetch(`${SummaryApi.complimentaryUpgrade.url}/${order._id}/complimentary-upgrades`, {
         method: SummaryApi.complimentaryUpgrade.method,
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ workType, servicesText }),
+        body: JSON.stringify({
+          workType,
+          servicesText,
+          ...(expectedCompletionDate ? { expectedCompletionDate } : {}),
+        }),
       });
       const result = await response.json();
       if (!result.success) {
@@ -57,6 +75,7 @@ const ComplimentaryUpgrades = ({ order, isAdminView, canSend, onChanged }) => {
       }
       toast.success('Complimentary upgrade started');
       setFormOpen(false);
+      setExpectedCompletionDate('');
       setServicesText('');
       await onChanged?.();
     } catch (error) {
@@ -141,12 +160,28 @@ const ComplimentaryUpgrades = ({ order, isAdminView, canSend, onChanged }) => {
                 ))}
               </select>
             </label>
-            <div className="flex items-end">
-              <p className="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-medium text-emerald-800">
-                No bill or invoice will be created. Start time is recorded automatically and the client gets a direct upgrade link.
+            <div className="space-y-1.5">
+              <span className="block text-sm font-semibold text-slate-800">Expected completion (optional)</span>
+              <IstDateTimePicker
+                value={expectedCompletionDate}
+                onChange={({ iso }) => setExpectedCompletionDate(iso)}
+                defaultTime="23:59"
+                minDate="today"
+                theme="light"
+                allowClear
+                dateAriaLabel="Expected completion date"
+                timeAriaLabel="Expected completion time (IST)"
+              />
+              <p className="text-xs text-slate-500">
+                {expectedCompletionDate
+                  ? `Deadline: ${formatUpgradeDateTime(expectedCompletionDate)}`
+                  : 'Leave date blank if no fixed deadline. Picking a date defaults time to 11:59 PM IST.'}
               </p>
             </div>
           </div>
+          <p className="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-medium text-emerald-800">
+            No bill or invoice will be created. Start time is recorded automatically, the client gets a direct upgrade link, and the selected deadline connects directly to Automated Message Trails.
+          </p>
 
           <label className="block">
             <span className="text-sm font-semibold text-slate-800">Services / changes included (one per line)</span>
@@ -201,6 +236,7 @@ const ComplimentaryUpgrades = ({ order, isAdminView, canSend, onChanged }) => {
           {upgrades.map((upgrade) => {
             const isInProgress = upgrade.status === 'in_progress';
             const duration = formatUpgradeDuration(upgrade.startedAt, upgrade.completedAt || new Date());
+            const targetSummary = formatUpgradeTargetSummary(upgrade);
             return (
               <div
                 key={upgrade._id}
@@ -222,11 +258,15 @@ const ComplimentaryUpgrades = ({ order, isAdminView, canSend, onChanged }) => {
                         {isInProgress ? 'In Progress' : 'Completed'}
                       </Badge>
                       <Badge tone="neutral">{formatWorkType(upgrade.workType)}</Badge>
+                      {targetSummary && (
+                        <Badge tone={targetSummary.tone}>{targetSummary.statusText}</Badge>
+                      )}
                     </div>
                     <p className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-[var(--text-secondary)]">
                       <Clock3 className="h-3.5 w-3.5" />
                       <span>Started {formatUpgradeDateTime(upgrade.startedAt)}</span>
                       {duration && <span>· {isInProgress ? `Running ${duration}` : `Completed in ${duration}`}</span>}
+                      {targetSummary?.targetDateTimeText && <span>· Target {targetSummary.targetDateTimeText}</span>}
                     </p>
                     {Array.isArray(upgrade.services) && upgrade.services.length > 0 && (
                       <ul className="mt-2.5 space-y-1">

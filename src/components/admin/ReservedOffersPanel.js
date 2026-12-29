@@ -5,10 +5,12 @@ import { packageChoiceText } from '../../helpers/packageChoice';
 import Surface from '../Surface';
 import Badge from '../Badge';
 import GlassButton from '../GlassButton';
+import IstDateTimePicker from '../IstDateTimePicker';
+import { formatIstDateTime } from '../../helpers/istDateTime';
 
 // Admin view of one customer's offer reservations: extend a deadline, or force-apply the saved
 // reserved price to a project. The backend re-checks every rule; this screen only collects input.
-const ist = value => `${new Date(value).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' })} IST`;
+const ist = formatIstDateTime;
 const inr = value => `₹${Number(value || 0).toLocaleString('en-IN')}`;
 // start_requested: the customer pressed Start my project; the countdown is paused until a project is
 // created on it, or Extend deadline resumes it (backend helpers/reservationStart.js).
@@ -18,11 +20,6 @@ const RESOLUTION = {
   unchanged: 'Deadline passed — price unchanged',
   needs_review: 'Needs admin review',
   force_applied: 'Reserved price applied by admin',
-};
-// datetime-local wants the admin's local wall-clock time without a zone.
-const localInput = date => {
-  const d = new Date(date); d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
-  return d.toISOString().slice(0, 16);
 };
 const post = async (path, body) => {
   const response = await fetch(`${SummaryApi.offerReservations.url}${path}`, {
@@ -36,9 +33,9 @@ const projectName = project => project?.projectSnapshot?.displayName || project?
 
 function ExtendForm({ row, onDone }) {
   // A paused reservation resumes from now with the time that was left (at least 24 hours); the admin may shorten it.
-  const [until, setUntil] = useState(localInput(row.status === 'start_requested'
+  const [until, setUntil] = useState(() => new Date(row.status === 'start_requested'
     ? Date.now() + Math.max(row.pausedRemainingMs || 0, 24 * 3600000)
-    : Math.max(Date.now(), Date.parse(row.deadline)) + 24 * 3600000));
+    : Math.max(Date.now(), Date.parse(row.deadline)) + 24 * 3600000).toISOString());
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const submit = async event => {
@@ -54,9 +51,19 @@ function ExtendForm({ row, onDone }) {
   };
   return (
     <form onSubmit={submit} className="mt-3 space-y-2.5 rounded-xl border border-[var(--glass-border)] bg-[var(--glass-bg-subtle)] p-3">
-      <label className="block text-sm font-medium text-[var(--text-primary)]">New payment deadline
-        <input type="datetime-local" value={until} onChange={event => setUntil(event.target.value)} required className="mt-1 w-full rounded-xl border border-[var(--glass-border)] bg-[var(--glass-bg)] px-3 py-2 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--glass-border-strong)]" />
-      </label>
+      <div className="space-y-1">
+        <span className="block text-sm font-medium text-[var(--text-primary)]">New payment deadline</span>
+        <IstDateTimePicker
+          value={until}
+          onChange={({ iso }) => setUntil(iso)}
+          minDate="today"
+          theme="glass"
+          required
+          showLabels
+          dateAriaLabel="New payment deadline date"
+          timeAriaLabel="New payment deadline time (IST)"
+        />
+      </div>
       <label className="block text-sm font-medium text-[var(--text-primary)]">Reason (kept in audit history)
         <textarea value={reason} onChange={event => setReason(event.target.value)} required maxLength={300} rows={2} className="mt-1 w-full rounded-xl border border-[var(--glass-border)] bg-[var(--glass-bg)] px-3 py-2 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--glass-border-strong)]" />
       </label>

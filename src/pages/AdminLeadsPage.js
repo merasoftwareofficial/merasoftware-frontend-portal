@@ -24,6 +24,7 @@ import leadSourceOptions from "../helpers/leadSourceOptions";
 import { DEFAULT_SORT, nextSort, parseSort, sortRows, timeValue } from "../helpers/adminListSort";
 import { DEFAULT_LEAD_STATUS, getLeadCategoryList, LEAD_STATUSES, leadStatusLabel, leadStatusStyle, PROPOSAL_SENT } from "../helpers/leadStatuses";
 import ProposalSentBadge from "../components/admin/ProposalSentBadge";
+import LeadRemarksModal, { LeadRemarksButton } from "../components/admin/LeadRemarksModal";
 import isAccountEmail from "../helpers/accountEmail";
 import { matchesSearch } from "../helpers/searchText";
 import { whatsappChatHref } from "../helpers/whatsappChat";
@@ -70,6 +71,7 @@ const AdminLeadsPage = () => {
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState(null);
   const [leadToDelete, setLeadToDelete] = useState(null);
+  const [remarksLead, setRemarksLead] = useState(null);
   const [finalMessageCount, setFinalMessageCount] = useState(0);
   const [clientFinalMessageCount, setClientFinalMessageCount] = useState(0);
   const [finalMessageScope, setFinalMessageScope] = useState("lead");
@@ -579,6 +581,14 @@ const AdminLeadsPage = () => {
                 </>
               );
 
+              const remarksControl = (
+                <LeadRemarksButton
+                  remarksCount={lead.remarksCount}
+                  hasLeadNotes={lead.hasLeadNotes}
+                  onClick={() => setRemarksLead(lead)}
+                />
+              );
+
               return (
                 <AdminDirectoryRow
                   key={lead._id}
@@ -591,6 +601,7 @@ const AdminLeadsPage = () => {
                   altPhone={lead.altPhone}
                   badges={categoryBadge}
                   timestamp={lastUpdated}
+                  mobileActions={remarksControl}
                   onClick={() => openLead(lead)}
                   onKeyDown={(e) => {
                     // Only act on keys pressed on the row itself — a keydown on the row's own
@@ -632,25 +643,28 @@ const AdminLeadsPage = () => {
                   </div>
                   <div className="col-span-12 flex items-center justify-between gap-2 lg:col-span-2">
                     <AdminDateTime value={lastUpdated} />
-                    {(!lead.convertedToUserId || lead.clientInTrash) ? (
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          requestDeleteLead(lead);
-                        }}
-                        disabled={deletingId === lead._id}
-                        aria-label={`Delete lead ${lead.name || ""}`}
-                        className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-red-600 px-2.5 py-1.5 text-xs font-semibold text-white opacity-100 transition hover:bg-red-700 focus:opacity-100 focus:outline-none focus:ring-2 focus:ring-red-300 disabled:cursor-not-allowed disabled:opacity-100 lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus:opacity-100"
-                      >
-                        {deletingId === lead._id ? (
-                          <Spinner />
-                        ) : (
-                          <Trash2 size={14} />
-                        )}
-                        Delete
-                      </button>
-                    ) : null}
+                    <div className="flex flex-col items-end gap-1">
+                      {remarksControl}
+                      {(!lead.convertedToUserId || lead.clientInTrash) ? (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            requestDeleteLead(lead);
+                          }}
+                          disabled={deletingId === lead._id}
+                          aria-label={`Delete lead ${lead.name || ""}`}
+                          className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-red-600 px-2.5 py-1.5 text-xs font-semibold text-white opacity-100 transition hover:bg-red-700 focus:opacity-100 focus:outline-none focus:ring-2 focus:ring-red-300 disabled:cursor-not-allowed disabled:opacity-100 lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus:opacity-100"
+                        >
+                          {deletingId === lead._id ? (
+                            <Spinner />
+                          ) : (
+                            <Trash2 size={14} />
+                          )}
+                          Delete
+                        </button>
+                      ) : null}
+                    </div>
                   </div>
                 </AdminDirectoryRow>
               );
@@ -888,6 +902,14 @@ const AdminLeadsPage = () => {
           </p>
         </Modal>
       )}
+
+      <LeadRemarksModal
+        open={Boolean(remarksLead)}
+        leadId={remarksLead?._id}
+        leadPreview={remarksLead}
+        onClose={() => setRemarksLead(null)}
+        onOpenLead={openLead}
+      />
 
       {leadToDelete && (
         <Modal

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { ArrowRight, BarChart3, Clock3, Layers3, RefreshCw, Users } from "lucide-react";
@@ -8,6 +8,7 @@ import { DASHBOARD_CACHE } from '../utils/resourceCache';
 import SummaryApi from "../common";
 import AdminWorkspaceList from "../components/admin/AdminWorkspaceList";
 import { AdminClientRow } from "../components/admin/AdminDirectoryRow";
+import LeadRemarksModal, { clientLeadPreview } from "../components/admin/LeadRemarksModal";
 import AdminPageHeader from "../components/admin/AdminPageHeader";
 import AdminStatCard from "../components/admin/AdminStatCard";
 import WorkspacePanel from "../components/WorkspacePanel";
@@ -16,6 +17,7 @@ import { adminReturnState } from "../helpers/adminReturnNavigation";
 
 const AdminDashboard = () => {
   const navigate = useNavigate();
+  const [remarksClient, setRemarksClient] = useState(null);
   const dashboardUrl = useMemo(() => {
     const now = new Date();
     const query = new URLSearchParams({
@@ -88,6 +90,7 @@ const AdminDashboard = () => {
                   key={client._id}
                   client={client}
                   index={index}
+                  onOpenRemarks={setRemarksClient}
                   onClick={() => navigate(`/admin-panel/clients/${client._id}`, {
                     state: { client, ...adminReturnState("/admin-panel/dashboard") },
                   })}
@@ -97,6 +100,13 @@ const AdminDashboard = () => {
           </div>
         </WorkspacePanel>
       </div>
+
+      <LeadRemarksModal
+        open={Boolean(remarksClient?.leadId)}
+        leadId={remarksClient?.leadId}
+        leadPreview={clientLeadPreview(remarksClient)}
+        onClose={() => setRemarksClient(null)}
+      />
     </div>
   );
 };

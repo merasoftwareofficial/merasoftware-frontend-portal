@@ -3,7 +3,7 @@ import { useLeadUpdates } from '../hooks/useLeadUpdates';
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
-import { ArrowLeft, Building2, Download, Loader2, Mail, MessageSquarePlus, Pencil, Send, UserCheck, UserPlus, X } from "lucide-react";
+import { ArrowLeft, Building2, Loader2, Mail, MessageSquarePlus, Pencil, Send, UserCheck, UserPlus, X } from "lucide-react";
 import SummaryApi from "../common";
 import AdminWorkspaceShell, { AdminWorkspaceHeader } from "../components/admin/AdminWorkspaceShell";
 import AdminInfoPill from "../components/admin/AdminInfoPill";
@@ -19,17 +19,13 @@ import { LEAD_CACHE, patchCachedRow } from "../utils/resourceCache";
 import DataSpinner from "../components/admin/DataSpinner";
 import UpdatingSign from "../components/admin/UpdatingSign";
 import isAccountEmail from "../helpers/accountEmail";
-import { clientBehaviourOptions, DEFAULT_CLIENT_BEHAVIOUR, DEFAULT_LEAD_STATUS, leadStatusLabel, leadStatusOptions, leadStatusStyle } from "../helpers/leadStatuses";
+import { clientBehaviourOptions, DEFAULT_CLIENT_BEHAVIOUR, DEFAULT_LEAD_STATUS, leadStatusLabel, leadStatusOptions } from "../helpers/leadStatuses";
 import LeadProposals from "../components/admin/LeadProposals";
+import { LeadFollowUpItemCard } from "../components/admin/LeadRemarksModal";
 import LeadRichMessageEditor from "../components/admin/LeadRichMessageEditor";
 import ProposalSentBadge from "../components/admin/ProposalSentBadge";
 import WhatsAppPhoneBadge from "../components/admin/WhatsAppPhoneBadge";
 import AdminFollowUpControls, { DEFAULT_FOLLOW_UP_STATE } from "../components/admin/AdminFollowUpControls";
-
-const formatDateTime = (value) => {
-  if (!value) return "N/A";
-  return new Date(value).toLocaleString("en-IN");
-};
 
 const AdminLeadDetailPage = () => {
   const navigate = useNavigate();
@@ -43,6 +39,7 @@ const AdminLeadDetailPage = () => {
   const [stoppingCountdown, setStoppingCountdown] = useState(false);
   const [finalCountdown, setFinalCountdown] = useState("");
   const [messageBusy, setMessageBusy] = useState(false);
+  const [sendMessageModalOpen, setSendMessageModalOpen] = useState(false);
 
   // Inline Send Message UI state (SSOT Client Templates / Reminders vs System/Countdown Messages)
   const [msgSourceMode, setMsgSourceMode] = useState("template"); // "template" | "reminder" | "system"
@@ -413,6 +410,7 @@ const AdminLeadDetailPage = () => {
         return;
       }
       toast.success("Message sent");
+      setSendMessageModalOpen(false);
       await fetchLead();
     } catch (error) {
       console.error("Error sending message:", error);
@@ -879,394 +877,34 @@ const AdminLeadDetailPage = () => {
             <Surface size="card" radius="panel" sheen>
               <div className="flex items-center justify-between gap-2">
                 <h3 className="text-xs font-bold uppercase tracking-wide text-[var(--text-secondary)]">Send Message</h3>
-                {tplNotice ? <span className="text-xs font-semibold text-accent-text">{tplNotice}</span> : null}
+                {activeFollowUp ? (
+                  <Badge tone="neutral" size="sm">
+                    {activeFollowUp.mode === "repeat" ? "Repeat Follow-up Active" : "Scheduled"}
+                  </Badge>
+                ) : null}
               </div>
 
-              <div className="mt-3 space-y-3">
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-[var(--text-secondary)]">Message source</label>
-                  <select
-                    value={msgSourceMode}
-                    onChange={(e) => {
-                      const nextMode = e.target.value;
-                      setMsgSourceMode(nextMode);
-                      setTplPromptMode("");
-                      setTplPromptError("");
-                      setTplNotice("");
-                      if (nextMode === "system") {
-                        handleSelectSystemMessage(selectedSysKey || systemMessageOptions[0]?.id || "");
-                      } else {
-                        const nextKind = nextMode === "reminder" ? "reminder" : "template";
-                        const nextId = selectedLibIds[nextKind] || "";
-                        if (nextId) {
-                          handleSelectLibraryItem(nextId, nextKind);
-                        } else {
-                          setMsgChannel("whatsapp");
-                          setMsgSubject("");
-                          setMsgText("");
-                        }
-                      }
-                    }}
-                    className="w-full rounded-xl border border-[var(--glass-border)] bg-[var(--glass-bg)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[var(--glass-border-strong)] focus:outline-none"
-                  >
-                    <option value="template">Saved Templates</option>
-                    <option value="reminder">Saved Reminders</option>
-                    <option value="system">System Messages</option>
-                  </select>
-                </div>
-
-                {msgSourceMode !== "system" ? (
-                  <>
-                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                      <div>
-                        <label className="mb-1 block text-xs font-semibold text-[var(--text-secondary)]">
-                          {activeLibKind === "reminder" ? "Saved reminder" : "Saved template"}
-                        </label>
-                        <select
-                          value={selectedLibId}
-                          onChange={(e) => handleSelectLibraryItem(e.target.value)}
-                          className="w-full rounded-xl border border-[var(--glass-border)] bg-[var(--glass-bg)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[var(--glass-border-strong)] focus:outline-none"
-                        >
-                          <option value="">Custom / Select saved…</option>
-                          {activeLibList.map((t) => (
-                            <option key={t.id} value={t.id}>{t.name}</option>
-                          ))}
-                        </select>
-                      </div>
-                      <div>
-                        <label className="mb-1 block text-xs font-semibold text-[var(--text-secondary)]">Channel</label>
-                        <select
-                          value={msgChannel}
-                          onChange={(e) => { setMsgChannel(e.target.value); setTplNotice(""); }}
-                          className="w-full rounded-xl border border-[var(--glass-border)] bg-[var(--glass-bg)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[var(--glass-border-strong)] focus:outline-none"
-                        >
-                          <option value="whatsapp">WhatsApp only</option>
-                          <option value="email">Email only</option>
-                          <option value="both">Both (WhatsApp + Email)</option>
-                        </select>
-                      </div>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <button
-                        type="button"
-                        disabled={activeLibItem ? !libIsDirty : !msgText.trim()}
-                        onClick={handleLibrarySave}
-                        className="rounded-lg bg-[var(--nav-active-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--nav-active-fg)] transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
-                      >
-                        Save
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => { setTplPromptMode("save_as"); setTplPromptName(activeLibItem ? `${activeLibItem.name} copy` : ""); setTplPromptError(""); }}
-                        className="rounded-lg border border-[var(--glass-border)] bg-[var(--glass-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--glass-bg-hover)]"
-                      >
-                        Save as new
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => { setTplPromptMode("new"); setTplPromptName(""); setTplPromptError(""); }}
-                        className="rounded-lg border border-[var(--glass-border)] bg-[var(--glass-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--glass-bg-hover)]"
-                      >
-                        + New
-                      </button>
-                      <button
-                        type="button"
-                        disabled={!activeLibItem}
-                        onClick={() => { if (!activeLibItem) return; setTplPromptMode("rename"); setTplPromptName(activeLibItem.name); setTplPromptError(""); }}
-                        className="rounded-lg border border-[var(--glass-border)] bg-[var(--glass-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--glass-bg-hover)] disabled:cursor-not-allowed disabled:opacity-40"
-                      >
-                        Rename
-                      </button>
-                      {activeLibItem ? (
-                        <button
-                          type="button"
-                          disabled={libBusy}
-                          onClick={handleDeleteLibraryItem}
-                          className="rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--danger-fg)] hover:bg-[var(--danger-bg-hover)]"
-                        >
-                          Delete
-                        </button>
-                      ) : null}
-                    </div>
-
-                    {tplPromptMode ? (
-                      <div className="space-y-2 rounded-xl border border-[var(--glass-border)] bg-[var(--glass-bg-subtle)] p-2.5">
-                        <label className="block text-xs font-semibold text-[var(--text-primary)]">
-                          {tplPromptMode === "new" ? "New template name" : tplPromptMode === "save_as" ? "Save copy as" : "Rename to"}
-                        </label>
-                        <div className="flex items-center gap-1.5">
-                          <input
-                            type="text"
-                            maxLength={80}
-                            value={tplPromptName}
-                            onChange={(e) => { setTplPromptName(e.target.value); if (tplPromptError) setTplPromptError(""); }}
-                            onKeyDown={(e) => {
-                              if (e.key === "Enter") { e.preventDefault(); handleConfirmTplPrompt(); }
-                              if (e.key === "Escape") { e.preventDefault(); setTplPromptMode(""); setTplPromptError(""); }
-                            }}
-                            placeholder="Enter template name..."
-                            className="min-w-0 flex-1 rounded-lg border border-[var(--glass-border)] bg-[var(--glass-bg)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] focus:border-[var(--glass-border-strong)] focus:outline-none"
-                          />
-                          <button type="button" disabled={!tplPromptName.trim()} onClick={handleConfirmTplPrompt} className="rounded-lg bg-[var(--nav-active-bg)] px-2.5 py-1.5 text-xs font-semibold text-[var(--nav-active-fg)] disabled:opacity-40">Save</button>
-                          <button type="button" onClick={() => { setTplPromptMode(""); setTplPromptError(""); }} className="rounded-lg border border-[var(--glass-border)] bg-[var(--glass-bg)] px-2.5 py-1.5 text-xs font-semibold text-[var(--text-secondary)]">Cancel</button>
-                        </div>
-                        {tplPromptError ? <p className="text-xs font-medium text-[var(--danger-fg)]">{tplPromptError}</p> : null}
-                      </div>
-                    ) : null}
-                  </>
-                ) : (
-                  <div className="space-y-2">
-                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                      <div>
-                        <label className="mb-1 block text-xs font-semibold text-[var(--text-secondary)]">System message</label>
-                        <select
-                          value={selectedSysKey}
-                          onChange={(e) => handleSelectSystemMessage(e.target.value)}
-                          className="w-full rounded-xl border border-[var(--glass-border)] bg-[var(--glass-bg)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[var(--glass-border-strong)] focus:outline-none"
-                        >
-                          {systemMessageOptions.length === 0 ? (
-                            <option value="">No system messages available</option>
-                          ) : systemMessageOptions.map((opt) => (
-                            <option key={opt.id} value={opt.id}>
-                              {opt.templateName && opt.templateName !== "Standard" && opt.templateName !== opt.label
-                                ? `${opt.label} — ${opt.templateName}`
-                                : opt.label}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                      <div>
-                        <label className="mb-1 block text-xs font-semibold text-[var(--text-secondary)]">Channel</label>
-                        <select
-                          value={msgChannel}
-                          onChange={(e) => { setMsgChannel(e.target.value); setTplNotice(""); }}
-                          className="w-full rounded-xl border border-[var(--glass-border)] bg-[var(--glass-bg)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[var(--glass-border-strong)] focus:outline-none"
-                        >
-                          <option value="whatsapp">WhatsApp only</option>
-                          <option value="email">Email only</option>
-                          <option value="both">Both (WhatsApp + Email)</option>
-                        </select>
-                      </div>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <button
-                        type="button"
-                        disabled={libBusy || !activeSysOpt || !sysIsDirty || !msgText.trim()}
-                        onClick={handleSystemSave}
-                        className="rounded-lg bg-[var(--nav-active-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--nav-active-fg)] transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
-                      >
-                        Save
-                      </button>
-                      <button
-                        type="button"
-                        disabled={libBusy || !activeSysOpt || Boolean(activeSysOpt.system)}
-                        onClick={() => { if (!activeSysOpt || activeSysOpt.system) return; setTplPromptMode("rename"); setTplPromptName(activeSysOpt.templateName || activeSysOpt.label); setTplPromptError(""); }}
-                        className="rounded-lg border border-[var(--glass-border)] bg-[var(--glass-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--glass-bg-hover)] disabled:cursor-not-allowed disabled:opacity-40"
-                      >
-                        Rename
-                      </button>
-                    </div>
-
-                    {tplPromptMode === "rename" ? (
-                      <div className="space-y-2 rounded-xl border border-[var(--glass-border)] bg-[var(--glass-bg-subtle)] p-2.5">
-                        <label className="block text-xs font-semibold text-[var(--text-primary)]">Rename to</label>
-                        <div className="flex items-center gap-1.5">
-                          <input
-                            type="text"
-                            maxLength={80}
-                            value={tplPromptName}
-                            onChange={(e) => { setTplPromptName(e.target.value); if (tplPromptError) setTplPromptError(""); }}
-                            onKeyDown={(e) => {
-                              if (e.key === "Enter") { e.preventDefault(); handleConfirmTplPrompt(); }
-                              if (e.key === "Escape") { e.preventDefault(); setTplPromptMode(""); setTplPromptError(""); }
-                            }}
-                            placeholder="Enter template name..."
-                            className="min-w-0 flex-1 rounded-lg border border-[var(--glass-border)] bg-[var(--glass-bg)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] focus:border-[var(--glass-border-strong)] focus:outline-none"
-                          />
-                          <button type="button" disabled={libBusy || !tplPromptName.trim()} onClick={handleConfirmTplPrompt} className="rounded-lg bg-[var(--nav-active-bg)] px-2.5 py-1.5 text-xs font-semibold text-[var(--nav-active-fg)] disabled:opacity-40">Save</button>
-                          <button type="button" onClick={() => { setTplPromptMode(""); setTplPromptError(""); }} className="rounded-lg border border-[var(--glass-border)] bg-[var(--glass-bg)] px-2.5 py-1.5 text-xs font-semibold text-[var(--text-secondary)]">Cancel</button>
-                        </div>
-                        {tplPromptError ? <p className="text-xs font-medium text-[var(--danger-fg)]">{tplPromptError}</p> : null}
-                      </div>
-                    ) : null}
-
-                    {activeSysOpt?.note ? (
-                      <p className="rounded-lg border border-[var(--badge-pending-border)] bg-[var(--badge-pending-bg)] px-2.5 py-1.5 text-xs text-[var(--badge-pending-fg)]">
-                        {activeSysOpt.note}
-                      </p>
-                    ) : null}
-                    {lead?.proposalSentAt ? (
-                      <div className="flex flex-wrap items-center gap-2">
-                        <ProposalSentBadge className="px-3 py-1 text-xs" />
-                      </div>
-                    ) : null}
-                    {finalMessageBlock}
-                  </div>
-                )}
-
-                {lead?.contactBlock ? (
-                  <div className="rounded-xl border border-[var(--glass-border)] bg-[var(--glass-bg-subtle)] p-2.5">
-                    <Badge tone="neutral" size="sm">{lead.contactBlock.label}</Badge>
-                    <p className="mt-1.5 text-xs text-[var(--text-muted)]">{lead.contactBlock.message}</p>
-                  </div>
-                ) : null}
-                {lead?.nameFromWhatsapp ? <p className="text-xs font-medium text-[var(--badge-pending-fg)]">Name not confirmed: messages go without a name until you save it in Edit Lead.</p> : null}
-
-                {msgChannel !== "whatsapp" ? (
-                  <div>
-                    <label className="mb-1 block text-xs font-semibold text-[var(--text-secondary)]">Email subject</label>
-                    <input
-                      type="text"
-                      maxLength={300}
-                      value={msgSubject}
-                      onChange={(e) => { setMsgSubject(e.target.value); setTplNotice(""); }}
-                      placeholder="Enter email subject..."
-                      className="w-full rounded-xl border border-[var(--glass-border)] bg-[var(--glass-bg)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--glass-border-strong)] focus:outline-none"
-                    />
-                  </div>
-                ) : null}
-
-                {clientOrders.length > 0 ? (
-                  <div>
-                    <label className="mb-1 block text-xs font-semibold text-[var(--text-secondary)]">Project / Plan (for variables)</label>
-                    <select
-                      aria-label="Project or Plan for variables"
-                      value={selectedClientOrder?.id || ""}
-                      onChange={(e) => { setSelectedOrderId(e.target.value); setCustomVarValues({}); }}
-                      className="w-full rounded-xl border border-[var(--glass-border)] bg-[var(--glass-bg)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[var(--glass-border-strong)] focus:outline-none"
-                    >
-                      {clientOrders.map((ord) => (
-                        <option key={ord.id} value={ord.id}>{ord.label}</option>
-                      ))}
-                    </select>
-                  </div>
-                ) : null}
-
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-[var(--text-secondary)]">Message</label>
-                  <LeadRichMessageEditor
-                    value={msgText}
-                    onChange={(next) => { setMsgText(next); setTplNotice(""); }}
-                    disabled={messageBusy}
-                    placeholder="Type a custom message or select a saved template above..."
-                  />
-                </div>
-
-                {missingVars.length > 0 ? (
-                  <div className="space-y-2 rounded-xl border border-[var(--badge-pending-border)] bg-[var(--badge-pending-bg)] p-3">
-                    <p className="text-xs font-semibold text-[var(--badge-pending-fg)]">
-                      Fill missing details (or send without them):
-                    </p>
-                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                      {missingVars.map((k) => (
-                        <label key={k} className="block">
-                          <span className="mb-0.5 block text-[11px] font-medium text-[var(--badge-pending-fg)]">{`{{${k}}}`}</span>
-                          <input
-                            type="text"
-                            value={customVarValues[k] || ""}
-                            onChange={(e) => setCustomVarValues((curr) => ({ ...curr, [k]: e.target.value }))}
-                            placeholder={`Enter ${k}...`}
-                            className="w-full rounded-lg border border-[var(--glass-border)] bg-[var(--glass-bg)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] focus:border-[var(--glass-border-strong)] focus:outline-none"
-                          />
-                        </label>
-                      ))}
-                    </div>
-                  </div>
-                ) : null}
-
-                <AdminFollowUpControls
-                  value={followUpState}
-                  onChange={setFollowUpState}
-                  activeRule={activeFollowUp}
-                  onStopActive={async () => {
-                    if (!activeFollowUp?.id) return;
-                    try {
-                      const res = await fetch(SummaryApi.stopFollowUp.url, {
-                        method: "post",
-                        credentials: "include",
-                        headers: { "content-type": "application/json" },
-                        body: JSON.stringify({ runId: activeFollowUp.id }),
-                      });
-                      const json = await res.json();
-                      if (!res.ok || !json?.success) throw new Error(json?.message || "Could not stop follow-up");
-                      setActiveFollowUp(null);
-                      toast.success("Follow-up stopped");
-                    } catch (err) {
-                      toast.error(err?.message || "Could not stop follow-up");
-                    }
+              <div className="mt-3 space-y-2">
+                <GlassButton
+                  type="button"
+                  variant="primary"
+                  size="md"
+                  onClick={() => {
+                    setTplPromptMode("");
+                    setTplPromptError("");
+                    setTplNotice("");
+                    setSendMessageModalOpen(true);
                   }}
-                />
-
-                <div className="flex flex-col gap-2">
-                  <GlassButton
-                    variant="primary"
-                    size="md"
-                    onClick={async () => {
-                      const isRepeat = followUpState.mode === "repeat";
-                      const isScheduledOnce = !isRepeat && Boolean(followUpState.scheduleLater);
-                      if (isRepeat || isScheduledOnce) {
-                        if (isScheduledOnce && (!followUpState.scheduledDate || !followUpState.scheduledTime)) {
-                          toast.error("Please select a schedule date and time");
-                          return;
-                        }
-                        setMessageBusy(true);
-                        try {
-                          const res = await fetch(SummaryApi.startFollowUp.url, {
-                            method: "post",
-                            credentials: "include",
-                            headers: { "content-type": "application/json" },
-                            body: JSON.stringify({
-                              leadId,
-                              orderId: followUpState.orderId || undefined,
-                              channel: msgChannel,
-                              subject: msgSubject,
-                              text: msgText,
-                              mode: isScheduledOnce ? "scheduled" : "repeat",
-                              ...(isScheduledOnce ? {
-                                scheduledDate: followUpState.scheduledDate,
-                                scheduledTime: followUpState.scheduledTime,
-                              } : {
-                                everyDays: followUpState.everyDays,
-                                sendTime: followUpState.sendTime,
-                                limitMode: followUpState.limitMode,
-                                maxTimes: followUpState.maxTimes,
-                                stopOn: followUpState.stopOn,
-                              }),
-                              includeStopFooter: followUpState.includeStopFooter,
-                            }),
-                          });
-                          const json = await res.json();
-                          if (!res.ok || !json?.success) throw new Error(json?.message || "Could not schedule message");
-                          setActiveFollowUp(json.data);
-                          toast.success(isScheduledOnce ? "Message scheduled" : "Repeat follow-up scheduled");
-                        } catch (err) {
-                          toast.error(err?.message || "Could not schedule message");
-                        } finally {
-                          setMessageBusy(false);
-                        }
-                        return;
-                      }
-                      handleInlineSend(false);
-                    }}
-                    disabled={messageBusy || !actionsOpen || Boolean(lead?.contactBlock) || !msgText.trim()}
-                    className="w-full disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    <Send size={15} />
-                    {messageBusy ? "Sending…" : followUpState.mode === "repeat" ? "Start Follow-up" : followUpState.scheduleLater ? "Schedule Message" : "Send Message"}
-                  </GlassButton>
-                  {missingVars.some((k) => !String(customVarValues[k] || "").trim()) ? (
-                    <GlassButton
-                      size="sm"
-                      onClick={() => handleInlineSend(true)}
-                      disabled={messageBusy || !actionsOpen || Boolean(lead?.contactBlock) || !msgText.trim()}
-                      className="w-full disabled:cursor-not-allowed disabled:opacity-50"
-                    >
-                      Skip missing variables &amp; send
-                    </GlassButton>
-                  ) : null}
-                </div>
+                  className="w-full"
+                >
+                  <MessageSquarePlus size={15} />
+                  Send Message to this lead
+                </GlassButton>
+                {lead?.contactBlock ? (
+                  <p className="text-xs text-[var(--text-muted)]">
+                    {lead.contactBlock.label}: {lead.contactBlock.message}
+                  </p>
+                ) : null}
               </div>
             </Surface>
 
@@ -1387,8 +1025,8 @@ const AdminLeadDetailPage = () => {
                   </p>
                 ) : (
                   followUps.map((item, index) => (
-                    <div key={item._id || index} className="rounded-2xl border border-[var(--glass-border)] bg-[var(--glass-bg-subtle)] p-4">
-                      {editingFollowUpId === item._id ? (
+                    editingFollowUpId === item._id ? (
+                      <div key={item._id || index} className="rounded-2xl border border-[var(--glass-border)] bg-[var(--glass-bg-subtle)] p-4">
                         <form onSubmit={handleSaveEditFollowUp} className="space-y-3">
                           <div>
                             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -1436,56 +1074,24 @@ const AdminLeadDetailPage = () => {
                             </GlassButton>
                           </div>
                         </form>
-                      ) : (
-                        <>
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <div className="flex flex-wrap items-center gap-2">
-                              {item.badge ? (
-                                <span
-                                  className={[
-                                    "inline-flex rounded-full border px-2.5 py-0.5 text-xs font-semibold",
-                                    leadStatusStyle(item.badge),
-                                  ].join(" ")}
-                                >
-                                  {isConverted && item.badge === "Won" && !item.offerSlug ? "Client" : leadStatusLabel(item.badge)}
-                                </span>
-                              ) : null}
-                              {item.offerSlug ? (
-                                <Badge tone="neutral" size="sm">
-                                  {item.offerSlug}
-                                </Badge>
-                              ) : null}
-                            </div>
-                            {actionsOpen && !item.messageDraftId ? (
-                              <button
-                                type="button"
-                                onClick={() => startEditFollowUp(item)}
-                                className="inline-flex items-center gap-1 rounded-xl px-2 py-1 text-xs font-semibold text-[var(--text-secondary)] transition hover:bg-[var(--glass-bg-hover)] hover:text-[var(--text-primary)]"
-                              >
-                                <Pencil size={13} />
-                                Edit
-                              </button>
-                            ) : null}
-                          </div>
-                          <p className="mt-2 whitespace-pre-wrap text-sm text-[var(--text-primary)]">{item.note}</p>
-                          {item.attachment?.downloadLink ? (
-                            <a
-                              href={item.attachment.downloadLink}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="mt-3 inline-flex items-center gap-1.5 rounded-xl border border-[var(--glass-border)] bg-[var(--glass-bg)] px-3 py-2 text-xs font-semibold text-[var(--text-primary)] transition hover:bg-[var(--glass-bg-hover)]"
-                            >
-                              <Download size={14} />
-                              <span className="max-w-[200px] truncate">{item.attachment.name || "Attachment"}</span>
-                            </a>
-                          ) : null}
-                          <p className="mt-2 text-xs text-[var(--text-muted)]">
-                            {item.createdBy?.name ? `${item.createdBy.name} · ` : ""}
-                            {formatDateTime(item.createdAt)}
-                          </p>
-                        </>
-                      )}
-                    </div>
+                      </div>
+                    ) : (
+                      <LeadFollowUpItemCard
+                        key={item._id || index}
+                        item={item}
+                        isConverted={isConverted}
+                        action={actionsOpen && !item.messageDraftId ? (
+                          <button
+                            type="button"
+                            onClick={() => startEditFollowUp(item)}
+                            className="inline-flex items-center gap-1 rounded-xl px-2 py-1 text-xs font-semibold text-[var(--text-secondary)] transition hover:bg-[var(--glass-bg-hover)] hover:text-[var(--text-primary)]"
+                          >
+                            <Pencil size={13} />
+                            Edit
+                          </button>
+                        ) : null}
+                      />
+                    )
                   ))
                 )}
               </div>
@@ -1573,6 +1179,429 @@ const AdminLeadDetailPage = () => {
           </div>
         </Modal>
       )}
+
+      <Modal
+        open={sendMessageModalOpen && Boolean(lead)}
+        onClose={() => {
+          if (messageBusy) return;
+          setSendMessageModalOpen(false);
+          setTplPromptMode("");
+          setTplPromptError("");
+        }}
+        eyebrow={lead?.name || lead?.phone || lead?.email || "Lead"}
+        title="Send Message"
+        size="xl"
+        placement="center"
+        footer={(
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <GlassButton
+              type="button"
+              size="md"
+              disabled={messageBusy}
+              onClick={() => {
+                setSendMessageModalOpen(false);
+                setTplPromptMode("");
+                setTplPromptError("");
+              }}
+            >
+              Close
+            </GlassButton>
+            {missingVars.some((k) => !String(customVarValues[k] || "").trim()) ? (
+              <GlassButton
+                type="button"
+                size="md"
+                onClick={() => handleInlineSend(true)}
+                disabled={messageBusy || !actionsOpen || Boolean(lead?.contactBlock) || !msgText.trim()}
+                className="disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Skip missing variables &amp; send
+              </GlassButton>
+            ) : null}
+            <GlassButton
+              type="button"
+              variant="primary"
+              size="md"
+              onClick={async () => {
+                const isRepeat = followUpState.mode === "repeat";
+                const isScheduledOnce = !isRepeat && Boolean(followUpState.scheduleLater);
+                if (isRepeat || isScheduledOnce) {
+                  if (isScheduledOnce && (!followUpState.scheduledDate || !followUpState.scheduledTime)) {
+                    toast.error("Please select a schedule date and time");
+                    return;
+                  }
+                  setMessageBusy(true);
+                  try {
+                    const res = await fetch(SummaryApi.startFollowUp.url, {
+                      method: "post",
+                      credentials: "include",
+                      headers: { "content-type": "application/json" },
+                      body: JSON.stringify({
+                        leadId,
+                        orderId: followUpState.orderId || undefined,
+                        channel: msgChannel,
+                        subject: msgSubject,
+                        text: msgText,
+                        mode: isScheduledOnce ? "scheduled" : "repeat",
+                        ...(isScheduledOnce ? {
+                          scheduledDate: followUpState.scheduledDate,
+                          scheduledTime: followUpState.scheduledTime,
+                        } : {
+                          everyDays: followUpState.everyDays,
+                          sendTime: followUpState.sendTime,
+                          limitMode: followUpState.limitMode,
+                          maxTimes: followUpState.maxTimes,
+                          stopOn: followUpState.stopOn,
+                        }),
+                        includeStopFooter: followUpState.includeStopFooter,
+                      }),
+                    });
+                    const json = await res.json();
+                    if (!res.ok || !json?.success) throw new Error(json?.message || "Could not schedule message");
+                    setActiveFollowUp(json.data);
+                    toast.success(isScheduledOnce ? "Message scheduled" : "Repeat follow-up scheduled");
+                    setSendMessageModalOpen(false);
+                  } catch (err) {
+                    toast.error(err?.message || "Could not schedule message");
+                  } finally {
+                    setMessageBusy(false);
+                  }
+                  return;
+                }
+                handleInlineSend(false);
+              }}
+              disabled={messageBusy || !actionsOpen || Boolean(lead?.contactBlock) || !msgText.trim()}
+              className="disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <Send size={15} />
+              {messageBusy ? "Sending…" : followUpState.mode === "repeat" ? "Start Follow-up" : followUpState.scheduleLater ? "Schedule Message" : "Send Message"}
+            </GlassButton>
+          </div>
+        )}
+      >
+        <div className="space-y-3">
+          {tplNotice ? (
+            <div className="flex justify-end">
+              <span className="text-xs font-semibold text-accent-text">{tplNotice}</span>
+            </div>
+          ) : null}
+
+          <div>
+            <label className="mb-1 block text-xs font-semibold text-[var(--text-secondary)]">Message source</label>
+            <select
+              value={msgSourceMode}
+              onChange={(e) => {
+                const nextMode = e.target.value;
+                setMsgSourceMode(nextMode);
+                setTplPromptMode("");
+                setTplPromptError("");
+                setTplNotice("");
+                if (nextMode === "system") {
+                  handleSelectSystemMessage(selectedSysKey || systemMessageOptions[0]?.id || "");
+                } else {
+                  const nextKind = nextMode === "reminder" ? "reminder" : "template";
+                  const nextId = selectedLibIds[nextKind] || "";
+                  if (nextId) {
+                    handleSelectLibraryItem(nextId, nextKind);
+                  } else {
+                    setMsgChannel("whatsapp");
+                    setMsgSubject("");
+                    setMsgText("");
+                  }
+                }
+              }}
+              className="w-full rounded-xl border border-[var(--glass-border)] bg-[var(--glass-bg)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[var(--glass-border-strong)] focus:outline-none"
+            >
+              <option value="template">Saved Templates</option>
+              <option value="reminder">Saved Reminders</option>
+              <option value="system">System Messages</option>
+            </select>
+          </div>
+
+          {msgSourceMode !== "system" ? (
+            <>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-[var(--text-secondary)]">
+                    {activeLibKind === "reminder" ? "Saved reminder" : "Saved template"}
+                  </label>
+                  <select
+                    value={selectedLibId}
+                    onChange={(e) => handleSelectLibraryItem(e.target.value)}
+                    className="w-full rounded-xl border border-[var(--glass-border)] bg-[var(--glass-bg)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[var(--glass-border-strong)] focus:outline-none"
+                  >
+                    <option value="">Custom / Select saved…</option>
+                    {activeLibList.map((t) => (
+                      <option key={t.id} value={t.id}>{t.name}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-[var(--text-secondary)]">Channel</label>
+                  <select
+                    value={msgChannel}
+                    onChange={(e) => { setMsgChannel(e.target.value); setTplNotice(""); }}
+                    className="w-full rounded-xl border border-[var(--glass-border)] bg-[var(--glass-bg)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[var(--glass-border-strong)] focus:outline-none"
+                  >
+                    <option value="whatsapp">WhatsApp only</option>
+                    <option value="email">Email only</option>
+                    <option value="both">Both (WhatsApp + Email)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={activeLibItem ? !libIsDirty : !msgText.trim()}
+                  onClick={handleLibrarySave}
+                  className="rounded-lg bg-[var(--nav-active-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--nav-active-fg)] transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  Save
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setTplPromptMode("save_as"); setTplPromptName(activeLibItem ? `${activeLibItem.name} copy` : ""); setTplPromptError(""); }}
+                  className="rounded-lg border border-[var(--glass-border)] bg-[var(--glass-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--glass-bg-hover)]"
+                >
+                  Save as new
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setTplPromptMode("new"); setTplPromptName(""); setTplPromptError(""); }}
+                  className="rounded-lg border border-[var(--glass-border)] bg-[var(--glass-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--glass-bg-hover)]"
+                >
+                  + New
+                </button>
+                <button
+                  type="button"
+                  disabled={!activeLibItem}
+                  onClick={() => { if (!activeLibItem) return; setTplPromptMode("rename"); setTplPromptName(activeLibItem.name); setTplPromptError(""); }}
+                  className="rounded-lg border border-[var(--glass-border)] bg-[var(--glass-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--glass-bg-hover)] disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  Rename
+                </button>
+                {activeLibItem ? (
+                  <button
+                    type="button"
+                    disabled={libBusy}
+                    onClick={handleDeleteLibraryItem}
+                    className="rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--danger-fg)] hover:bg-[var(--danger-bg-hover)]"
+                  >
+                    Delete
+                  </button>
+                ) : null}
+              </div>
+
+              {tplPromptMode ? (
+                <div className="space-y-2 rounded-xl border border-[var(--glass-border)] bg-[var(--glass-bg-subtle)] p-2.5">
+                  <label className="block text-xs font-semibold text-[var(--text-primary)]">
+                    {tplPromptMode === "new" ? "New template name" : tplPromptMode === "save_as" ? "Save copy as" : "Rename to"}
+                  </label>
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="text"
+                      maxLength={80}
+                      value={tplPromptName}
+                      onChange={(e) => { setTplPromptName(e.target.value); if (tplPromptError) setTplPromptError(""); }}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") { e.preventDefault(); handleConfirmTplPrompt(); }
+                        if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); e.nativeEvent?.stopImmediatePropagation?.(); setTplPromptMode(""); setTplPromptError(""); }
+                      }}
+                      placeholder="Enter template name..."
+                      className="min-w-0 flex-1 rounded-lg border border-[var(--glass-border)] bg-[var(--glass-bg)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] focus:border-[var(--glass-border-strong)] focus:outline-none"
+                    />
+                    <button type="button" disabled={!tplPromptName.trim()} onClick={handleConfirmTplPrompt} className="rounded-lg bg-[var(--nav-active-bg)] px-2.5 py-1.5 text-xs font-semibold text-[var(--nav-active-fg)] disabled:opacity-40">Save</button>
+                    <button type="button" onClick={() => { setTplPromptMode(""); setTplPromptError(""); }} className="rounded-lg border border-[var(--glass-border)] bg-[var(--glass-bg)] px-2.5 py-1.5 text-xs font-semibold text-[var(--text-secondary)]">Cancel</button>
+                  </div>
+                  {tplPromptError ? <p className="text-xs font-medium text-[var(--danger-fg)]">{tplPromptError}</p> : null}
+                </div>
+              ) : null}
+            </>
+          ) : (
+            <div className="space-y-2">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-[var(--text-secondary)]">System message</label>
+                  <select
+                    value={selectedSysKey}
+                    onChange={(e) => handleSelectSystemMessage(e.target.value)}
+                    className="w-full rounded-xl border border-[var(--glass-border)] bg-[var(--glass-bg)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[var(--glass-border-strong)] focus:outline-none"
+                  >
+                    {systemMessageOptions.length === 0 ? (
+                      <option value="">No system messages available</option>
+                    ) : systemMessageOptions.map((opt) => (
+                      <option key={opt.id} value={opt.id}>
+                        {opt.templateName && opt.templateName !== "Standard" && opt.templateName !== opt.label
+                          ? `${opt.label} — ${opt.templateName}`
+                          : opt.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-[var(--text-secondary)]">Channel</label>
+                  <select
+                    value={msgChannel}
+                    onChange={(e) => { setMsgChannel(e.target.value); setTplNotice(""); }}
+                    className="w-full rounded-xl border border-[var(--glass-border)] bg-[var(--glass-bg)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[var(--glass-border-strong)] focus:outline-none"
+                  >
+                    <option value="whatsapp">WhatsApp only</option>
+                    <option value="email">Email only</option>
+                    <option value="both">Both (WhatsApp + Email)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={libBusy || !activeSysOpt || !sysIsDirty || !msgText.trim()}
+                  onClick={handleSystemSave}
+                  className="rounded-lg bg-[var(--nav-active-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--nav-active-fg)] transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  Save
+                </button>
+                <button
+                  type="button"
+                  disabled={libBusy || !activeSysOpt || Boolean(activeSysOpt.system)}
+                  onClick={() => { if (!activeSysOpt || activeSysOpt.system) return; setTplPromptMode("rename"); setTplPromptName(activeSysOpt.templateName || activeSysOpt.label); setTplPromptError(""); }}
+                  className="rounded-lg border border-[var(--glass-border)] bg-[var(--glass-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--glass-bg-hover)] disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  Rename
+                </button>
+              </div>
+
+              {tplPromptMode === "rename" ? (
+                <div className="space-y-2 rounded-xl border border-[var(--glass-border)] bg-[var(--glass-bg-subtle)] p-2.5">
+                  <label className="block text-xs font-semibold text-[var(--text-primary)]">Rename to</label>
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="text"
+                      maxLength={80}
+                      value={tplPromptName}
+                      onChange={(e) => { setTplPromptName(e.target.value); if (tplPromptError) setTplPromptError(""); }}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") { e.preventDefault(); handleConfirmTplPrompt(); }
+                        if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); e.nativeEvent?.stopImmediatePropagation?.(); setTplPromptMode(""); setTplPromptError(""); }
+                      }}
+                      placeholder="Enter template name..."
+                      className="min-w-0 flex-1 rounded-lg border border-[var(--glass-border)] bg-[var(--glass-bg)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] focus:border-[var(--glass-border-strong)] focus:outline-none"
+                    />
+                    <button type="button" disabled={libBusy || !tplPromptName.trim()} onClick={handleConfirmTplPrompt} className="rounded-lg bg-[var(--nav-active-bg)] px-2.5 py-1.5 text-xs font-semibold text-[var(--nav-active-fg)] disabled:opacity-40">Save</button>
+                    <button type="button" onClick={() => { setTplPromptMode(""); setTplPromptError(""); }} className="rounded-lg border border-[var(--glass-border)] bg-[var(--glass-bg)] px-2.5 py-1.5 text-xs font-semibold text-[var(--text-secondary)]">Cancel</button>
+                  </div>
+                  {tplPromptError ? <p className="text-xs font-medium text-[var(--danger-fg)]">{tplPromptError}</p> : null}
+                </div>
+              ) : null}
+
+              {activeSysOpt?.note ? (
+                <p className="rounded-lg border border-[var(--badge-pending-border)] bg-[var(--badge-pending-bg)] px-2.5 py-1.5 text-xs text-[var(--badge-pending-fg)]">
+                  {activeSysOpt.note}
+                </p>
+              ) : null}
+              {lead?.proposalSentAt ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  <ProposalSentBadge className="px-3 py-1 text-xs" />
+                </div>
+              ) : null}
+              {finalMessageBlock}
+            </div>
+          )}
+
+          {lead?.contactBlock ? (
+            <div className="rounded-xl border border-[var(--glass-border)] bg-[var(--glass-bg-subtle)] p-2.5">
+              <Badge tone="neutral" size="sm">{lead.contactBlock.label}</Badge>
+              <p className="mt-1.5 text-xs text-[var(--text-muted)]">{lead.contactBlock.message}</p>
+            </div>
+          ) : null}
+          {lead?.nameFromWhatsapp ? <p className="text-xs font-medium text-[var(--badge-pending-fg)]">Name not confirmed: messages go without a name until you save it in Edit Lead.</p> : null}
+
+          {msgChannel !== "whatsapp" ? (
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-[var(--text-secondary)]">Email subject</label>
+              <input
+                type="text"
+                maxLength={300}
+                value={msgSubject}
+                onChange={(e) => { setMsgSubject(e.target.value); setTplNotice(""); }}
+                placeholder="Enter email subject..."
+                className="w-full rounded-xl border border-[var(--glass-border)] bg-[var(--glass-bg)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--glass-border-strong)] focus:outline-none"
+              />
+            </div>
+          ) : null}
+
+          {clientOrders.length > 0 ? (
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-[var(--text-secondary)]">Project / Plan (for variables)</label>
+              <select
+                aria-label="Project or Plan for variables"
+                value={selectedClientOrder?.id || ""}
+                onChange={(e) => { setSelectedOrderId(e.target.value); setCustomVarValues({}); }}
+                className="w-full rounded-xl border border-[var(--glass-border)] bg-[var(--glass-bg)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[var(--glass-border-strong)] focus:outline-none"
+              >
+                {clientOrders.map((ord) => (
+                  <option key={ord.id} value={ord.id}>{ord.label}</option>
+                ))}
+              </select>
+            </div>
+          ) : null}
+
+          <div>
+            <label className="mb-1 block text-xs font-semibold text-[var(--text-secondary)]">Message</label>
+            <LeadRichMessageEditor
+              value={msgText}
+              onChange={(next) => { setMsgText(next); setTplNotice(""); }}
+              disabled={messageBusy}
+              placeholder="Type a custom message or select a saved template above..."
+            />
+          </div>
+
+          {missingVars.length > 0 ? (
+            <div className="space-y-2 rounded-xl border border-[var(--badge-pending-border)] bg-[var(--badge-pending-bg)] p-3">
+              <p className="text-xs font-semibold text-[var(--badge-pending-fg)]">
+                Fill missing details (or send without them):
+              </p>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {missingVars.map((k) => (
+                  <label key={k} className="block">
+                    <span className="mb-0.5 block text-[11px] font-medium text-[var(--badge-pending-fg)]">{`{{${k}}}`}</span>
+                    <input
+                      type="text"
+                      value={customVarValues[k] || ""}
+                      onChange={(e) => setCustomVarValues((curr) => ({ ...curr, [k]: e.target.value }))}
+                      placeholder={`Enter ${k}...`}
+                      className="w-full rounded-lg border border-[var(--glass-border)] bg-[var(--glass-bg)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] focus:border-[var(--glass-border-strong)] focus:outline-none"
+                    />
+                  </label>
+                ))}
+              </div>
+            </div>
+          ) : null}
+
+          <AdminFollowUpControls
+            value={followUpState}
+            onChange={setFollowUpState}
+            activeRule={activeFollowUp}
+            onStopActive={async () => {
+              if (!activeFollowUp?.id) return;
+              try {
+                const res = await fetch(SummaryApi.stopFollowUp.url, {
+                  method: "post",
+                  credentials: "include",
+                  headers: { "content-type": "application/json" },
+                  body: JSON.stringify({ runId: activeFollowUp.id }),
+                });
+                const json = await res.json();
+                if (!res.ok || !json?.success) throw new Error(json?.message || "Could not stop follow-up");
+                setActiveFollowUp(null);
+                toast.success("Follow-up stopped");
+              } catch (err) {
+                toast.error(err?.message || "Could not stop follow-up");
+              }
+            }}
+          />
+        </div>
+      </Modal>
 
       {editLeadMode && lead ? (
         <EditLeadModal

@@ -14,6 +14,7 @@ import KeyboardSelect from "../components/KeyboardSelect";
 import { adminReturnState, getAdminPath } from "../helpers/adminReturnNavigation";
 import AdminWorkspaceList from "../components/admin/AdminWorkspaceList";
 import { AdminClientRow, getClientLastUpdated } from "../components/admin/AdminDirectoryRow";
+import LeadRemarksModal, { clientLeadPreview } from "../components/admin/LeadRemarksModal";
 import { DEFAULT_SORT, nextSort, parseSort, sortRows, timeValue } from "../helpers/adminListSort";
 import { CLIENT_CATEGORY_OPTIONS, DEFAULT_CLIENT_CATEGORY } from "../helpers/leadStatuses";
 
@@ -77,6 +78,7 @@ const sortColumns = [
 const AdminClientsPage = () => {
   const navigate = useNavigate();
   const [clients, setClients] = useState([]);
+  const [remarksClient, setRemarksClient] = useState(null);
   const location = useLocation();
   const [params, setParams] = useSearchParams();
   const searchTerm = params.get('q') || '';
@@ -213,6 +215,7 @@ const AdminClientsPage = () => {
                   client={client}
                   index={index}
                   workTags={<ClientWorkTags summary={getWorkSummary(client)} />}
+                  onOpenRemarks={setRemarksClient}
                   onClick={() => handleClientOpen(client)}
                 />
               )}
@@ -220,6 +223,13 @@ const AdminClientsPage = () => {
           </div>
         </Surface>
       </div>
+
+      <LeadRemarksModal
+        open={Boolean(remarksClient?.leadId)}
+        leadId={remarksClient?.leadId}
+        leadPreview={clientLeadPreview(remarksClient)}
+        onClose={() => setRemarksClient(null)}
+      />
     </div>
   );
 };

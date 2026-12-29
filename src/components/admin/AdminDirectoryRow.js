@@ -1,6 +1,7 @@
 import React from "react";
 import { ArrowRight } from "lucide-react";
 import AdminDateTime from "./AdminDateTime";
+import { LeadRemarksButton } from "./LeadRemarksModal";
 import { leadStatusLabel, leadStatusStyle } from "../../helpers/leadStatuses";
 
 /**
@@ -20,6 +21,7 @@ const AdminDirectoryRow = React.forwardRef(({
   timestamp,
   timestampTitle,
   showArrow = false,
+  mobileActions = null,
   onClick,
   onKeyDown,
   children,
@@ -71,9 +73,10 @@ const AdminDirectoryRow = React.forwardRef(({
           <p className="min-w-0 truncate text-xs text-[var(--text-secondary)]">
             {email || "N/A"}
           </p>
-          {(timestamp || showArrow) ? (
-            <div className="flex shrink-0 items-center gap-1">
+          {(timestamp || showArrow || mobileActions) ? (
+            <div className="flex shrink-0 items-center gap-1.5">
               {timestamp ? <AdminDateTime value={timestamp} title={timestampTitle} compact /> : null}
+              {mobileActions}
               {showArrow ? <ArrowRight className="h-3.5 w-3.5 text-[var(--text-muted)]" /> : null}
             </div>
           ) : null}
@@ -99,6 +102,7 @@ export const AdminClientRow = React.forwardRef(({
   client,
   index,
   onClick,
+  onOpenRemarks = null,
   workTags = null,
   showJoined = true,
 }, ref) => {
@@ -109,6 +113,14 @@ export const AdminClientRow = React.forwardRef(({
   ) : null;
   const lastUpdated = getClientLastUpdated(client);
   const lastUpdatedTitle = `IST · ${(client?.latestActivitySource || "client_created").replaceAll("_", " ")}`;
+  const hasRemarks = Boolean(onOpenRemarks && client?.leadId && (client.remarksCount > 0 || client.hasLeadNotes));
+  const remarksControl = hasRemarks ? (
+    <LeadRemarksButton
+      remarksCount={client.remarksCount}
+      hasLeadNotes={client.hasLeadNotes}
+      onClick={() => onOpenRemarks(client)}
+    />
+  ) : null;
 
   return (
     <AdminDirectoryRow
@@ -123,6 +135,7 @@ export const AdminClientRow = React.forwardRef(({
       badges={categoryBadge}
       timestamp={lastUpdated}
       timestampTitle={lastUpdatedTitle}
+      mobileActions={remarksControl}
       onClick={onClick}
     >
       <div className={workTags ? "col-span-12 lg:col-span-3" : "col-span-12 lg:col-span-5"}>
@@ -148,8 +161,9 @@ export const AdminClientRow = React.forwardRef(({
           <AdminDateTime value={client?.createdAt} />
         </div>
       ) : null}
-      <div className={showJoined ? "col-span-6 flex justify-end lg:col-span-2 lg:justify-start" : "col-span-6 flex justify-end lg:col-span-2 lg:justify-end"}>
+      <div className={showJoined ? "col-span-6 flex items-center justify-end gap-2 lg:col-span-2 lg:justify-between" : "col-span-6 flex items-center justify-end gap-2 lg:col-span-2 lg:justify-end"}>
         <AdminDateTime value={lastUpdated} title={lastUpdatedTitle} />
+        {remarksControl}
       </div>
     </AdminDirectoryRow>
   );

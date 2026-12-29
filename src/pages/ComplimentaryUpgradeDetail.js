@@ -17,6 +17,7 @@ import {
   formatWorkType,
   formatUpgradeDateTime,
   formatUpgradeDuration,
+  formatUpgradeTargetSummary,
   renderHighlightedServiceLine,
 } from '../helpers/complimentaryUpgrade';
 
@@ -172,6 +173,7 @@ const ComplimentaryUpgradeDetail = ({ isAdminView = false }) => {
 
   const isInProgress = upgrade.status === 'in_progress';
   const duration = formatUpgradeDuration(upgrade.startedAt, upgrade.completedAt || new Date());
+  const targetSummary = formatUpgradeTargetSummary(upgrade);
   const projectName = getOrderDisplayName(order, 'Project');
 
   return (
@@ -220,11 +222,12 @@ const ComplimentaryUpgradeDetail = ({ isAdminView = false }) => {
                   </Badge>
                   <Badge tone="neutral">{formatWorkType(upgrade.workType)}</Badge>
                   <Badge tone="success">Complimentary · Free</Badge>
+                  {targetSummary && <Badge tone={targetSummary.tone}>{targetSummary.statusText}</Badge>}
                 </div>
               </div>
             </div>
 
-            <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className={`mt-5 grid grid-cols-1 gap-3 ${targetSummary ? 'sm:grid-cols-2 lg:grid-cols-4' : 'sm:grid-cols-3'}`}>
               <div className="rounded-2xl border border-[var(--glass-border)] bg-[var(--glass-bg-subtle)] px-4 py-3">
                 <p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]">Started</p>
                 <p className="mt-1 flex items-center gap-1.5 text-sm font-semibold text-[var(--text-primary)]">
@@ -244,6 +247,17 @@ const ComplimentaryUpgradeDetail = ({ isAdminView = false }) => {
                 <p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]">Total duration</p>
                 <p className="mt-1 text-sm font-semibold text-[var(--text-primary)]">{duration || '—'}</p>
               </div>
+              {targetSummary && (
+                <div className="rounded-2xl border border-[var(--glass-border)] bg-[var(--glass-bg-subtle)] px-4 py-3">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]">Expected delivery</p>
+                  <p className="mt-1 text-sm font-semibold text-[var(--text-primary)]">
+                    {targetSummary.targetDateTimeText}
+                  </p>
+                  <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+                    {targetSummary.statusText}
+                  </p>
+                </div>
+              )}
             </div>
 
             <div className="mt-6 border-t border-[var(--glass-border)] pt-5">

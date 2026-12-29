@@ -1,4 +1,5 @@
 import React from 'react';
+import { formatIstDateTime, formatIstDateOnly } from './istDateTime';
 
 export const WORK_TYPE_OPTIONS = [
   { value: 'ui', label: 'UI' },
@@ -14,15 +15,42 @@ export const WORK_TYPE_LABELS = {
 
 export const formatWorkType = (workType) => WORK_TYPE_LABELS[workType] || 'UI & Backend';
 
-export const formatUpgradeDateTime = (value) => (value
-  ? new Date(value).toLocaleString('en-GB', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  })
-  : '');
+export const formatUpgradeDateTime = formatIstDateTime;
+
+export const formatUpgradeDateOnly = formatIstDateOnly;
+
+export const formatUpgradeTargetSummary = (upgrade, now = new Date()) => {
+  if (!upgrade?.expectedCompletionDate) return null;
+  const targetDate = new Date(upgrade.expectedCompletionDate);
+  if (!Number.isFinite(targetDate.getTime())) return null;
+  const targetDateText = formatUpgradeDateOnly(targetDate);
+  const targetDateTimeText = formatUpgradeDateTime(targetDate);
+  if (upgrade.status === 'completed') {
+    return {
+      targetDateText,
+      targetDateTimeText,
+      statusText: `Target: ${targetDateTimeText}`,
+      tone: 'neutral',
+    };
+  }
+  const diffMs = targetDate.getTime() - new Date(now).getTime();
+  if (diffMs >= 0) {
+    const daysLeft = Math.ceil(diffMs / 86400000);
+    return {
+      targetDateText,
+      targetDateTimeText,
+      statusText: daysLeft === 0 ? 'Due today' : `${daysLeft} day${daysLeft === 1 ? '' : 's'} left`,
+      tone: daysLeft <= 1 ? 'pending' : 'neutral',
+    };
+  }
+  const overdueDays = Math.max(1, Math.ceil(Math.abs(diffMs) / 86400000));
+  return {
+    targetDateText,
+    targetDateTimeText,
+    statusText: `Overdue by ${overdueDays} day${overdueDays === 1 ? '' : 's'}`,
+    tone: 'error',
+  };
+};
 
 export const formatUpgradeDuration = (startedAt, completedAt = new Date()) => {
   if (!startedAt) return '';

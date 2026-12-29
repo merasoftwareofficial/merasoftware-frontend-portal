@@ -46,6 +46,7 @@ import { downloadAuthenticatedFile } from "../helpers/downloadFile";
 import StorageService from "../utils/storageService";
 import AdminInfoPill from "../components/admin/AdminInfoPill";
 import EditLeadModal from "../components/admin/EditLeadModal";
+import LeadRemarksModal, { clientLeadPreview, LeadRemarksButton } from "../components/admin/LeadRemarksModal";
 import WhatsAppPhoneBadge from "../components/admin/WhatsAppPhoneBadge";
 import AdminWorkspaceList from "../components/admin/AdminWorkspaceList";
 import AdminWorkspaceShell, { AdminWorkspaceHeader } from "../components/admin/AdminWorkspaceShell";
@@ -76,6 +77,8 @@ import focusFirstInteractiveElement, { getInteractiveElements } from "../utils/f
 import { getItemSummary, getOrderCategoryLabel, getOrderDisplayName } from "../helpers/orderPresentation";
 import { isPlanItem, hasActiveComplimentaryUpgrade } from "../helpers/orderType";
 import ComplimentaryUpgrades from "../components/ComplimentaryUpgrades";
+import IstDateTimePicker from "../components/IstDateTimePicker";
+import { toIstParts, fromIstParts } from "../helpers/istDateTime";
 import { getPaymentMethodText, isFreeInvoice, isComplimentaryInvoice, COMPLIMENTARY_INVOICE_LABEL } from "../helpers/invoicePresentation";
 import PaymentMethodFields from "../components/PaymentMethodFields";
 import {
@@ -551,6 +554,7 @@ const AdminClientWorkspace = () => {
   // and the backend writes a new name or phone to this account too).
   const [editingLead, setEditingLead] = useState(null);
   const [editLeadLoading, setEditLeadLoading] = useState(false);
+  const [remarksModalOpen, setRemarksModalOpen] = useState(false);
 
 
   const [activeProjectRefreshKey, setActiveProjectRefreshKey] = useState(0);
@@ -1683,6 +1687,14 @@ const AdminClientWorkspace = () => {
               {customer?.leadId ? (
                 <GlassButton size="sm" onClick={() => navigate(`/admin-panel/leads/${customer.leadId}`)}>View Lead</GlassButton>
               ) : null}
+              {customer?.leadId && (customer.remarksCount > 0 || customer.hasLeadNotes) ? (
+                <LeadRemarksButton
+                  size="sm"
+                  remarksCount={customer.remarksCount}
+                  hasLeadNotes={customer.hasLeadNotes}
+                  onClick={() => setRemarksModalOpen(true)}
+                />
+              ) : null}
               <GlassButton size="sm" onClick={() => setOffersModalOpen(true)}>Offers</GlassButton>
               <GlassButton
                 size="sm"
@@ -2293,6 +2305,19 @@ const AdminClientWorkspace = () => {
             </div>
           </Modal>
         ) : null}
+
+        <LeadRemarksModal
+          open={remarksModalOpen}
+          leadId={customer?.leadId}
+          leadPreview={clientLeadPreview(customer, {
+            _id: customer?.leadId,
+            name: clientName,
+            email: clientEmail,
+            status: customer?.category || customer?.clientBehaviour,
+            convertedToUserId: customerId,
+          })}
+          onClose={() => setRemarksModalOpen(false)}
+        />
 
         {cancelTarget ? (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 px-4 py-6">
@@ -4311,17 +4336,21 @@ const PaymentOrderHistorySubpage = ({ customerId, orderId, onBack, embedded = fa
                       disabled={actionSubmitting}
                       fieldClassName=""
                     />
-                    <label className="sm:col-span-2">
-                      <span className="text-sm font-semibold text-slate-700">Payment date <span className="font-normal text-slate-400">(optional — leave empty for now)</span></span>
-                      <input
-                        type="datetime-local"
+                    <div className="sm:col-span-2">
+                      <span className="block text-sm font-semibold text-slate-700">Payment date <span className="font-normal text-slate-400">(optional — leave empty for now)</span></span>
+                      <IstDateTimePicker
+                        className="mt-2"
                         value={actionPaymentDate}
-                        max={(() => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); })()}
-                        onChange={(event) => setActionPaymentDate(event.target.value)}
+                        onChange={({ iso }) => setActionPaymentDate(iso)}
+                        defaultTime="now"
+                        maxDate="today"
                         disabled={actionSubmitting}
-                        className="mt-2 w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-emerald-400"
+                        theme="light"
+                        allowClear
+                        dateAriaLabel="Payment date"
+                        timeAriaLabel="Payment time (IST)"
                       />
-                    </label>
+                    </div>
                     <label className="sm:col-span-2">
                       <span className="text-sm font-semibold text-slate-700">Internal note</span>
                       <textarea value={paymentNote} onChange={(event) => setPaymentNote(event.target.value)} disabled={actionSubmitting} rows={3} placeholder="Optional internal verification note" className="mt-2 w-full resize-none rounded-xl border border-slate-200 px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-emerald-400" />
@@ -4946,27 +4975,21 @@ const CreateProjectForClientForm = ({ clientName, customerId, onCancel, onCreate
   const startDateValue = startDate ? new Date(startDate) : null;
   const startDateInvalid = Boolean(startDateValue && (!Number.isFinite(startDateValue.getTime()) || startDateValue.getTime() > Date.now() + 60000));
   useEffect(() => { if (selectedReservation) setStartDate(""); }, [selectedReservation]);
-  const formatLocalDateInput = (dateObj) => {
-    const d = new Date(dateObj);
-    if (!Number.isFinite(d.getTime())) return "";
-    d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
-    return d.toISOString().slice(0, 10);
-  };
   const effectiveDueDays = effectivePaymentPolicy ? Number(effectivePaymentPolicy.dueDays || 0) : 0;
   useEffect(() => { setDueDateTouched(false); }, [packageId, offerSlug]);
   useEffect(() => {
     if (dueDateTouched) return;
     if (effectiveDueDays > 0) {
       const base = startDateValue && !startDateInvalid ? startDateValue : new Date();
-      setDueDate(formatLocalDateInput(new Date(base.getTime() + effectiveDueDays * 86400000)));
+      setDueDate(toIstParts(new Date(base.getTime() + effectiveDueDays * 86400000)).date);
     } else if (startDateValue && !startDateInvalid) {
-      setDueDate(formatLocalDateInput(startDateValue));
+      setDueDate(toIstParts(startDateValue).date);
     } else {
       setDueDate("");
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [effectiveDueDays, startDate, dueDateTouched, startDateInvalid]);
-  const dueDateInPast = Boolean(!isFree && dueDate && new Date(`${dueDate}T23:59:59`).getTime() < Date.now());
+  const dueDateInPast = Boolean(!isFree && dueDate && (fromIstParts(dueDate, "23:59")?.getTime() ?? Infinity) < Date.now());
   // A back-dated monthly plan whose first cycle has already ended: its next bill is raised at once (renewal run)
   // and the plan pauses until it is paid. Said before creating so it is not a surprise.
   const firstCycleEnd = isMonthly && startDateValue && monthlyChoice ? (() => { const end = new Date(startDateValue); end.setMonth(end.getMonth() + (CYCLE_MONTHS[monthlyChoice.billingCycle] || 1)); return end; })() : null;
@@ -5438,9 +5461,18 @@ const CreateProjectForClientForm = ({ clientName, customerId, onCancel, onCreate
       <label htmlFor="create-start-date" className={projectFormLabelClassName}>
         Start date <span className="font-normal normal-case tracking-normal text-slate-400">(optional — leave empty for now)</span>
       </label>
-      <input id="create-start-date" type="datetime-local" className={projectFormInputClassName} value={startDate} disabled={Boolean(selectedReservation)}
-        max={(() => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); })()}
-        onChange={event => setStartDate(event.target.value)} />
+      <IstDateTimePicker
+        dateId="create-start-date"
+        value={startDate}
+        onChange={({ iso }) => setStartDate(iso)}
+        defaultTime="now"
+        maxDate="today"
+        disabled={Boolean(selectedReservation)}
+        inputClassName={projectFormInputClassName}
+        allowClear
+        dateAriaLabel="Project start date"
+        timeAriaLabel="Project start time (IST)"
+      />
       {selectedReservation
         ? <p className="text-sm text-slate-500">A reserved offer starts today; it cannot be back-dated.</p>
         : startDateInvalid
@@ -5868,14 +5900,17 @@ const CreateProjectForClientForm = ({ clientName, customerId, onCancel, onCreate
               <label htmlFor="create-payment-date" className={projectFormLabelClassName}>
                 Payment Date <span className="font-normal normal-case tracking-normal text-slate-400">(optional — leave empty for now)</span>
               </label>
-              <input
-                id="create-payment-date"
-                type="datetime-local"
-                className={projectFormInputClassName}
+              <IstDateTimePicker
+                dateId="create-payment-date"
                 value={paymentDate}
-                max={(() => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); })()}
-                onChange={(event) => setPaymentDate(event.target.value)}
+                onChange={({ iso }) => setPaymentDate(iso)}
+                defaultTime="now"
+                maxDate="today"
                 disabled={isSubmitting}
+                inputClassName={projectFormInputClassName}
+                allowClear
+                dateAriaLabel="Payment date"
+                timeAriaLabel="Payment time (IST)"
               />
             </div>
             <div className="md:col-span-2">
@@ -6925,12 +6960,15 @@ const WorkspaceDetailSubpage = ({
                   <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
                     <div>
                       <label className={projectFormLabelClassName}>Payment date (optional)</label>
-                      <input
-                        type="datetime-local"
-                        className={projectFormInputClassName}
+                      <IstDateTimePicker
                         value={approvalPaymentDate}
-                        max={(() => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); })()}
-                        onChange={(event) => setApprovalPaymentDate(event.target.value)}
+                        onChange={({ iso }) => setApprovalPaymentDate(iso)}
+                        defaultTime="now"
+                        maxDate="today"
+                        inputClassName={projectFormInputClassName}
+                        allowClear
+                        dateAriaLabel="Approval payment date"
+                        timeAriaLabel="Approval payment time (IST)"
                       />
                     </div>
                     <div>

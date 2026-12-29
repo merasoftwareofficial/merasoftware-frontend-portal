@@ -1,4 +1,6 @@
 import React from "react";
+import IstDateTimePicker from "../IstDateTimePicker";
+import { todayIstYmd } from "../../helpers/istDateTime";
 
 export const FOLLOW_UP_STOP_OPTIONS = [
   { key: "payment.received", label: "Payment received" },
@@ -22,10 +24,6 @@ export const DEFAULT_FOLLOW_UP_STATE = {
   stopOn: ["payment.received", "whatsapp.reply"],
   includeStopFooter: false,
 };
-
-function todayIstYmd() {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
-}
 
 export default function AdminFollowUpControls({
   value = DEFAULT_FOLLOW_UP_STATE,
@@ -130,31 +128,17 @@ export default function AdminFollowUpControls({
             <span>Schedule for later (Date &amp; Time)</span>
           </label>
           {value.scheduleLater ? (
-            <div className="grid grid-cols-2 gap-2">
-              <div>
-                <label className="mb-1 block text-[11px] font-semibold text-[var(--text-secondary)]">
-                  Date
-                </label>
-                <input
-                  type="date"
-                  min={todayIstYmd()}
-                  value={value.scheduledDate || ""}
-                  onChange={(e) => update({ scheduledDate: e.target.value })}
-                  className="w-full rounded-xl border border-[var(--glass-border)] bg-[var(--glass-bg)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] focus:border-[var(--glass-border-strong)] focus:outline-none"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-[11px] font-semibold text-[var(--text-secondary)]">
-                  Send time (IST)
-                </label>
-                <input
-                  type="time"
-                  value={value.scheduledTime || "16:00"}
-                  onChange={(e) => update({ scheduledTime: e.target.value })}
-                  className="w-full rounded-xl border border-[var(--glass-border)] bg-[var(--glass-bg)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] focus:border-[var(--glass-border-strong)] focus:outline-none"
-                />
-              </div>
-            </div>
+            <IstDateTimePicker
+              date={value.scheduledDate || ""}
+              time={value.scheduledTime || "16:00"}
+              defaultTime="16:00"
+              minDate="today"
+              theme="glass"
+              compact
+              showLabels
+              timeLabel="Send time (IST)"
+              onChange={({ date, time }) => update({ scheduledDate: date, scheduledTime: time })}
+            />
           ) : null}
         </div>
       ) : null}
