@@ -796,6 +796,30 @@ const SummaryApi = {
         url: `${backendDomain}/api/admin/leads`,
         method: "post"
     },
+    callingSheet: {
+        url: `${backendDomain}/api/admin/calling-sheet`,
+        method: "get"
+    },
+    callingSheetCheckPhones: {
+        url: `${backendDomain}/api/admin/calling-sheet/check-phones`,
+        method: "post"
+    },
+    callingSheetCreate: {
+        url: `${backendDomain}/api/admin/calling-sheet`,
+        method: "post"
+    },
+    callingSheetBulkCreate: {
+        url: `${backendDomain}/api/admin/calling-sheet/bulk`,
+        method: "post"
+    },
+    callingSheetUpdate: {
+        url: `${backendDomain}/api/admin/calling-sheet`,
+        method: "patch"
+    },
+    callingSheetDelete: {
+        url: `${backendDomain}/api/admin/calling-sheet`,
+        method: "delete"
+    },
     searchCustomers: {
         url: `${backendDomain}/api/admin/customers/search`,
         method: "get"

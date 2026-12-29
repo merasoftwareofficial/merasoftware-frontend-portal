@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { ArrowRight, BarChart3, Clock3, Layers3, RefreshCw, Users } from "lucide-react";
+import { ArrowRight, BarChart3, Layers3, PhoneCall, RefreshCw } from "lucide-react";
 import Spinner from "../components/Spinner";
 import { useResource } from '../hooks/useResource';
 import { DASHBOARD_CACHE } from '../utils/resourceCache';
@@ -11,6 +11,7 @@ import { AdminClientRow } from "../components/admin/AdminDirectoryRow";
 import LeadRemarksModal, { clientLeadPreview } from "../components/admin/LeadRemarksModal";
 import AdminPageHeader from "../components/admin/AdminPageHeader";
 import AdminStatCard from "../components/admin/AdminStatCard";
+import CallingSheetModal from "../components/admin/CallingSheetModal";
 import WorkspacePanel from "../components/WorkspacePanel";
 import GlassButton from "../components/GlassButton";
 import { adminReturnState } from "../helpers/adminReturnNavigation";
@@ -18,6 +19,7 @@ import { adminReturnState } from "../helpers/adminReturnNavigation";
 const AdminDashboard = () => {
   const navigate = useNavigate();
   const [remarksClient, setRemarksClient] = useState(null);
+  const [callingSheetOpen, setCallingSheetOpen] = useState(false);
   const dashboardUrl = useMemo(() => {
     const now = new Date();
     const query = new URLSearchParams({
@@ -30,7 +32,7 @@ const AdminDashboard = () => {
   useEffect(() => { if (error) toast.error(error); }, [error]);
 
   const activeClients = summary?.active || 0;
-  const inactiveClients = summary?.inactive || 0;
+  const callingSheetCount = summary?.callingSheetCount ?? 0;
   const joinedThisMonth = summary?.joinedThisMonth || 0;
   const recentClients = summary?.recentClients || [];
 
@@ -58,10 +60,15 @@ const AdminDashboard = () => {
           )}
         />
 
-        <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-          <AdminStatCard icon={Users} label="Total Clients" value={count(summary?.total || 0)} to="/admin-panel/clients" />
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
+          <AdminStatCard
+            icon={PhoneCall}
+            label="Calling Sheet"
+            value={count(callingSheetCount)}
+            helper="Pending numbers to call"
+            onClick={() => setCallingSheetOpen(true)}
+          />
           <AdminStatCard icon={Layers3} label="Active Clients" value={count(activeClients)} />
-          <AdminStatCard icon={Clock3} label="Inactive Clients" value={count(inactiveClients)} />
           <AdminStatCard icon={BarChart3} label="Joined This Month" value={count(joinedThisMonth)} />
         </div>
 
@@ -106,6 +113,13 @@ const AdminDashboard = () => {
         leadId={remarksClient?.leadId}
         leadPreview={clientLeadPreview(remarksClient)}
         onClose={() => setRemarksClient(null)}
+      />
+
+      <CallingSheetModal
+        open={callingSheetOpen}
+        onClose={() => setCallingSheetOpen(false)}
+        onLeadCreated={handleRefresh}
+        returnTo="/admin-panel/dashboard"
       />
     </div>
   );
