@@ -160,12 +160,7 @@ const toTelHref = (rawPhone) => {
   return cleaned ? `tel:${cleaned}` : "";
 };
 
-const buildLeadNotesFromRow = (row) => {
-  const parts = [];
-  if (row?.location?.trim()) parts.push(`City: ${row.location.trim()}`);
-  if (row?.note?.trim()) parts.push(row.note.trim());
-  return parts.join("\n");
-};
+const buildLeadNotesFromRow = (row) => (row?.note?.trim() ? row.note.trim() : "");
 
 const cellInputClass =
   "w-full rounded-xl border border-[var(--glass-border)] bg-[var(--glass-bg)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] outline-none transition placeholder:text-[var(--text-muted)] focus:border-[var(--glass-border-strong)] focus:bg-[var(--glass-bg-strong)] sm:text-sm";
@@ -1373,6 +1368,7 @@ const CallingSheetModal = ({
         initialValues={callTarget ? {
           name: callTarget.name || "",
           businessName: callTarget.businessName || "",
+          location: callTarget.location || "",
           phone: callTarget.phone || "",
           altPhone: callTarget.altPhone || "",
           email: "",

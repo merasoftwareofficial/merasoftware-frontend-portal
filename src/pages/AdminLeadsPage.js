@@ -178,7 +178,7 @@ const AdminLeadsPage = () => {
 
     if (query) {
       result = result.filter((lead) => matchesSearch(query, {
-        texts: [lead.name, lead.businessName, lead.email],
+        texts: [lead.name, lead.businessName, lead.location, lead.email],
         phones: [lead.phone, lead.altPhone],
       }));
     }

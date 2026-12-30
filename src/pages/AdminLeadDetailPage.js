@@ -3,7 +3,7 @@ import { useLeadUpdates } from '../hooks/useLeadUpdates';
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
-import { ArrowLeft, Building2, Loader2, Mail, MessageSquarePlus, Pencil, Send, UserCheck, UserPlus, X } from "lucide-react";
+import { ArrowLeft, Building2, Loader2, Mail, MapPin, MessageSquarePlus, Pencil, Send, UserCheck, UserPlus, X } from "lucide-react";
 import SummaryApi from "../common";
 import AdminWorkspaceShell, { AdminWorkspaceHeader } from "../components/admin/AdminWorkspaceShell";
 import AdminInfoPill from "../components/admin/AdminInfoPill";
@@ -501,8 +501,8 @@ const AdminLeadDetailPage = () => {
     `${SummaryApi.leadDetail.url}/${leadId}`, (data, initial) => {
       setLead(data);
       if (data) {
-        const { name, nameFromWhatsapp, businessName, phone, altPhone, email, source, status, updatedAt, proposalSentAt, offerSubscribedAt, convertedToUserId } = data;
-        patchCachedRow(SummaryApi.adminLeads.url, data._id, { name, nameFromWhatsapp, businessName, phone, altPhone, email, source, status, updatedAt, proposalSentAt, offerSubscribedAt, convertedToUserId });
+        const { name, nameFromWhatsapp, businessName, location, phone, altPhone, email, source, status, updatedAt, proposalSentAt, offerSubscribedAt, convertedToUserId } = data;
+        patchCachedRow(SummaryApi.adminLeads.url, data._id, { name, nameFromWhatsapp, businessName, location, phone, altPhone, email, source, status, updatedAt, proposalSentAt, offerSubscribedAt, convertedToUserId });
       }
       // Live reads must not overwrite an in-progress follow-up selection. "Initial" is also the first
       // current answer after kept data, which corrects the kept stage unless the admin already chose one.
@@ -865,6 +865,12 @@ const AdminLeadDetailPage = () => {
                   <div className="flex items-center gap-3 text-sm text-[var(--text-primary)]">
                     <Building2 size={16} className="shrink-0 text-[var(--text-muted)]" />
                     <span className="truncate">{lead.businessName}</span>
+                  </div>
+                ) : null}
+                {lead?.location ? (
+                  <div className="flex items-center gap-3 text-sm text-[var(--text-primary)]">
+                    <MapPin size={16} className="shrink-0 text-[var(--text-muted)]" />
+                    <span className="truncate">{lead.location}</span>
                   </div>
                 ) : null}
                 <div className="flex items-center gap-3 text-sm text-[var(--text-primary)]">

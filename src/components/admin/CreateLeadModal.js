@@ -18,6 +18,7 @@ const CREATE_LEAD_FORM_ID = "create-lead-form";
 const emptyLeadForm = {
   name: "",
   businessName: "",
+  location: "",
   phone: "",
   altPhone: "",
   email: "",
@@ -58,6 +59,7 @@ const CreateLeadModal = ({
   const phoneFieldRef = useRef(null);
   const altPhoneFieldRef = useRef(null);
   const emailFieldRef = useRef(null);
+  const locationFieldRef = useRef(null);
   const statusFieldRef = useRef(null);
   const sourceFieldRef = useRef(null);
   const referenceFieldRef = useRef(null);
@@ -217,6 +219,7 @@ const CreateLeadModal = ({
     const cleanAltPhone = form.altPhone.trim() ? normalizeLeadPhone10(form.altPhone) : "";
     const cleanName = form.name.trim();
     const cleanBusinessName = form.businessName.trim();
+    const cleanLocation = form.location.trim();
 
     try {
       setSaving(true);
@@ -247,6 +250,7 @@ const CreateLeadModal = ({
           ...form,
           name: cleanName,
           businessName: cleanBusinessName,
+          location: cleanLocation,
           phone: cleanPhone,
           altPhone: cleanAltPhone,
           status: form.status || DEFAULT_LEAD_STATUS,
@@ -397,23 +401,39 @@ const CreateLeadModal = ({
           </div>
         </div>
 
-        <div>
-          <label className="mb-1 block text-sm font-semibold text-[var(--text-primary)]">Email</label>
-          <input
-            ref={emailFieldRef}
-            type="email"
-            enterKeyHint="next"
-            value={form.email}
-            onChange={(e) => handleFormChange("email", e.target.value)}
-            onKeyDown={(event) => {
-              if (event.key !== "Enter") return;
-              event.preventDefault();
-              statusFieldRef.current?.focus();
-            }}
-            placeholder="Optional · needed later to convert to client"
-            className={inputClass}
-          />
-          <KeyboardHint id="hint-lead-email" hint="Press Enter to go to next field" />
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
+          <div>
+            <label className="mb-1 block text-sm font-semibold text-[var(--text-primary)]">Email</label>
+            <input
+              ref={emailFieldRef}
+              type="email"
+              enterKeyHint="next"
+              value={form.email}
+              onChange={(e) => handleFormChange("email", e.target.value)}
+              onKeyDown={focusNextField(locationFieldRef)}
+              placeholder="Optional · needed later to convert to client"
+              className={inputClass}
+            />
+            <KeyboardHint id="hint-lead-email" hint="Press Enter to go to next field" />
+          </div>
+          <div>
+            <label className="mb-1 block text-sm font-semibold text-[var(--text-primary)]">Address / Location</label>
+            <input
+              ref={locationFieldRef}
+              type="text"
+              enterKeyHint="next"
+              value={form.location}
+              onChange={(e) => handleFormChange("location", e.target.value)}
+              onKeyDown={(event) => {
+                if (event.key !== "Enter") return;
+                event.preventDefault();
+                statusFieldRef.current?.focus();
+              }}
+              placeholder="Optional · city or address"
+              className={inputClass}
+            />
+            <KeyboardHint id="hint-lead-location" hint="Press Enter to go to next field" />
+          </div>
         </div>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">

@@ -28,6 +28,7 @@ const EditLeadModal = ({ lead, forConvert = false, onClose, onSaved }) => {
   const [form, setForm] = useState({
     name: account?.name || lead?.name || "",
     businessName: lead?.businessName || "",
+    location: lead?.location || "",
     phone: account?.phone || lead?.phone || "",
     altPhone: lead?.altPhone || "",
     email: account?.email || lead?.email || "",
@@ -37,6 +38,7 @@ const EditLeadModal = ({ lead, forConvert = false, onClose, onSaved }) => {
 
   const nameRef = useRef(null);
   const businessRef = useRef(null);
+  const locationRef = useRef(null);
   const phoneRef = useRef(null);
   const altPhoneRef = useRef(null);
   const emailRef = useRef(null);
@@ -104,6 +106,7 @@ const EditLeadModal = ({ lead, forConvert = false, onClose, onSaved }) => {
       formData.append("action", "editDetails");
       formData.append("name", form.name);
       formData.append("businessName", form.businessName);
+      formData.append("location", form.location);
       formData.append("phone", form.phone);
       formData.append("altPhone", form.altPhone);
       formData.append("email", email);
@@ -223,7 +226,7 @@ const EditLeadModal = ({ lead, forConvert = false, onClose, onSaved }) => {
               enterKeyHint="next"
               value={form.altPhone}
               onChange={(e) => setField("altPhone", e.target.value)}
-              onKeyDown={focusNext(isClient ? (isReferenceLead ? submitRef : sourceRef) : emailRef)}
+              onKeyDown={focusNext(isClient ? locationRef : emailRef)}
               placeholder="Optional"
               className={`peer ${inputClass}`}
             />
@@ -232,23 +235,39 @@ const EditLeadModal = ({ lead, forConvert = false, onClose, onSaved }) => {
           </div>
         </div>
 
-        <div>
-          <label className="mb-1 block text-sm font-semibold text-[var(--text-primary)]">
-            Email{forConvert ? <span className="text-red-500"> *</span> : null}
-          </label>
-          <input
-            ref={emailRef}
-            type="email"
-            enterKeyHint={isReferenceLead ? "done" : "next"}
-            value={form.email}
-            onChange={(e) => setField("email", e.target.value)}
-            onKeyDown={focusNext(isReferenceLead ? submitRef : sourceRef)}
-            placeholder="Email address"
-            readOnly={isClient}
-            className={`peer ${inputClass} ${isClient ? "cursor-not-allowed opacity-70" : ""}`}
-          />
-          {isClient ? <p className="mt-1 text-xs text-[var(--text-muted)]">This is the client's login email and cannot be changed here.</p> : null}
-          <KeyboardHint id="hint-edit-lead-email" hint="Press Enter to go to next field" />
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
+          <div>
+            <label className="mb-1 block text-sm font-semibold text-[var(--text-primary)]">
+              Email{forConvert ? <span className="text-red-500"> *</span> : null}
+            </label>
+            <input
+              ref={emailRef}
+              type="email"
+              enterKeyHint="next"
+              value={form.email}
+              onChange={(e) => setField("email", e.target.value)}
+              onKeyDown={focusNext(locationRef)}
+              placeholder="Email address"
+              readOnly={isClient}
+              className={`peer ${inputClass} ${isClient ? "cursor-not-allowed opacity-70" : ""}`}
+            />
+            {isClient ? <p className="mt-1 text-xs text-[var(--text-muted)]">This is the client's login email and cannot be changed here.</p> : null}
+            <KeyboardHint id="hint-edit-lead-email" hint="Press Enter to go to next field" />
+          </div>
+          <div>
+            <label className="mb-1 block text-sm font-semibold text-[var(--text-primary)]">Address / Location</label>
+            <input
+              ref={locationRef}
+              type="text"
+              enterKeyHint={isReferenceLead ? "done" : "next"}
+              value={form.location}
+              onChange={(e) => setField("location", e.target.value)}
+              onKeyDown={focusNext(isReferenceLead ? submitRef : sourceRef)}
+              placeholder="Optional · city or address"
+              className={`peer ${inputClass}`}
+            />
+            <KeyboardHint id="hint-edit-lead-location" hint="Press Enter to go to next field" />
+          </div>
         </div>
 
         <div>
