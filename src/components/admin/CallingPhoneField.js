@@ -3,27 +3,20 @@ import { Link } from "react-router-dom";
 import { AlertCircle, ExternalLink, Loader2, X } from "lucide-react";
 import SummaryApi from "../../common";
 import { adminReturnState } from "../../helpers/adminReturnNavigation";
+import { normalizeLeadPhone10 } from "../../helpers/leadPhone";
 
-export function sanitizePhone10(raw) {
-  let digits = String(raw || "").replace(/\D/g, "");
-  if (digits.length === 12 && digits.startsWith("91")) digits = digits.slice(2);
-  else if (digits.length === 11 && digits.startsWith("0")) digits = digits.slice(1);
-  return digits.slice(0, 10);
-}
+export const sanitizePhone10 = normalizeLeadPhone10;
 
 /**
- * True only once the user has typed at least a full 10-digit number.
+ * True only once the user has typed an exact 10-digit number (ignoring leading zeros & separators).
  */
 export function isCheckablePhone(raw) {
-  const digits = sanitizePhone10(raw);
-  return digits.length === 10;
+  return normalizeLeadPhone10(raw).length === 10;
 }
 
 export function normalizeClientPhoneDigits(raw) {
-  const digits = String(raw || "").replace(/\D/g, "");
+  const digits = normalizeLeadPhone10(raw);
   if (/^[6-9]\d{9}$/.test(digits)) return `91${digits}`;
-  if (/^0[6-9]\d{9}$/.test(digits)) return `91${digits.slice(1)}`;
-  if (/^91[6-9]\d{9}$/.test(digits)) return digits;
   return digits;
 }
 
@@ -36,19 +29,30 @@ const CallingPhoneField = React.forwardRef(({
   onChange,
   onConflictChange,
   onKeyDown,
+  onBlur,
   excludeEntryId = null,
   placeholder = "10-digit phone",
+  fieldLabel = "Phone number",
   className = "",
   compact = false,
   excel = false,
   autoFocus = false,
+  initialTouched = false,
   returnTo = "/admin-panel/calling-sheet",
 }, ref) => {
   const [checking, setChecking] = useState(false);
   const [conflict, setConflict] = useState(null);
+  const [touched, setTouched] = useState(initialTouched);
   const latestChecked = useRef("");
   const localRef = useRef(null);
   const inputRef = ref || localRef;
+
+  const digits = normalizeLeadPhone10(value);
+  const lengthError = digits.length > 10
+    ? `${fieldLabel} cannot be more than 10 digits`
+    : (touched && digits.length > 0 && digits.length < 10)
+      ? `${fieldLabel} must be 10 digits`
+      : "";
 
   const updateConflict = (next) => {
     setConflict(next);
@@ -56,8 +60,8 @@ const CallingPhoneField = React.forwardRef(({
   };
 
   useEffect(() => {
-    const trimmed = String(value || "").trim();
-    if (!isCheckablePhone(trimmed)) {
+    const trimmed = normalizeLeadPhone10(value);
+    if (trimmed.length !== 10) {
       latestChecked.current = "";
       setChecking(false);
       updateConflict(null);
@@ -94,12 +98,14 @@ const CallingPhoneField = React.forwardRef(({
   }, [value, excludeEntryId]);
 
   const handleClear = () => {
+    setTouched(false);
     onChange("");
     updateConflict(null);
     inputRef.current?.focus();
   };
 
   const isDuplicate = Boolean(conflict);
+  const hasError = isDuplicate || Boolean(lengthError);
 
   return (
     <div className="w-full">
@@ -108,13 +114,20 @@ const CallingPhoneField = React.forwardRef(({
           ref={inputRef}
           type="tel"
           inputMode="numeric"
-          maxLength={10}
           autoFocus={autoFocus}
           value={value}
-          onChange={(e) => onChange(sanitizePhone10(e.target.value))}
+          onChange={(e) => {
+            const cleaned = normalizeLeadPhone10(e.target.value);
+            if (cleaned.length >= 10) setTouched(true);
+            onChange(cleaned);
+          }}
+          onBlur={(e) => {
+            if (digits.length > 0) setTouched(true);
+            onBlur?.(e);
+          }}
           onKeyDown={onKeyDown}
           placeholder={placeholder}
-          aria-invalid={isDuplicate}
+          aria-invalid={hasError}
           className={[
             "w-full outline-none transition placeholder:text-[var(--text-muted)]",
             excel
@@ -122,7 +135,7 @@ const CallingPhoneField = React.forwardRef(({
               : compact
                 ? "rounded-xl border px-3 py-2 pr-8 text-xs sm:text-sm"
                 : "rounded-2xl border px-4 py-2.5 pr-9 text-sm",
-            isDuplicate
+            hasError
               ? excel
                 ? "bg-red-500/15 text-[var(--text-primary)] ring-2 ring-inset ring-red-500"
                 : "border-red-500 bg-red-500/10 text-[var(--text-primary)] ring-2 ring-red-500/25 focus:border-red-500"
@@ -137,15 +150,16 @@ const CallingPhoneField = React.forwardRef(({
             size={15}
             className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 animate-spin text-[var(--text-muted)]"
           />
-        ) : (isDuplicate || value) ? (
+        ) : (hasError || value) ? (
           <button
             type="button"
+            onMouseDown={(e) => e.preventDefault()}
             onClick={handleClear}
             title="Clear number"
             aria-label="Clear phone number"
             className={[
               "absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-1 transition",
-              isDuplicate
+              hasError
                 ? "bg-red-500/20 text-red-500 hover:bg-red-500/30"
                 : "text-[var(--text-muted)] hover:bg-[var(--glass-bg-hover)] hover:text-[var(--text-primary)]",
             ].join(" ")}
@@ -154,6 +168,12 @@ const CallingPhoneField = React.forwardRef(({
           </button>
         ) : null}
       </div>
+
+      {lengthError && !isDuplicate ? (
+        <p className={`${excel ? "px-2 pb-1" : "mt-1"} text-[11px] font-medium text-red-400`}>
+          {lengthError}
+        </p>
+      ) : null}
 
       {isDuplicate ? (
         <div className={`${excel ? "mx-1.5 mb-1.5 rounded-lg" : "mt-1.5 rounded-xl"} flex flex-wrap items-center justify-between gap-1.5 border border-red-500/40 bg-red-500/10 px-2.5 py-1 text-[11px] text-red-400`}>

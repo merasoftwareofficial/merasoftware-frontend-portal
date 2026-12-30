@@ -342,17 +342,6 @@ const LeadRemarksModal = ({
               </div>
             ) : null}
 
-            {lead?.notes ? (
-              <div className="rounded-2xl border border-[var(--glass-border)] bg-[var(--glass-bg-subtle)] p-4">
-                <h4 className="text-xs font-bold uppercase tracking-wide text-[var(--text-secondary)]">
-                  Initial notes
-                </h4>
-                <p className="mt-2 whitespace-pre-wrap text-sm text-[var(--text-primary)]">
-                  {lead.notes}
-                </p>
-              </div>
-            ) : null}
-
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <h4 className="text-xs font-bold uppercase tracking-wide text-[var(--text-secondary)]">

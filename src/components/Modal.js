@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import Surface from './Surface';
+import { useBackToClose } from '../hooks/useBackToClose';
 
 /**
  * The portal's dialog.
@@ -61,6 +62,8 @@ const Modal = ({
   children,
   className = '',
 }) => {
+  useBackToClose(Boolean(open && onClose), onClose);
+
   // Escape-to-close and a background scroll lock. Neither existed on any of the
   // portal's dialogs, so both are handled once here instead of 17 times.
   useEffect(() => {

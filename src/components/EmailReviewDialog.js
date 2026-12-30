@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { toast } from 'sonner';
 import { emailApi, registerEmailReview } from '../helpers/emailReview';
+import { useBackToClose } from '../hooks/useBackToClose';
 import EmailEditor, { docHasContent, EmailPreview, plainDoc } from './EmailEditor';
 import './EmailReviewDialog.css';
 
@@ -29,6 +30,8 @@ export default function EmailReviewDialog() {
   const [showPreview, setShowPreview] = useState(false);
   const resolver = useRef(null);
   const dialogRef = useRef(null);
+  const finishRef = useRef(null);
+  useBackToClose(Boolean(draft) && !preparing && !busy, () => finishRef.current?.());
   const load = useCallback(value => {
     setTemplateAction(''); setDirty(false); setPendingChoice(null); setShowDetails(false); setShowPreview(false);
     setSubject(value.templatePreviewSubject || value.subject); setSubjectDoc(value.templateSubjectDoc); setReviewDoc(value.templateDoc ?? value.doc ?? plainDoc(value.text));
@@ -171,6 +174,7 @@ export default function EmailReviewDialog() {
     resolver.current?.(decision); resolver.current = null;
     dialogRef.current?.close(); setDraft(null);
   };
+  finishRef.current = () => { if (!busy) void finish('skip'); };
   if (!draft) return preparing ? createPortal(
     <dialog ref={dialogRef} aria-label="Preparing message" aria-busy="true" onCancel={event => event.preventDefault()} className="w-[min(680px,95vw)] rounded-2xl p-6 shadow-xl backdrop:bg-black/50">
       <h2 className="text-xl font-bold">Send message</h2><p role="status" className="my-3">Preparing your message…</p>

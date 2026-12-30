@@ -888,12 +888,6 @@ const AdminLeadDetailPage = () => {
                   </p>
                 </div>
               ) : null}
-              {lead?.notes ? (
-                <div className="mt-4 border-t border-[var(--glass-border)] pt-4">
-                  <h4 className="text-xs font-bold uppercase tracking-wide text-[var(--text-secondary)]">Notes</h4>
-                  <p className="mt-2 whitespace-pre-wrap text-sm text-[var(--text-primary)]">{lead.notes}</p>
-                </div>
-              ) : null}
               {isConverted ? (
                 <div className="mt-4 border-t border-[var(--glass-border)] pt-4">
                   {lead.clientAvailable !== false ? (

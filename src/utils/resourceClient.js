@@ -1,4 +1,5 @@
 import { createPendingReads } from './pendingReads';
+import { syncLeadCategoryConfig } from '../helpers/leadStatuses';
 
 const reads = createPendingReads();
 let scope = 'anonymous';
@@ -25,6 +26,7 @@ export function readResource(url, { signal, method = 'GET', headers, ...options 
     const response = await fetch(url, { credentials: 'include', ...options, method: 'GET', headers, signal: transportSignal });
     const result = await response.json().catch(() => ({}));
     if (!response.ok || !result.success) throw Object.assign(new Error(result.message || `Could not load data (${response.status})`), { status: response.status });
+    if (result.categoryConfig) syncLeadCategoryConfig(result.categoryConfig);
     return result.data;
   }, { signal });
 }

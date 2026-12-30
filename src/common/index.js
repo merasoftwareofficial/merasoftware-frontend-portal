@@ -808,13 +808,13 @@ const SummaryApi = {
         url: `${backendDomain}/api/admin/calling-sheet`,
         method: "post"
     },
-    callingSheetBulkCreate: {
-        url: `${backendDomain}/api/admin/calling-sheet/bulk`,
-        method: "post"
+    callingSheetBulkDelete: {
+        url: `${backendDomain}/api/admin/calling-sheet/bulk-delete`,
+        method: "POST"
     },
     callingSheetUpdate: {
         url: `${backendDomain}/api/admin/calling-sheet`,
-        method: "patch"
+        method: "PATCH"
     },
     callingSheetDelete: {
         url: `${backendDomain}/api/admin/calling-sheet`,

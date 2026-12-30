@@ -24,7 +24,7 @@ const KeyboardHint = ({ id, hint, className = '' }) => (
   <span
     aria-hidden="true"
     className={[
-      'pointer-events-none relative block h-0 opacity-0 transition-opacity duration-150',
+      'pointer-events-none relative hidden h-0 opacity-0 transition-opacity duration-150 sm:block',
       'peer-focus:opacity-100 peer-focus-within:opacity-100',
       className,
     ].filter(Boolean).join(' ')}

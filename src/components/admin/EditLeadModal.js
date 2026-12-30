@@ -32,7 +32,6 @@ const EditLeadModal = ({ lead, forConvert = false, onClose, onSaved }) => {
     altPhone: lead?.altPhone || "",
     email: account?.email || lead?.email || "",
     source: lead?.source || "",
-    notes: lead?.notes || "",
   });
   const [saving, setSaving] = useState(false);
 
@@ -42,7 +41,6 @@ const EditLeadModal = ({ lead, forConvert = false, onClose, onSaved }) => {
   const altPhoneRef = useRef(null);
   const emailRef = useRef(null);
   const sourceRef = useRef(null);
-  const notesRef = useRef(null);
   const submitRef = useRef(null);
 
   const isReferenceLead = lead?.source === REFERENCE_SOURCE || Boolean(lead?.referredByUserId);
@@ -83,8 +81,8 @@ const EditLeadModal = ({ lead, forConvert = false, onClose, onSaved }) => {
     event.preventDefault();
 
     const email = form.email.trim();
-    if (!form.name.trim()) {
-      toast.error("Please provide lead name");
+    if ((forConvert || isClient) && !form.name.trim()) {
+      toast.error("Please provide name");
       return;
     }
     if (!form.phone.trim()) {
@@ -109,7 +107,6 @@ const EditLeadModal = ({ lead, forConvert = false, onClose, onSaved }) => {
       formData.append("phone", form.phone);
       formData.append("altPhone", form.altPhone);
       formData.append("email", email);
-      formData.append("notes", form.notes);
       if (!isReferenceLead) {
         formData.append("source", form.source);
       }
@@ -141,24 +138,45 @@ const EditLeadModal = ({ lead, forConvert = false, onClose, onSaved }) => {
       onClose={closeIfIdle}
       title={isClient ? "Edit Client Details" : "Edit Lead"}
       size="md"
+      footer={(
+        <div className="flex justify-end gap-2 sm:gap-3">
+          <GlassButton size="md" onClick={closeIfIdle} disabled={saving} className="flex-1 disabled:opacity-60 sm:flex-none">
+            Cancel
+          </GlassButton>
+          <GlassButton
+            ref={submitRef}
+            variant="primary"
+            size="md"
+            type="submit"
+            form="edit-lead-form"
+            disabled={saving}
+            className="flex-1 disabled:opacity-60 sm:flex-none"
+          >
+            {saving ? "Saving..." : forConvert ? "Save & Continue" : "Save Changes"}
+          </GlassButton>
+        </div>
+      )}
     >
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form id="edit-lead-form" onSubmit={handleSubmit} className="space-y-3 sm:space-y-4">
         {forConvert ? (
           <p className="rounded-2xl border border-[var(--badge-pending-border)] bg-[var(--badge-pending-bg)] px-4 py-3 text-sm text-[var(--badge-pending-fg)]">
             A client account needs a confirmed name, a phone and an email. Check them to continue converting this lead.
           </p>
         ) : null}
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
           <div>
-            <label className="mb-1 block text-sm font-semibold text-[var(--text-primary)]">Name<span className="text-red-500"> *</span></label>
+            <label className="mb-1 block text-sm font-semibold text-[var(--text-primary)]">
+              Name{(forConvert || isClient) ? <span className="text-red-500"> *</span> : null}
+            </label>
             <input
               ref={nameRef}
               type="text"
+              enterKeyHint="next"
               value={form.name}
               onChange={(e) => setField("name", e.target.value)}
               onKeyDown={focusNext(businessRef)}
-              placeholder="Lead full name"
+              placeholder={(forConvert || isClient) ? "Full name" : "Optional"}
               className={`peer ${inputClass}`}
             />
             {nameFromWhatsapp ? <p className="mt-1 text-xs font-medium text-[var(--badge-pending-fg)]">Taken from WhatsApp. Check it; saving confirms it.</p> : null}
@@ -169,6 +187,7 @@ const EditLeadModal = ({ lead, forConvert = false, onClose, onSaved }) => {
             <input
               ref={businessRef}
               type="text"
+              enterKeyHint="next"
               value={form.businessName}
               onChange={(e) => setField("businessName", e.target.value)}
               onKeyDown={focusNext(phoneRef)}
@@ -179,12 +198,14 @@ const EditLeadModal = ({ lead, forConvert = false, onClose, onSaved }) => {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
           <div>
             <label className="mb-1 block text-sm font-semibold text-[var(--text-primary)]">Phone<span className="text-red-500"> *</span></label>
             <input
               ref={phoneRef}
-              type="text"
+              type="tel"
+              inputMode="tel"
+              enterKeyHint="next"
               value={form.phone}
               onChange={(e) => setField("phone", e.target.value)}
               onKeyDown={focusNext(altPhoneRef)}
@@ -197,10 +218,12 @@ const EditLeadModal = ({ lead, forConvert = false, onClose, onSaved }) => {
             <label className="mb-1 block text-sm font-semibold text-[var(--text-primary)]">Alternate number</label>
             <input
               ref={altPhoneRef}
-              type="text"
+              type="tel"
+              inputMode="tel"
+              enterKeyHint="next"
               value={form.altPhone}
               onChange={(e) => setField("altPhone", e.target.value)}
-              onKeyDown={focusNext(isClient ? (isReferenceLead ? notesRef : sourceRef) : emailRef)}
+              onKeyDown={focusNext(isClient ? (isReferenceLead ? submitRef : sourceRef) : emailRef)}
               placeholder="Optional"
               className={`peer ${inputClass}`}
             />
@@ -216,9 +239,10 @@ const EditLeadModal = ({ lead, forConvert = false, onClose, onSaved }) => {
           <input
             ref={emailRef}
             type="email"
+            enterKeyHint={isReferenceLead ? "done" : "next"}
             value={form.email}
             onChange={(e) => setField("email", e.target.value)}
-            onKeyDown={focusNext(isReferenceLead ? notesRef : sourceRef)}
+            onKeyDown={focusNext(isReferenceLead ? submitRef : sourceRef)}
             placeholder="Email address"
             readOnly={isClient}
             className={`peer ${inputClass} ${isClient ? "cursor-not-allowed opacity-70" : ""}`}
@@ -245,40 +269,11 @@ const EditLeadModal = ({ lead, forConvert = false, onClose, onSaved }) => {
                 onChange={(value) => setField("source", value)}
                 options={sourceChoices.map((option) => ({ value: option, label: option }))}
                 placeholder="Select source"
-                onConfirm={() => notesRef.current?.focus()}
+                onConfirm={() => submitRef.current?.focus()}
               />
               <KeyboardHint id="hint-edit-lead-source" hint="Press ↓ or Enter to open · ↑↓ to move · Enter to select" />
             </>
           )}
-        </div>
-
-        <div>
-          <label className="mb-1 block text-sm font-semibold text-[var(--text-primary)]">Notes</label>
-          <textarea
-            ref={notesRef}
-            value={form.notes}
-            onChange={(e) => setField("notes", e.target.value)}
-            onKeyDown={focusNext(submitRef)}
-            placeholder="Any context about this lead"
-            rows={3}
-            className={inputClass}
-          />
-        </div>
-
-        <div className="flex justify-end gap-3 pt-2">
-          <GlassButton size="md" onClick={closeIfIdle} disabled={saving} className="disabled:opacity-60">
-            Cancel
-          </GlassButton>
-          <GlassButton
-            ref={submitRef}
-            variant="primary"
-            size="md"
-            type="submit"
-            disabled={saving}
-            className="disabled:opacity-60"
-          >
-            {saving ? "Saving..." : forConvert ? "Save & Continue" : "Save Changes"}
-          </GlassButton>
         </div>
       </form>
     </Modal>

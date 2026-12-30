@@ -7,9 +7,13 @@ import GlassButton from "../GlassButton";
 import KeyboardSelect from "../KeyboardSelect";
 import KeyboardHint from "../KeyboardHint";
 import leadSourceOptions from "../../helpers/leadSourceOptions";
+import { DEFAULT_LEAD_STATUS, leadStatusOptions } from "../../helpers/leadStatuses";
+import { normalizeLeadPhone10, validateLeadPhone10 } from "../../helpers/leadPhone";
 import isAccountEmail from "../../helpers/accountEmail";
 import { whatsappChatHref } from "../../helpers/whatsappChat";
 import { emailApi, reviewEmail } from "../../helpers/emailReview";
+
+const CREATE_LEAD_FORM_ID = "create-lead-form";
 
 const emptyLeadForm = {
   name: "",
@@ -17,6 +21,7 @@ const emptyLeadForm = {
   phone: "",
   altPhone: "",
   email: "",
+  status: DEFAULT_LEAD_STATUS,
   source: "",
   notes: "",
   referredByUserId: "",
@@ -53,6 +58,7 @@ const CreateLeadModal = ({
   const phoneFieldRef = useRef(null);
   const altPhoneFieldRef = useRef(null);
   const emailFieldRef = useRef(null);
+  const statusFieldRef = useRef(null);
   const sourceFieldRef = useRef(null);
   const referenceFieldRef = useRef(null);
   const notesFieldRef = useRef(null);
@@ -189,14 +195,16 @@ const CreateLeadModal = ({
   const handleSubmit = async (event) => {
     event.preventDefault();
 
-    if (!form.name.trim()) {
-      toast.error("Please provide lead name");
-      nameFieldRef.current?.focus();
+    const phoneError = validateLeadPhone10(form.phone, "Phone number", true);
+    if (phoneError) {
+      toast.error(phoneError);
+      phoneFieldRef.current?.focus();
       return;
     }
-    if (!form.phone.trim()) {
-      toast.error("Please provide a phone number");
-      phoneFieldRef.current?.focus();
+    const altPhoneError = validateLeadPhone10(form.altPhone, "Alternate number", false);
+    if (altPhoneError) {
+      toast.error(altPhoneError);
+      altPhoneFieldRef.current?.focus();
       return;
     }
     if (form.email.trim() && !isAccountEmail(form.email.trim())) {
@@ -205,17 +213,22 @@ const CreateLeadModal = ({
       return;
     }
 
+    const cleanPhone = normalizeLeadPhone10(form.phone);
+    const cleanAltPhone = form.altPhone.trim() ? normalizeLeadPhone10(form.altPhone) : "";
+    const cleanName = form.name.trim();
+    const cleanBusinessName = form.businessName.trim();
+
     try {
       setSaving(true);
       let emailReview = { choice: "skip" };
-      if (form.email.trim() || form.phone.trim()) {
+      if (form.email.trim() || cleanPhone) {
         const preview = await emailApi("/lead-preview", {
           method: "POST",
           body: JSON.stringify({
-            name: form.name.trim(),
+            name: cleanName || cleanBusinessName || "",
             email: form.email.trim(),
-            phone: form.phone.trim(),
-            altPhone: form.altPhone.trim(),
+            phone: cleanPhone,
+            altPhone: cleanAltPhone,
           }),
         });
         if (preview) {
@@ -232,6 +245,11 @@ const CreateLeadModal = ({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...form,
+          name: cleanName,
+          businessName: cleanBusinessName,
+          phone: cleanPhone,
+          altPhone: cleanAltPhone,
+          status: form.status || DEFAULT_LEAD_STATUS,
           ...(callingEntryId ? { callingEntryId } : {}),
           emailReview,
         }),
@@ -273,23 +291,52 @@ const CreateLeadModal = ({
 
   if (!open) return null;
 
-  return (
-    <Modal open onClose={closeModal} title={title} size="md">
-      {headerSlot ? <div className="mb-4">{headerSlot}</div> : null}
+  const categoryChoices = leadStatusOptions(form.status);
 
-      <form onSubmit={handleSubmit} className="space-y-4">
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+  return (
+    <Modal
+      open
+      onClose={closeModal}
+      title={title}
+      size="md"
+      footer={(
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>{secondaryAction}</div>
+          <div className="flex flex-1 items-center justify-end gap-2 sm:flex-none">
+            <GlassButton size="md" onClick={closeModal} disabled={saving} className="flex-1 sm:flex-none">
+              Cancel
+            </GlassButton>
+            <GlassButton
+              ref={submitButtonRef}
+              variant="primary"
+              size="md"
+              type="submit"
+              form={CREATE_LEAD_FORM_ID}
+              disabled={saving}
+              className="flex-1 disabled:opacity-60 sm:flex-none"
+            >
+              {saving ? "Saving..." : submitLabel}
+            </GlassButton>
+          </div>
+        </div>
+      )}
+    >
+      {headerSlot ? <div className="mb-3 sm:mb-4">{headerSlot}</div> : null}
+
+      <form id={CREATE_LEAD_FORM_ID} onSubmit={handleSubmit} className="space-y-3 pb-1 sm:space-y-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
           <div>
             <label className="mb-1 block text-sm font-semibold text-[var(--text-primary)]">
-              Name<span className="text-red-500"> *</span>
+              Name
             </label>
             <input
               ref={nameFieldRef}
               type="text"
+              enterKeyHint="next"
               value={form.name}
               onChange={(e) => handleFormChange("name", e.target.value)}
               onKeyDown={focusNextField(businessFieldRef)}
-              placeholder="Lead full name"
+              placeholder="Optional"
               className={inputClass}
             />
             <KeyboardHint id="hint-lead-name" hint="Press Enter to go to next field" />
@@ -299,6 +346,7 @@ const CreateLeadModal = ({
             <input
               ref={businessFieldRef}
               type="text"
+              enterKeyHint="next"
               value={form.businessName}
               onChange={(e) => handleFormChange("businessName", e.target.value)}
               onKeyDown={focusNextField(phoneFieldRef)}
@@ -309,18 +357,20 @@ const CreateLeadModal = ({
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
           <div>
             <label className="mb-1 block text-sm font-semibold text-[var(--text-primary)]">
               Phone<span className="text-red-500"> *</span>
             </label>
             <input
               ref={phoneFieldRef}
-              type="text"
+              type="tel"
+              inputMode="tel"
+              enterKeyHint="next"
               value={form.phone}
               onChange={(e) => handleFormChange("phone", e.target.value)}
               onKeyDown={focusNextField(altPhoneFieldRef)}
-              placeholder="Phone number"
+              placeholder="10-digit phone number"
               className={inputClass}
             />
             <KeyboardHint id="hint-lead-phone" hint="Press Enter to go to next field" />
@@ -329,7 +379,9 @@ const CreateLeadModal = ({
             <label className="mb-1 block text-sm font-semibold text-[var(--text-primary)]">Alternate number</label>
             <input
               ref={altPhoneFieldRef}
-              type="text"
+              type="tel"
+              inputMode="tel"
+              enterKeyHint="next"
               value={form.altPhone}
               onChange={(e) => handleFormChange("altPhone", e.target.value)}
               onKeyDown={focusNextField(emailFieldRef)}
@@ -350,34 +402,46 @@ const CreateLeadModal = ({
           <input
             ref={emailFieldRef}
             type="email"
+            enterKeyHint="next"
             value={form.email}
             onChange={(e) => handleFormChange("email", e.target.value)}
             onKeyDown={(event) => {
               if (event.key !== "Enter") return;
               event.preventDefault();
-              sourceFieldRef.current?.focus();
+              statusFieldRef.current?.focus();
             }}
-            placeholder="Email address"
+            placeholder="Optional · needed later to convert to client"
             className={inputClass}
           />
           <KeyboardHint id="hint-lead-email" hint="Press Enter to go to next field" />
         </div>
 
-        <p className="text-xs text-[var(--text-muted)]">
-          Phone is required. Email is needed later to convert this lead into a client.
-        </p>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
+          <div>
+            <label className="mb-1 block text-sm font-semibold text-[var(--text-primary)]">Stage</label>
+            <KeyboardSelect
+              ref={statusFieldRef}
+              value={form.status}
+              onChange={(value) => handleFormChange("status", value)}
+              options={categoryChoices}
+              placeholder="Select stage"
+              onConfirm={() => sourceFieldRef.current?.focus()}
+            />
+            <KeyboardHint id="hint-lead-status" hint="Press ↓ or Enter to open · ↑↓ to move · Enter to select" />
+          </div>
 
-        <div>
-          <label className="mb-1 block text-sm font-semibold text-[var(--text-primary)]">Source</label>
-          <KeyboardSelect
-            ref={sourceFieldRef}
-            value={form.source}
-            onChange={(value) => handleFormChange("source", value)}
-            options={leadSourceOptions.map((option) => ({ value: option, label: option }))}
-            placeholder="Select source"
-            onConfirm={focusAfterSource}
-          />
-          <KeyboardHint id="hint-lead-source" hint="Press ↓ or Enter to open · ↑↓ to move · Enter to select" />
+          <div>
+            <label className="mb-1 block text-sm font-semibold text-[var(--text-primary)]">Source</label>
+            <KeyboardSelect
+              ref={sourceFieldRef}
+              value={form.source}
+              onChange={(value) => handleFormChange("source", value)}
+              options={leadSourceOptions.map((option) => ({ value: option, label: option }))}
+              placeholder="Select source"
+              onConfirm={focusAfterSource}
+            />
+            <KeyboardHint id="hint-lead-source" hint="Press ↓ or Enter to open · ↑↓ to move · Enter to select" />
+          </div>
         </div>
 
         {form.source === "Reference" && (
@@ -403,6 +467,7 @@ const CreateLeadModal = ({
                 <input
                   ref={referenceFieldRef}
                   type="text"
+                  enterKeyHint="next"
                   value={referenceQuery}
                   onChange={(e) => {
                     setReferenceQuery(e.target.value);
@@ -432,7 +497,7 @@ const CreateLeadModal = ({
                   </div>
                 )}
                 <p className="mt-1 text-xs text-[var(--text-muted)]">
-                  No match? The name you type in Notes will be saved as plain text instead.
+                  No match? The name you type in Follow-up note will be saved as plain text instead.
                 </p>
               </div>
             )}
@@ -440,35 +505,17 @@ const CreateLeadModal = ({
         )}
 
         <div>
-          <label className="mb-1 block text-sm font-semibold text-[var(--text-primary)]">Notes</label>
+          <label className="mb-1 block text-sm font-semibold text-[var(--text-primary)]">First follow-up note</label>
           <textarea
             ref={notesFieldRef}
+            enterKeyHint="done"
             value={form.notes}
             onChange={(e) => handleFormChange("notes", e.target.value)}
             onKeyDown={focusNextOnEnter(submitButtonRef)}
-            placeholder="Any context about this lead"
-            rows={3}
+            placeholder="Saved as the first follow-up (optional)"
+            rows={2}
             className="w-full rounded-2xl border border-[var(--glass-border)] bg-[var(--glass-bg)] px-4 py-2.5 text-sm text-[var(--text-primary)] outline-none transition placeholder:text-[var(--text-muted)] focus:border-[var(--glass-border-strong)] focus:bg-[var(--glass-bg-strong)]"
           />
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
-          <div>{secondaryAction}</div>
-          <div className="flex items-center gap-2">
-            <GlassButton size="md" onClick={closeModal} disabled={saving}>
-              Cancel
-            </GlassButton>
-            <GlassButton
-              ref={submitButtonRef}
-              variant="primary"
-              size="md"
-              type="submit"
-              disabled={saving}
-              className="disabled:opacity-60"
-            >
-              {saving ? "Saving..." : submitLabel}
-            </GlassButton>
-          </div>
         </div>
       </form>
     </Modal>

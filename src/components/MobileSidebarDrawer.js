@@ -1,10 +1,12 @@
 import React, { useEffect } from 'react';
 import { X } from 'lucide-react';
+import { useBackToClose } from '../hooks/useBackToClose';
 
 // `themed` is opt-in: the customer portal passes it, the admin panel does not
 // and so keeps its original fixed-dark drawer.
 const MobileSidebarDrawer = ({ isOpen, onClose, themed = false, children }) => {
   const c = (adminClass, themedClass) => (themed ? themedClass : adminClass);
+  useBackToClose(Boolean(isOpen && onClose), onClose);
   useEffect(() => {
     if (!isOpen) return;
     document.body.style.overflow = 'hidden';
