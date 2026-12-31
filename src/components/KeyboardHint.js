@@ -24,14 +24,14 @@ const KeyboardHint = ({ id, hint, className = '' }) => (
   <span
     aria-hidden="true"
     className={[
-      'pointer-events-none relative hidden h-0 opacity-0 transition-opacity duration-150 sm:block',
-      'peer-focus:opacity-100 peer-focus-within:opacity-100',
+      'pointer-events-none invisible relative hidden h-0 opacity-0 transition-opacity duration-150 sm:block',
+      'peer-focus:visible peer-focus:opacity-100 peer-focus-within:visible peer-focus-within:opacity-100',
       className,
     ].filter(Boolean).join(' ')}
   >
     <span
       id={id}
-      className="absolute left-0 top-0 mt-1.5 flex w-max items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700"
+      className="absolute left-0 top-0 mt-1.5 flex w-max max-w-full items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700"
     >
       <Keyboard size={12} className="shrink-0" />
       {hint}

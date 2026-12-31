@@ -5,6 +5,7 @@ export const OFFER_SUBSCRIPTION = "OfferSubscription";
 export const DEFAULT_LEAD_STATUS = "Contacted";
 export const DEFAULT_CLIENT_CATEGORY = "Contacted";
 export const DEFAULT_CLIENT_BEHAVIOUR = DEFAULT_CLIENT_CATEGORY;
+export const NEW_LEAD_WELCOME_STATUSES = [DEFAULT_LEAD_STATUS, OFFER_SUBSCRIPTION];
 
 const CATEGORY_DISPLAY = {
   Inquiry: { label: "Inquiry", style: "bg-violet-100 text-violet-800 border-violet-200", outline: "border-violet-500", tone: "pending" },
@@ -12,13 +13,13 @@ const CATEGORY_DISPLAY = {
   Reservation: { label: "Reservation", style: "bg-indigo-100 text-indigo-800 border-indigo-200", outline: "border-indigo-500", tone: "pending" },
   OfferSubscription: { label: "Subscribed", style: "bg-teal-100 text-teal-800 border-teal-200", outline: "border-teal-500", tone: "pending" },
   NoAnswer: { label: "No Answer", style: "bg-orange-100 text-orange-800 border-orange-200", outline: "border-orange-500", tone: "pending" },
-  Unreachable: { label: "Unreachable", style: "bg-slate-100 text-slate-700 border-slate-200", outline: "border-slate-500", tone: "pending" },
+  Unreachable: { label: "Unavailable", style: "bg-slate-100 text-slate-700 border-slate-200", outline: "border-slate-500", tone: "pending" },
   NotNow: { label: "Not Now", style: "bg-amber-100 text-amber-800 border-amber-200", outline: "border-amber-500", tone: "pending" },
   NotInterested: { label: "Not Interested", style: "bg-stone-200 text-stone-700 border-stone-300", outline: "border-stone-500", tone: "neutral" },
   Negative: { label: "Negative", style: "bg-red-100 text-red-800 border-red-200", outline: "border-red-500", tone: "error" },
   Unsubscribed: { label: "Unsubscribed", style: "bg-zinc-200 text-zinc-700 border-zinc-300", outline: "border-zinc-400", tone: "neutral" },
   Dead: { label: "Dead", style: "bg-slate-200 text-slate-700 border-slate-300", outline: "border-slate-500", tone: "neutral" },
-  Wrong: { label: "Wrong", style: "bg-zinc-200 text-zinc-700 border-zinc-300", outline: "border-zinc-400", tone: "neutral" },
+  Wrong: { label: "Mismatched", style: "bg-zinc-200 text-zinc-700 border-zinc-300", outline: "border-zinc-400", tone: "neutral" },
   // Per-offer purchase stage & historical timeline badges
   Won: { label: "Matured", style: "bg-emerald-100 text-emerald-800 border-emerald-200", outline: "border-emerald-500", tone: "success" },
   [PROPOSAL_SENT]: { label: PROPOSAL_SENT, style: "bg-amber-100 text-amber-800 border-amber-200", outline: "border-amber-500", tone: "pending" },
@@ -96,12 +97,12 @@ export const getLeadCategoryList = () => {
     { value: "Reservation", label: "Reservation", systemOnly: true, leadOnly: true },
     { value: "OfferSubscription", label: "Offer Subscription", systemOnly: false, leadOnly: false },
     { value: "NoAnswer", label: "No Answer", systemOnly: false, leadOnly: true },
-    { value: "Unreachable", label: "Unreachable", systemOnly: false, leadOnly: true },
+    { value: "Unreachable", label: "Unavailable", systemOnly: false, leadOnly: true },
     { value: "NotNow", label: "Not Now", systemOnly: false, leadOnly: false },
     { value: "NotInterested", label: "Not Interested", systemOnly: false, leadOnly: true },
     { value: "Negative", label: "Negative", systemOnly: false, leadOnly: false },
     { value: "Unsubscribed", label: "Unsubscribed", systemOnly: false, leadOnly: false },
     { value: "Dead", label: "Dead", systemOnly: false, leadOnly: false },
-    { value: "Wrong", label: "Wrong", systemOnly: false, leadOnly: true },
+    { value: "Wrong", label: "Mismatched", systemOnly: false, leadOnly: true },
   ];
 };

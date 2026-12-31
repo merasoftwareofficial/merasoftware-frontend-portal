@@ -1,4 +1,5 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { ChevronDown } from "lucide-react";
 
 /**
@@ -11,6 +12,7 @@ const KeyboardSelect = React.forwardRef(
   ({ value, onChange, options, placeholder = "Select", onConfirm, className = "", disabled = false }, ref) => {
     const [isOpen, setIsOpen] = useState(false);
     const [highlightIndex, setHighlightIndex] = useState(-1);
+    const [menuStyle, setMenuStyle] = useState(null);
     const containerRef = useRef(null);
     const buttonRef = useRef(null);
     const listRef = useRef(null);
@@ -20,10 +22,47 @@ const KeyboardSelect = React.forwardRef(
     const selectedOption = options.find((option) => option.value === value) || null;
     const outlineClass = selectedOption?.outlineClassName;
 
+    const updateMenuPosition = useCallback(() => {
+      if (!buttonRef.current) return;
+      const rect = buttonRef.current.getBoundingClientRect();
+      const spaceBelow = window.innerHeight - rect.bottom - 12;
+      const spaceAbove = rect.top - 12;
+      const openUp = spaceBelow < 260 && spaceAbove > spaceBelow;
+      const maxHeight = Math.max(120, Math.min(openUp ? spaceAbove : spaceBelow, 460));
+      setMenuStyle({
+        position: "fixed",
+        left: rect.left,
+        width: rect.width,
+        maxHeight,
+        zIndex: 70,
+        ...(openUp ? { bottom: window.innerHeight - rect.top + 4 } : { top: rect.bottom + 4 }),
+      });
+    }, []);
+
+    useLayoutEffect(() => {
+      if (!isOpen) {
+        setMenuStyle(null);
+        return undefined;
+      }
+      updateMenuPosition();
+      const handleScroll = (event) => {
+        if (listRef.current && listRef.current.contains(event.target)) return;
+        updateMenuPosition();
+      };
+      window.addEventListener("resize", updateMenuPosition);
+      document.addEventListener("scroll", handleScroll, true);
+      return () => {
+        window.removeEventListener("resize", updateMenuPosition);
+        document.removeEventListener("scroll", handleScroll, true);
+      };
+    }, [isOpen, updateMenuPosition]);
+
     useEffect(() => {
       if (!isOpen) return undefined;
       const handleClickOutside = (event) => {
-        if (containerRef.current && !containerRef.current.contains(event.target)) {
+        const insideTrigger = containerRef.current && containerRef.current.contains(event.target);
+        const insideMenu = listRef.current && listRef.current.contains(event.target);
+        if (!insideTrigger && !insideMenu) {
           setIsOpen(false);
         }
       };
@@ -97,11 +136,12 @@ const KeyboardSelect = React.forwardRef(
           <ChevronDown size={16} className="text-[var(--text-muted)]" />
         </button>
 
-        {isOpen && (
+        {isOpen && menuStyle && createPortal(
           <ul
             ref={listRef}
             role="listbox"
-            className="absolute z-20 mt-1 max-h-60 w-full overflow-auto rounded-2xl border border-[var(--glass-border)] bg-[var(--menu-bg)] p-1 shadow-xl backdrop-blur-xl"
+            style={menuStyle}
+            className="overflow-y-auto rounded-2xl border border-[var(--glass-border)] bg-[var(--menu-bg)] p-1 shadow-xl backdrop-blur-xl"
           >
             {options.map((option, index) => {
               const isHighlighted = index === highlightIndex;
@@ -124,7 +164,8 @@ const KeyboardSelect = React.forwardRef(
                 </li>
               );
             })}
-          </ul>
+          </ul>,
+          document.body
         )}
       </div>
     );

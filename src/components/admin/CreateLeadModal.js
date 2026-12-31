@@ -7,7 +7,7 @@ import GlassButton from "../GlassButton";
 import KeyboardSelect from "../KeyboardSelect";
 import KeyboardHint from "../KeyboardHint";
 import leadSourceOptions from "../../helpers/leadSourceOptions";
-import { DEFAULT_LEAD_STATUS, leadStatusOptions } from "../../helpers/leadStatuses";
+import { DEFAULT_LEAD_STATUS, NEW_LEAD_WELCOME_STATUSES, leadStatusOptions } from "../../helpers/leadStatuses";
 import { normalizeLeadPhone10, validateLeadPhone10 } from "../../helpers/leadPhone";
 import isAccountEmail from "../../helpers/accountEmail";
 import { whatsappChatHref } from "../../helpers/whatsappChat";
@@ -223,8 +223,9 @@ const CreateLeadModal = ({
 
     try {
       setSaving(true);
+      const selectedStatus = form.status || DEFAULT_LEAD_STATUS;
       let emailReview = { choice: "skip" };
-      if (form.email.trim() || cleanPhone) {
+      if (NEW_LEAD_WELCOME_STATUSES.includes(selectedStatus) && (form.email.trim() || cleanPhone)) {
         const preview = await emailApi("/lead-preview", {
           method: "POST",
           body: JSON.stringify({

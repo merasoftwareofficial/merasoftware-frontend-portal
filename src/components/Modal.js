@@ -137,7 +137,7 @@ const Modal = ({
         {/* Negative margins pull the scroll area back out to the panel's edge so
             a long body scrolls edge to edge, while its own padding keeps the
             content aligned with the header above it. */}
-        <div className="-mx-5 min-h-0 flex-1 overflow-y-auto px-5 sm:-mx-7 sm:px-7">
+        <div className="-mx-5 min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-5 sm:-mx-7 sm:px-7">
           {children}
         </div>
 
