@@ -74,6 +74,16 @@ const AdminLeadDetailPage = () => {
   const [selectedOrderId, setSelectedOrderId] = useState("");
   const [customVarValues, setCustomVarValues] = useState({});
   const [msgPreviewOpen, setMsgPreviewOpen] = useState(false);
+  const [optOutSettings, setOptOutSettings] = useState({
+    trigger: "STOP",
+    whatsappText: "Reply {{trigger}} to unsubscribe from future offers.",
+    emailText: "No longer want to receive offer updates?",
+    confirmText: "You have been unsubscribed from future offer updates.",
+  });
+  const [stopModalOpen, setStopModalOpen] = useState(false);
+  const [stopDraft, setStopDraft] = useState(null);
+  const [stopBusy, setStopBusy] = useState(false);
+  const [stopError, setStopError] = useState("");
   const msgSourceModeRef = useRef(msgSourceMode);
   msgSourceModeRef.current = msgSourceMode;
 
@@ -81,15 +91,17 @@ const AdminLeadDetailPage = () => {
     let cancelled = false;
     const loadLibrary = async () => {
       try {
-        const [manRes, tplRes, remRes] = await Promise.all([
+        const [manRes, tplRes, remRes, optRes] = await Promise.all([
           fetch(`${SummaryApi.messageLibrary.url}?kind=manual_message&audience=client`, { credentials: "include" }),
           fetch(`${SummaryApi.messageLibrary.url}?kind=template&audience=client`, { credentials: "include" }),
           fetch(`${SummaryApi.messageLibrary.url}?kind=reminder&audience=client`, { credentials: "include" }),
+          fetch(SummaryApi.optOutSettings.url, { credentials: "include" }),
         ]);
-        const [manJson, tplJson, remJson] = await Promise.all([
+        const [manJson, tplJson, remJson, optJson] = await Promise.all([
           manRes.json().catch(() => null),
           tplRes.json().catch(() => null),
           remRes.json().catch(() => null),
+          optRes.json().catch(() => null),
         ]);
         if (!cancelled) {
           setSavedLibrary((curr) => ({
@@ -97,6 +109,9 @@ const AdminLeadDetailPage = () => {
             template: tplRes.ok && Array.isArray(tplJson?.data) ? tplJson.data : curr.template,
             reminder: remRes.ok && Array.isArray(remJson?.data) ? remJson.data : curr.reminder,
           }));
+          if (optRes.ok && optJson?.data) {
+            setOptOutSettings((curr) => ({ ...curr, ...optJson.data }));
+          }
         }
       } catch {
         // Keep empty list if offline
@@ -397,6 +412,13 @@ const AdminLeadDetailPage = () => {
     return tokens;
   }, [msgText, baseLeadValues]);
 
+  const stopFooterText = useMemo(() => {
+    const trigger = String(optOutSettings?.trigger || "STOP").trim() || "STOP";
+    const tpl = String(optOutSettings?.whatsappText || "").trim();
+    if (!tpl) return "";
+    return tpl.includes("{{trigger}}") ? tpl.split("{{trigger}}").join(trigger) : `${tpl} (${trigger})`;
+  }, [optOutSettings]);
+
   const previewRendered = useMemo(() => {
     const fillLine = (raw) => {
       const lines = String(raw || "").split(/\r?\n/).flatMap((line) => {
@@ -413,11 +435,47 @@ const AdminLeadDetailPage = () => {
       });
       return lines.join("\n").replace(/\n{3,}/g, "\n\n").trim();
     };
+    let renderedText = fillLine(msgText);
+    if (followUpState.includeStopFooter && stopFooterText) {
+      renderedText = renderedText ? `${renderedText}\n\n${stopFooterText}` : stopFooterText;
+    }
     return {
       subject: fillLine(msgSubject),
-      text: fillLine(msgText),
+      text: renderedText,
     };
-  }, [msgSubject, msgText, resolvedLeadValues]);
+  }, [msgSubject, msgText, resolvedLeadValues, followUpState.includeStopFooter, stopFooterText]);
+
+  const handleOpenStopModal = () => {
+    setStopDraft({ ...optOutSettings });
+    setStopError("");
+    setStopModalOpen(true);
+  };
+
+  const handleSaveStopSettings = async () => {
+    if (!stopDraft || stopBusy) return;
+    try {
+      setStopBusy(true);
+      setStopError("");
+      const res = await fetch(SummaryApi.optOutSettings.url, {
+        method: "PUT",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(stopDraft),
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.success || !json?.data) {
+        setStopError(json?.message || "Could not save stop footer settings.");
+        return;
+      }
+      setOptOutSettings((curr) => ({ ...curr, ...json.data }));
+      setStopModalOpen(false);
+      toast.success("Stop footer saved");
+    } catch {
+      setStopError("Could not save stop footer settings.");
+    } finally {
+      setStopBusy(false);
+    }
+  };
 
   const handleInlineSend = async (skipMissing = false) => {
     if (!msgText.trim()) {
@@ -443,6 +501,7 @@ const AdminLeadDetailPage = () => {
           ...(selectedClientOrder ? { orderId: selectedClientOrder.id } : {}),
           ...(Object.keys(customVarValues).length ? { customValues: customVarValues } : {}),
           ...(skipMissing ? { skipMissing: true } : {}),
+          ...(followUpState.includeStopFooter ? { includeStopFooter: true } : {}),
         }),
       });
       const result = await response.json().catch(() => null);
@@ -1224,7 +1283,7 @@ const AdminLeadDetailPage = () => {
       <Modal
         open={sendMessageModalOpen && Boolean(lead)}
         onClose={() => {
-          if (messageBusy || msgPreviewOpen) return;
+          if (messageBusy || msgPreviewOpen || stopModalOpen) return;
           setSendMessageModalOpen(false);
           setTplPromptMode("");
           setTplPromptError("");
@@ -1624,6 +1683,8 @@ const AdminLeadDetailPage = () => {
             value={followUpState}
             onChange={setFollowUpState}
             activeRule={activeFollowUp}
+            stopFooterPreview={stopFooterText}
+            onEditStopFooter={handleOpenStopModal}
             onStopActive={async () => {
               if (!activeFollowUp?.id) return;
               try {
@@ -1644,6 +1705,74 @@ const AdminLeadDetailPage = () => {
           />
         </div>
       </Modal>
+
+      {stopModalOpen && stopDraft ? (
+        <Modal
+          open={stopModalOpen}
+          onClose={() => { if (!stopBusy) setStopModalOpen(false); }}
+          eyebrow="Stop / Unsubscribe Footer"
+          title="Edit Stop Footer"
+          size="md"
+          placement="center"
+          footer={(
+            <div className="flex justify-end gap-2">
+              <GlassButton type="button" size="sm" disabled={stopBusy} onClick={() => setStopModalOpen(false)}>
+                Cancel
+              </GlassButton>
+              <GlassButton type="button" variant="primary" size="sm" disabled={stopBusy} onClick={() => void handleSaveStopSettings()}>
+                {stopBusy ? "Saving..." : "Save"}
+              </GlassButton>
+            </div>
+          )}
+        >
+          <div className="space-y-3">
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-[var(--text-secondary)]">Trigger word (no spaces)</label>
+              <input
+                type="text"
+                maxLength={40}
+                value={stopDraft.trigger || ""}
+                onChange={(e) => setStopDraft((curr) => ({ ...curr, trigger: e.target.value }))}
+                placeholder="STOP"
+                className="w-full rounded-xl border border-[var(--glass-border)] bg-[var(--glass-bg)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[var(--glass-border-strong)] focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-[var(--text-secondary)]">WhatsApp footer text (supports {"{{trigger}}"})</label>
+              <textarea
+                rows={2}
+                maxLength={300}
+                value={stopDraft.whatsappText || ""}
+                onChange={(e) => setStopDraft((curr) => ({ ...curr, whatsappText: e.target.value }))}
+                className="w-full rounded-xl border border-[var(--glass-border)] bg-[var(--glass-bg)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[var(--glass-border-strong)] focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-[var(--text-secondary)]">Email footer text</label>
+              <input
+                type="text"
+                maxLength={300}
+                value={stopDraft.emailText || ""}
+                onChange={(e) => setStopDraft((curr) => ({ ...curr, emailText: e.target.value }))}
+                className="w-full rounded-xl border border-[var(--glass-border)] bg-[var(--glass-bg)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[var(--glass-border-strong)] focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-[var(--text-secondary)]">Auto-reply confirmation text</label>
+              <textarea
+                rows={2}
+                maxLength={300}
+                value={stopDraft.confirmText || ""}
+                onChange={(e) => setStopDraft((curr) => ({ ...curr, confirmText: e.target.value }))}
+                className="w-full rounded-xl border border-[var(--glass-border)] bg-[var(--glass-bg)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[var(--glass-border-strong)] focus:outline-none"
+              />
+            </div>
+            {stopError ? (
+              <p className="text-xs font-medium text-red-400">{stopError}</p>
+            ) : null}
+          </div>
+        </Modal>
+      ) : null}
 
       {msgPreviewOpen ? (
         <Modal

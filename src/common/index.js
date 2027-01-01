@@ -914,6 +914,9 @@ const SummaryApi = {
     messageLibrary: {
         url: `${backendDomain}/api/auto-reply/action-rules/library`,
     },
+    optOutSettings: {
+        url: `${backendDomain}/api/broadcast/opt-out-settings`,
+    },
     // Client documents (agreements etc.). uploadClientDocument: admin POST to
     // /api/admin/clients/:customerId/documents (append customerId at call site).
     // myDocuments: customer GET — merged newest-first client documents + lead-stage files.

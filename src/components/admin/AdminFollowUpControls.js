@@ -134,6 +134,8 @@ export default function AdminFollowUpControls({
   orders = [],
   activeRule = null,
   onStopActive,
+  stopFooterPreview = "",
+  onEditStopFooter = null,
 }) {
   const preview = useMemo(
     () => (value.mode === "repeat" ? computeFollowUpPreview(value) : null),
@@ -350,15 +352,34 @@ export default function AdminFollowUpControls({
         </div>
       ) : null}
 
-      <label className="flex cursor-pointer items-center gap-2 border-t border-[var(--glass-border)] pt-2 text-xs font-medium text-[var(--text-primary)]">
-        <input
-          type="checkbox"
-          checked={Boolean(value.includeStopFooter)}
-          onChange={(e) => update({ includeStopFooter: e.target.checked })}
-          className="rounded border-[var(--glass-border-strong)] text-accent-text focus:ring-[var(--nav-active-bg)]"
-        />
-        <span>Include stop / unsubscribe instruction footer</span>
-      </label>
+      <div className="space-y-1.5 border-t border-[var(--glass-border)] pt-2">
+        <div className="flex items-center justify-between gap-2">
+          <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-[var(--text-primary)]">
+            <input
+              type="checkbox"
+              checked={Boolean(value.includeStopFooter)}
+              onChange={(e) => update({ includeStopFooter: e.target.checked })}
+              className="rounded border-[var(--glass-border-strong)] text-accent-text focus:ring-[var(--nav-active-bg)]"
+            />
+            <span>Include stop / unsubscribe instruction footer</span>
+          </label>
+          {onEditStopFooter ? (
+            <button
+              type="button"
+              onClick={onEditStopFooter}
+              className="shrink-0 rounded-lg border border-[var(--glass-border)] bg-[var(--glass-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--text-primary)] transition hover:bg-[var(--glass-bg-hover)]"
+            >
+              Edit
+            </button>
+          ) : null}
+        </div>
+        {Boolean(value.includeStopFooter) && stopFooterPreview ? (
+          <p className="rounded-xl border border-[var(--glass-border)] bg-[var(--glass-bg)] px-2.5 py-1.5 text-xs text-[var(--text-secondary)]">
+            <span className="font-semibold text-[var(--text-primary)]">Stop footer:</span>{" "}
+            {stopFooterPreview}
+          </p>
+        ) : null}
+      </div>
     </div>
   );
 }
