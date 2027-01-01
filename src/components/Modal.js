@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import Surface from './Surface';
 import { useBackToClose } from '../hooks/useBackToClose';
+import { acquireBodyScrollLock } from '../utils/bodyScrollLock';
 
 /**
  * The portal's dialog.
@@ -64,19 +65,21 @@ const Modal = ({
 }) => {
   useBackToClose(Boolean(open && onClose), onClose);
 
-  // Escape-to-close and a background scroll lock. Neither existed on any of the
-  // portal's dialogs, so both are handled once here instead of 17 times.
+  // Escape-to-close is decoupled from scroll-lock so inline onClose changes
+  // never re-acquire/re-release the body scroll lock on parent re-renders.
   useEffect(() => {
     if (!open || !onClose) return undefined;
     const onKey = (e) => { if (e.key === 'Escape') onClose(); };
     document.addEventListener('keydown', onKey);
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
     return () => {
       document.removeEventListener('keydown', onKey);
-      document.body.style.overflow = previous;
     };
   }, [open, onClose]);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    return acquireBodyScrollLock();
+  }, [open]);
 
   if (!open) return null;
 
