@@ -306,19 +306,19 @@ const CreateLeadModal = ({
       size="md"
       footer={(
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>{secondaryAction}</div>
-          <div className="flex flex-1 items-center justify-end gap-2 sm:flex-none">
-            <GlassButton size="md" onClick={closeModal} disabled={saving} className="flex-1 sm:flex-none">
+          <div className="shrink-0">{secondaryAction}</div>
+          <div className="flex items-center justify-end gap-2">
+            <GlassButton size="sm" onClick={closeModal} disabled={saving} className="whitespace-nowrap !rounded-xl !px-4 !py-2">
               Cancel
             </GlassButton>
             <GlassButton
               ref={submitButtonRef}
               variant="primary"
-              size="md"
+              size="sm"
               type="submit"
               form={CREATE_LEAD_FORM_ID}
               disabled={saving}
-              className="flex-1 disabled:opacity-60 sm:flex-none"
+              className="whitespace-nowrap !rounded-xl !px-4 !py-2 disabled:opacity-60"
             >
               {saving ? "Saving..." : submitLabel}
             </GlassButton>

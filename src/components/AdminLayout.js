@@ -3,6 +3,7 @@ import { useLocation } from "react-router-dom";
 import {
   BarChart3,
   IndianRupee,
+  KeyRound,
   Layers3,
   ListChecks,
   LogOut,
@@ -47,6 +48,7 @@ export const adminSidebarModules = [
   },
   { id: "trash", label: "Trash", icon: Trash2, to: "/admin-panel/trash" },
   { id: "money-management", label: "Money Management", icon: IndianRupee, to: "/admin-panel/money-management" },
+  { id: "software-licenses", label: "Software Licenses", icon: KeyRound, to: "/admin-panel/software-licenses" },
   { id: "settings", label: "Settings", icon: Settings2, to: "/admin-panel/settings" },
 ];
 

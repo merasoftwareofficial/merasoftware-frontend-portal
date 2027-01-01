@@ -581,18 +581,11 @@ const CallingSheetModal = ({
     }
   };
 
-  const startCallFlow = async (entry, { dialMobile = true } = {}) => {
+  const startCallFlow = async (entry) => {
     callOutcomeRef.current = "";
     setShowQr(false);
     setCopiedPhone(false);
     setCallTarget(entry);
-
-    if (dialMobile && isMobileBrowser()) {
-      const telHref = toTelHref(entry.phone);
-      if (telHref) {
-        window.location.href = telHref;
-      }
-    }
 
     try {
       await fetch(`${SummaryApi.callingSheetUpdate.url}/${entry._id}`, {
@@ -609,7 +602,7 @@ const CallingSheetModal = ({
   };
 
   const handleCallButtonClick = (entry) => {
-    void startCallFlow(entry, { dialMobile: true });
+    void startCallFlow(entry);
   };
 
   const clearCallInitiated = async (entryId) => {
@@ -828,49 +821,47 @@ const CallingSheetModal = ({
 
   const callHelperSlot = callTarget ? (
     <div className="rounded-2xl border border-[var(--glass-border-strong)] bg-[var(--glass-bg-subtle)] p-3.5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)]">Call This Number Using</p>
-          <p className="text-sm font-bold text-[var(--text-primary)]">
-            {callTarget.phone}
-            {callTarget.altPhone ? <span className="ml-2 text-xs font-normal text-[var(--text-secondary)]">Alt: {callTarget.altPhone}</span> : null}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-1.5">
-          {isMobileBrowser() ? (
-            <a
-              href={toTelHref(callTarget.phone)}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-700"
-            >
-              <Phone size={13} />
-              Dial Now
-            </a>
-          ) : (
-            <GlassButton size="sm" onClick={handleSendToPhone} disabled={sendingToPhone}>
-              <Smartphone size={13} />
-              {sendingToPhone ? "Sending..." : "Send to Phone"}
-            </GlassButton>
-          )}
-          <GlassButton size="sm" onClick={() => setShowQr((v) => !v)}>
-            <QrCode size={13} />
-            QR
+      <div>
+        <p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)]">Call This Number Using</p>
+        <p className="text-sm font-bold text-[var(--text-primary)]">
+          {callTarget.phone}
+          {callTarget.altPhone ? <span className="ml-2 text-xs font-normal text-[var(--text-secondary)]">Alt: {callTarget.altPhone}</span> : null}
+        </p>
+      </div>
+      <div className={`mt-2.5 grid w-full grid-cols-2 gap-1.5 ${whatsappChatHref(callTarget.phone) ? "sm:grid-cols-4" : "sm:grid-cols-3"}`}>
+        {isMobileBrowser() ? (
+          <a
+            href={toTelHref(callTarget.phone)}
+            className="inline-flex w-full min-w-0 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-2.5 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700 sm:px-2 sm:py-1.5"
+          >
+            <Phone size={13} className="shrink-0" />
+            <span className="truncate">Dial Now</span>
+          </a>
+        ) : (
+          <GlassButton size="sm" onClick={handleSendToPhone} disabled={sendingToPhone} className="w-full min-w-0 justify-center !rounded-xl !px-2.5 !py-2 !text-xs sm:!px-2 sm:!py-1.5">
+            <Smartphone size={13} className="shrink-0" />
+            <span className="truncate">{sendingToPhone ? "Sending..." : "Call"}</span>
           </GlassButton>
-          <GlassButton size="sm" onClick={() => void handleCopyPhone(callTarget.phone)}>
-            {copiedPhone ? <Check size={13} /> : <Copy size={13} />}
-            {copiedPhone ? "Copied" : "Copy"}
-          </GlassButton>
-          {whatsappChatHref(callTarget.phone) ? (
-            <a
-              href={whatsappChatHref(callTarget.phone)}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--glass-border-strong)] bg-[var(--glass-bg)] px-2.5 py-1.5 text-xs font-semibold text-[var(--text-primary)] transition hover:bg-[var(--glass-bg-hover)]"
-            >
-              <MessageCircle size={13} className="text-emerald-400" />
-              WhatsApp
-            </a>
-          ) : null}
-        </div>
+        )}
+        <GlassButton size="sm" onClick={() => setShowQr((v) => !v)} className="w-full min-w-0 justify-center !rounded-xl !px-2.5 !py-2 !text-xs sm:!px-2 sm:!py-1.5">
+          <QrCode size={13} className="shrink-0" />
+          <span className="truncate">QR</span>
+        </GlassButton>
+        <GlassButton size="sm" onClick={() => void handleCopyPhone(callTarget.phone)} className="w-full min-w-0 justify-center !rounded-xl !px-2.5 !py-2 !text-xs sm:!px-2 sm:!py-1.5">
+          {copiedPhone ? <Check size={13} className="shrink-0" /> : <Copy size={13} className="shrink-0" />}
+          <span className="truncate">{copiedPhone ? "Copied" : "Copy"}</span>
+        </GlassButton>
+        {whatsappChatHref(callTarget.phone) ? (
+          <a
+            href={whatsappChatHref(callTarget.phone)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex w-full min-w-0 items-center justify-center gap-1.5 rounded-xl border border-[var(--glass-border-strong)] bg-[var(--glass-bg)] px-2.5 py-2 text-xs font-semibold text-[var(--text-primary)] transition hover:bg-[var(--glass-bg-hover)] sm:px-2 sm:py-1.5"
+          >
+            <MessageCircle size={13} className="shrink-0 text-emerald-400" />
+            <span className="truncate">WhatsApp</span>
+          </a>
+        ) : null}
       </div>
 
       {showQr ? (
@@ -1364,7 +1355,7 @@ const CallingSheetModal = ({
         open={Boolean(callTarget)}
         callingEntryId={callTarget?._id || null}
         title="Call -> Create Lead"
-        submitLabel="Add Lead & Remove"
+        submitLabel="Add Lead"
         initialValues={callTarget ? {
           name: callTarget.name || "",
           businessName: callTarget.businessName || "",
@@ -1378,12 +1369,11 @@ const CallingSheetModal = ({
         headerSlot={callHelperSlot}
         secondaryAction={callTarget ? (
           <GlassButton
-            size="md"
+            size="sm"
             onClick={() => setDeleteTarget(callTarget)}
-            className="text-red-400 hover:bg-red-500/15"
+            className="whitespace-nowrap !rounded-xl !border-red-600 !bg-red-600 !px-4 !py-2 !text-white hover:!bg-red-700"
           >
-            <Trash2 size={15} />
-            Remove Only
+            Remove
           </GlassButton>
         ) : null}
         onClose={() => {

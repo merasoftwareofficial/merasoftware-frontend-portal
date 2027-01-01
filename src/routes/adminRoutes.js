@@ -33,6 +33,7 @@ const AdminCategoryBasePricePage = adminPage(() => import('../pages/AdminCategor
 const AdminFeatureProductsPage = adminPage(() => import('../pages/AdminFeatureProductsPage'));
 const AdminTrashPage = adminPage(() => import('../pages/AdminTrashPage'));
 const AdminMoneyManagementPage = adminPage(() => import('../pages/AdminMoneyManagementPage'));
+const AdminSoftwareLicensesPage = adminPage(() => import('../pages/AdminSoftwareLicensesPage'));
 
 export const adminRoutes = [
   { path: 'admin-panel/settings', element: <ProtectedRoute requireRole={['admin']}><AdminSettingsPage /></ProtectedRoute> },
@@ -129,6 +130,14 @@ export const adminRoutes = [
     element: (
       <ProtectedRoute requireRole={['admin']}>
         <AdminMoneyManagementPage/>
+      </ProtectedRoute>
+    )
+  },
+  {
+    path: "admin-panel/software-licenses",
+    element: (
+      <ProtectedRoute requireRole={['admin']}>
+        <AdminSoftwareLicensesPage/>
       </ProtectedRoute>
     )
   },

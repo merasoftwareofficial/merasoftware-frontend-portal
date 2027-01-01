@@ -261,7 +261,7 @@ const AdminLeadsPage = () => {
                   onClick={() => setShowAddDataModal(true)}
                 >
                   <PhoneCall size={16} />
-                  Add Data
+                  Calling Sheet
                 </GlassButton>
 
                 <GlassButton
