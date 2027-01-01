@@ -160,6 +160,26 @@ const AppContent = () => {
   });
   useEffect(() => { setActiveProject(null); }, [user?._id, user?.role]);
 
+  // Light 1-per-tab-session customer portal visit record (zero per-click portal tracking).
+  useEffect(() => {
+    if (!isOnline || !user?._id || user.role !== 'customer' || user.isGuest) return;
+    const marker = String(user._id);
+    try {
+      if (window.sessionStorage.getItem('ms_portal_visit_pinged') === marker) return;
+      window.sessionStorage.setItem('ms_portal_visit_pinged', marker);
+    } catch {
+      return;
+    }
+    const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+    void fetch(SummaryApi.websiteVisitsPortalPing.url, {
+      method: SummaryApi.websiteVisitsPortalPing.method,
+      credentials: 'include',
+      keepalive: true,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ timezone }),
+    }).catch(() => {});
+  }, [isOnline, user?._id, user?.role, user?.isGuest]);
+
 // useEffect(() => {
 //   const handleQR = () => setShowQR(true);
 //   socket.on('qr', handleQR);

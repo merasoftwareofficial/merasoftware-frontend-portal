@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 import {
   BarChart3,
+  Globe,
   IndianRupee,
   KeyRound,
   Layers3,
@@ -25,6 +26,7 @@ import useSidebarFocusZones from "../hooks/useSidebarFocusZones";
 
 export const adminSidebarModules = [
   { id: "dashboard", label: "Dashboard", icon: BarChart3, to: "/admin-panel/dashboard" },
+  { id: "website-visits", label: "Website Visits", icon: Globe, to: "/admin-panel/website-visits" },
   { id: "leads", label: "Leads", icon: UserPlus, to: "/admin-panel/leads" },
   { id: "clients", label: "Clients", icon: Users2, to: "/admin-panel/clients" },
   {

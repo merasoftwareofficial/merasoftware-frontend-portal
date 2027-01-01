@@ -21,6 +21,7 @@ const adminPage = load => { adminPageLoaders.push(load); return lazyPage(load); 
 
 const AdminSettingsPage = adminPage(() => import('../pages/AdminSettingsPage'));
 const AdminDashboard = adminPage(() => import('../pages/AdminDashboard'));
+const AdminWebsiteVisitsPage = adminPage(() => import('../pages/AdminWebsiteVisitsPage'));
 const AdminClientsPage = adminPage(() => import('../pages/AdminClientsPage'));
 const AdminLeadsPage = adminPage(() => import('../pages/AdminLeadsPage'));
 const AdminLeadDetailPage = adminPage(() => import('../pages/AdminLeadDetailPage'));
@@ -42,6 +43,14 @@ export const adminRoutes = [
     element: (
       <ProtectedRoute requireRole={['admin']}>
         <AdminDashboard/>
+      </ProtectedRoute>
+    )
+  },
+  {
+    path: "admin-panel/website-visits",
+    element: (
+      <ProtectedRoute requireRole={['admin']}>
+        <AdminWebsiteVisitsPage/>
       </ProtectedRoute>
     )
   },

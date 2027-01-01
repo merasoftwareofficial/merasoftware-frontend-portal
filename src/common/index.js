@@ -979,6 +979,30 @@ const SummaryApi = {
     resetProjectNodes: {
         url: `${backendDomain}/api/admin/projects`,
         method: "post"
+    },
+    websiteVisitsCollect: {
+        url: `${backendDomain}/api/website-visits/collect`,
+        method: "post"
+    },
+    websiteVisitsPortalPing: {
+        url: `${backendDomain}/api/website-visits/portal-ping`,
+        method: "post"
+    },
+    websiteVisitsReport: {
+        url: `${backendDomain}/api/website-visits/report`,
+        method: "get"
+    },
+    websiteVisitsDetail: {
+        url: `${backendDomain}/api/website-visits/detail`,
+        method: "get"
+    },
+    websiteVisitsStaffBrowser: {
+        url: `${backendDomain}/api/website-visits/staff-browser`,
+        method: "post"
+    },
+    websiteVisitsIpRule: {
+        url: `${backendDomain}/api/website-visits/ip-exclusion`,
+        method: "post"
     }
 }
 
