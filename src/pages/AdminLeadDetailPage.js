@@ -41,11 +41,11 @@ const AdminLeadDetailPage = () => {
   const [messageBusy, setMessageBusy] = useState(false);
   const [sendMessageModalOpen, setSendMessageModalOpen] = useState(false);
 
-  // Inline Send Message UI state (SSOT Client Templates / Reminders vs System/Countdown Messages)
-  const [msgSourceMode, setMsgSourceMode] = useState("template"); // "template" | "reminder" | "system"
-  const [savedLibrary, setSavedLibrary] = useState({ template: [], reminder: [] });
+  // Inline Send Message UI state (SSOT Manual Messages / Client Templates / Reminders vs System/Countdown Messages)
+  const [msgSourceMode, setMsgSourceMode] = useState("manual_message"); // "manual_message" | "template" | "reminder" | "system"
+  const [savedLibrary, setSavedLibrary] = useState({ manual_message: [], template: [], reminder: [] });
   const [libBusy, setLibBusy] = useState(false);
-  const [selectedLibIds, setSelectedLibIds] = useState({ template: "", reminder: "" });
+  const [selectedLibIds, setSelectedLibIds] = useState({ manual_message: "", template: "", reminder: "" });
   const [selectedSysKey, setSelectedSysKey] = useState("lead.message");
   const [msgChannel, setMsgChannel] = useState("whatsapp");
   const [msgSubject, setMsgSubject] = useState("");
@@ -81,16 +81,19 @@ const AdminLeadDetailPage = () => {
     let cancelled = false;
     const loadLibrary = async () => {
       try {
-        const [tplRes, remRes] = await Promise.all([
+        const [manRes, tplRes, remRes] = await Promise.all([
+          fetch(`${SummaryApi.messageLibrary.url}?kind=manual_message&audience=client`, { credentials: "include" }),
           fetch(`${SummaryApi.messageLibrary.url}?kind=template&audience=client`, { credentials: "include" }),
           fetch(`${SummaryApi.messageLibrary.url}?kind=reminder&audience=client`, { credentials: "include" }),
         ]);
-        const [tplJson, remJson] = await Promise.all([
+        const [manJson, tplJson, remJson] = await Promise.all([
+          manRes.json().catch(() => null),
           tplRes.json().catch(() => null),
           remRes.json().catch(() => null),
         ]);
         if (!cancelled) {
           setSavedLibrary((curr) => ({
+            manual_message: manRes.ok && Array.isArray(manJson?.data) ? manJson.data : curr.manual_message,
             template: tplRes.ok && Array.isArray(tplJson?.data) ? tplJson.data : curr.template,
             reminder: remRes.ok && Array.isArray(remJson?.data) ? remJson.data : curr.reminder,
           }));
@@ -140,7 +143,7 @@ const AdminLeadDetailPage = () => {
     return () => { cancelled = true; };
   }, [leadId, lead?.proposals?.length, lead?.updatedAt]);
 
-  const activeLibKind = msgSourceMode === "reminder" ? "reminder" : "template";
+  const activeLibKind = msgSourceMode === "reminder" ? "reminder" : msgSourceMode === "manual_message" ? "manual_message" : "template";
   const activeLibList = savedLibrary[activeLibKind] || [];
   const selectedLibId = selectedLibIds[activeLibKind] || "";
   const activeLibItem = activeLibList.find(t => t.id === selectedLibId) || null;
@@ -1336,7 +1339,7 @@ const AdminLeadDetailPage = () => {
                 if (nextMode === "system") {
                   handleSelectSystemMessage(selectedSysKey || systemMessageOptions[0]?.id || "");
                 } else {
-                  const nextKind = nextMode === "reminder" ? "reminder" : "template";
+                  const nextKind = nextMode === "reminder" ? "reminder" : nextMode === "manual_message" ? "manual_message" : "template";
                   const nextId = selectedLibIds[nextKind] || "";
                   if (nextId) {
                     handleSelectLibraryItem(nextId, nextKind);
@@ -1349,6 +1352,7 @@ const AdminLeadDetailPage = () => {
               }}
               className="w-full rounded-xl border border-[var(--glass-border)] bg-[var(--glass-bg)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[var(--glass-border-strong)] focus:outline-none"
             >
+              <option value="manual_message">Manual Messages</option>
               <option value="template">Saved Templates</option>
               <option value="reminder">Saved Reminders</option>
               <option value="system">System Messages</option>
@@ -1360,7 +1364,7 @@ const AdminLeadDetailPage = () => {
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-[var(--text-secondary)]">
-                    {activeLibKind === "reminder" ? "Saved reminder" : "Saved template"}
+                    {activeLibKind === "manual_message" ? "Manual message" : activeLibKind === "reminder" ? "Saved reminder" : "Saved template"}
                   </label>
                   <select
                     value={selectedLibId}
