@@ -1,5 +1,5 @@
 import React from 'react';
-import { CheckCircle2, CircleDot, Play, Flag, XCircle, RotateCcw, Sparkles } from 'lucide-react';
+import { CheckCircle2, CircleDot, Play, Flag, XCircle, RotateCcw, Sparkles, ArrowRightLeft } from 'lucide-react';
 
 // Renders an order's lifecycle history — when it was approved, when work began, when it finished,
 // when it was cancelled — from the `lifecycleTimeline` the order-details endpoint returns
@@ -51,6 +51,11 @@ const EVENT_META = {
     label: 'Project cancelled',
     Icon: XCircle,
     tone: { light: 'text-[var(--text-secondary)] bg-[var(--glass-bg-strong)]', dark: 'badge-neutral' },
+  },
+  switched: {
+    label: 'Package switched',
+    Icon: ArrowRightLeft,
+    tone: { light: 'text-indigo-700 bg-indigo-100', dark: 'badge-neutral' },
   },
 };
 

@@ -9,6 +9,7 @@ import Surface from '../components/Surface';
 import Badge from '../components/Badge';
 import GlassButton from '../components/GlassButton';
 import PackageDetails from '../components/PackageDetails';
+import PackageSwitchBanner from '../components/PackageSwitchBanner';
 import PaymentAlert from '../components/PaymentAlert';
 import { getOrderCategoryLabel, getOrderDisplayName } from '../helpers/orderPresentation';
 import { getInstallmentPaymentEligibility } from '../helpers/installmentPaymentEligibility';
@@ -172,6 +173,8 @@ const OrderDetailPage = () => {
               </p>
             </div>
           </div>
+
+          <PackageSwitchBanner order={order} />
 
           {order?.paymentDueAlert && (
             <PaymentAlert paymentDueAlert={order.paymentDueAlert} />

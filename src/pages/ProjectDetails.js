@@ -26,6 +26,7 @@ import UploadedDataList from '../components/UploadedDataList';
 import { downloadAuthenticatedFile } from '../helpers/downloadFile';
 import OrderLifecycleTimeline from '../components/OrderLifecycleTimeline';
 import ComplimentaryUpgrades from '../components/ComplimentaryUpgrades';
+import PackageSwitchBanner from '../components/PackageSwitchBanner';
 
 const normalizeNodeKey = (value) => {
   if (value === null || value === undefined) {
@@ -770,6 +771,7 @@ const ProjectDetails = ({ isAdminView = false }) => {
   // A cancelled project is closed and its money already settled — nothing more can be
   // uploaded or requested against it.
   const isOrderCancelled = order.orderState?.code === 'cancelled' || order.orderVisibility === 'cancelled';
+  const isOrderSwitched = order.orderState?.code === 'switched' || order.orderVisibility === 'switched';
   // A package sold without portal uploads (backend projectUploadGate.js): no upload button at all, only progress.
   const portalUploadsOff = order.portalUploads === false;
   // A monthly package's term (backend projectUploadGate.js projectUploadLimits): it ends on its date, and
@@ -778,14 +780,16 @@ const ProjectDetails = ({ isAdminView = false }) => {
   const termEnded = Boolean(packageTerm?.ended);
   const termUsedUp = Boolean(packageTerm?.allowance) && packageTerm.allowance.remaining <= 0;
   const isUploadLocked =
-    (order.paymentAccess ? !order.paymentAccess.allowed : Boolean(order.hasUnpaidInvoice)) || isOrderPendingApproval || isProjectComplete || isOrderCancelled || termEnded || termUsedUp;
+    (order.paymentAccess ? !order.paymentAccess.allowed : Boolean(order.hasUnpaidInvoice)) || isOrderPendingApproval || isProjectComplete || isOrderCancelled || isOrderSwitched || termEnded || termUsedUp;
 
   // Why the upload is locked, not just that it is. All four reasons used to collapse into one
   // "Pending" pill, so a CANCELLED project offered "Upload Data · Pending" — telling the customer
   // to wait for something that is never coming. The button now says which state it is in.
   const uploadLockMeta = isOrderCancelled
     ? { badge: 'Cancelled', title: 'This project has been cancelled' }
-    : isProjectComplete
+    : isOrderSwitched
+      ? { badge: 'Switched', title: 'This project has been switched to another package' }
+      : isProjectComplete
       ? { badge: null, title: 'This project is complete' }
       : (order.paymentAccess ? !order.paymentAccess.allowed : order.hasUnpaidInvoice)
         ? { badge: 'Payment due', title: order.paymentAccess?.reason || 'You can upload data after payment is received' }
@@ -844,7 +848,7 @@ const ProjectDetails = ({ isAdminView = false }) => {
             />
           )}
 
-          {!isAdminView && !isOrderCancelled && !shouldShowPaymentAlert && !order?.hasPendingPayment && order?.paymentDueAlert && (
+          {!isAdminView && !isOrderCancelled && !isOrderSwitched && !shouldShowPaymentAlert && !order?.hasPendingPayment && order?.paymentDueAlert && (
             <PaymentAlert paymentDueAlert={order.paymentDueAlert} />
           )}
 
@@ -861,6 +865,8 @@ const ProjectDetails = ({ isAdminView = false }) => {
               UPI payment. The two states were swapped in exactly the case that matters. */}
           {/* A cancelled project outranks every payment banner below: the money is already
               settled, so "payment pending" / "awaiting approval" no longer mean anything. */}
+          <PackageSwitchBanner order={order} isAdminView={isAdminView} className="mb-6" />
+
           {isOrderCancelled && (
             <div className={g(
               'mb-6 rounded-2xl border border-[var(--glass-border)] bg-slate-100 p-4', 'mb-6 rounded-2xl border border-[var(--glass-border-strong)] bg-[var(--glass-bg)] p-4 backdrop-blur-md')}>
@@ -897,7 +903,7 @@ const ProjectDetails = ({ isAdminView = false }) => {
             </div>
           )}
 
-          {!isAdminView && !isOrderCancelled && hasPendingPayment && (
+          {!isAdminView && !isOrderCancelled && !isOrderSwitched && hasPendingPayment && (
             <div className={g(
               'mb-6 rounded-2xl border border-emerald-300 bg-emerald-50 p-4', 'mb-6 rounded-2xl border border-[var(--badge-success-border)] bg-[var(--badge-success-bg)] p-4 backdrop-blur-md')}>
               <p className={g('text-base font-semibold text-emerald-800', 'text-base font-semibold text-[var(--badge-success-fg)]')}>
@@ -911,14 +917,14 @@ const ProjectDetails = ({ isAdminView = false }) => {
             </div>
           )}
 
-          {!isAdminView && !isOrderCancelled && !hasPendingPayment && !shouldShowPaymentAlert && !order?.paymentDueAlert && order.hasUnpaidInvoice && (
+          {!isAdminView && !isOrderCancelled && !isOrderSwitched && !hasPendingPayment && !shouldShowPaymentAlert && !order?.paymentDueAlert && order.hasUnpaidInvoice && (
             <div className={g(
               'mb-6 rounded-2xl border border-amber-300 bg-amber-50 p-4', 'mb-6 rounded-2xl border border-[var(--badge-pending-border)] bg-[var(--badge-pending-bg)] p-4 backdrop-blur-md')}>
               <p className={g('text-base font-semibold text-amber-800', 'text-base font-semibold text-[var(--badge-pending-fg)]')}>
                 Payment due
               </p>
               <p className={g('mt-1 text-sm text-amber-700', 'mt-1 text-sm text-[var(--badge-pending-fg)]')}>
-                ₹{Number(order.unpaidInvoice?.amount || 0).toLocaleString('en-IN')} is due for this project. Pay now to continue.
+                ₹{Math.max(0, Number(order.unpaidInvoice?.amount || 0) - Number(order.unpaidInvoice?.amountPaid || 0)).toLocaleString('en-IN')} is due for this project. Pay now to continue.
               </p>
               {order.unpaidInvoice?._id && (
                 <button

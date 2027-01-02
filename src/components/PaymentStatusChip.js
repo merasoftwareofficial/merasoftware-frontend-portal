@@ -1,5 +1,5 @@
 import React from 'react';
-import { CheckCircle, AlertCircle, Clock, PieChart, XCircle } from 'lucide-react';
+import { CheckCircle, AlertCircle, Clock, PieChart, XCircle, ArrowRightLeft } from 'lucide-react';
 import Badge from './Badge';
 import { isPlanItem } from '../helpers/orderType';
 
@@ -8,6 +8,9 @@ const getPaymentStatus = (order) => {
 
   if (stateCode === 'cancelled' || order?.orderVisibility === 'cancelled') {
     return { label: 'Cancelled', tone: 'neutral', icon: XCircle };
+  }
+  if (stateCode === 'switched' || order?.orderVisibility === 'switched') {
+    return { label: 'Switched', tone: 'neutral', icon: ArrowRightLeft };
   }
   if (stateCode === 'rejected' || order?.orderVisibility === 'payment-rejected') {
     return { label: 'Rejected', tone: 'error', icon: AlertCircle };
@@ -30,6 +33,9 @@ const getPaymentStatus = (order) => {
   }
 
   if ((order?.remainingAmount || 0) > 0 || order?.hasUnpaidInvoice || stateCode === 'payment_due') {
+    if ((order?.paidAmount || 0) > 0) {
+      return { label: 'Partial', tone: 'pending', icon: PieChart };
+    }
     return { label: 'Payment Due', tone: 'pending', icon: Clock };
   }
 

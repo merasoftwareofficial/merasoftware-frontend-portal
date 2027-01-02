@@ -751,6 +751,14 @@ const SummaryApi = {
         url: `${backendDomain}/api/admin/projects`,
         method: "post"
     },
+    adminSwitchPackagePreview: {
+        url: `${backendDomain}/api/admin/orders`,
+        method: "get"
+    },
+    adminSwitchPackage: {
+        url: `${backendDomain}/api/admin/orders`,
+        method: "post"
+    },
     categoryBasePrices: {
         url: `${backendDomain}/api/admin/category-base-prices`,
         method: "get"

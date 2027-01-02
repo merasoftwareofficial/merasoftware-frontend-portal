@@ -17,6 +17,7 @@ import { getNextCycleOutcome, getTimeUntilText, getTermRemainingText, CYCLE_OUTC
 import { goToCustomerReturn } from '../helpers/customerReturnNavigation';
 import UploadedDataList from '../components/UploadedDataList';
 import OrderLinkStrip from '../components/OrderLinkStrip';
+import PackageSwitchBanner from '../components/PackageSwitchBanner';
 import PaymentAlert from '../components/PaymentAlert';
 import { downloadAuthenticatedFile } from '../helpers/downloadFile';
 
@@ -406,6 +407,8 @@ const PlanDetails = ({ isProjectServiceView = false }) => {
               )}
             </div>
           </div>
+
+          <PackageSwitchBanner order={plan} className="mb-6" />
 
           {plan?.paymentDueAlert && (
             <PaymentAlert paymentDueAlert={plan.paymentDueAlert} />

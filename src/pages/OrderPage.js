@@ -37,6 +37,7 @@ const getOrderStatus = (order) => {
 
   // ── fallback: payloads that predate the engine ──
   if (order.orderVisibility === 'cancelled') return 'Cancelled';
+  if (order.orderVisibility === 'switched') return 'Switched';
   if (order.orderVisibility === 'payment-rejected') return 'Rejected';
   if (order.orderVisibility === 'pending-approval') return 'Pending approval';
   if (order.projectProgress >= 100 || order.currentPhase === 'completed') return 'Completed';
@@ -51,6 +52,7 @@ const OrderStatusText = ({ status }) => (
 const getOrderStatusCode = (order) => {
   if (order?.orderState?.code) return order.orderState.code;
   if (order?.orderVisibility === 'cancelled') return 'cancelled';
+  if (order?.orderVisibility === 'switched') return 'switched';
   if (order?.orderVisibility === 'payment-rejected') return 'rejected';
   if (order?.orderVisibility === 'pending-approval') return 'pending_approval';
   if (order?.projectProgress >= 100 || order?.currentPhase === 'completed') return 'completed';
@@ -255,7 +257,7 @@ const OrdersPage = () => {
           if (code) return ['in_progress', 'approved_not_started', 'payment_due'].includes(code);
 
           // ── fallback: payloads that predate the engine ──
-          if (['pending-approval', 'payment-rejected', 'cancelled'].includes(order.orderVisibility)) {
+          if (['pending-approval', 'payment-rejected', 'cancelled', 'switched'].includes(order.orderVisibility)) {
             return false;
           }
           return order.projectProgress < 100 || order.currentPhase !== 'completed';

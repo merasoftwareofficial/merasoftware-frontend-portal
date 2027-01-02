@@ -37,6 +37,7 @@ import {
   MoreHorizontal,
   Plus,
   ExternalLink,
+  ArrowRightLeft,
 } from "lucide-react";
 import SummaryApi from "../common";
 import displayINRCurrency from "../helpers/displayCurrency";
@@ -81,6 +82,8 @@ import IstDateTimePicker from "../components/IstDateTimePicker";
 import { toIstParts, fromIstParts } from "../helpers/istDateTime";
 import { getPaymentMethodText, isFreeInvoice, isComplimentaryInvoice, COMPLIMENTARY_INVOICE_LABEL } from "../helpers/invoicePresentation";
 import PaymentMethodFields from "../components/PaymentMethodFields";
+import AdminSwitchPackageModal from "../components/AdminSwitchPackageModal";
+import PackageSwitchBanner from "../components/PackageSwitchBanner";
 import {
   PAYMENT_METHOD_OPTIONS,
   createPaymentEntry,
@@ -263,9 +266,9 @@ const isCompletedOrder = (order) => {
 
 const isRejectedOrder = (order) => {
   const code = stateCode(order);
-  if (code) return code === "rejected" || code === "cancelled";
+  if (code) return code === "rejected" || code === "cancelled" || code === "switched";
   // ── fallback ──
-  return order?.orderVisibility === "payment-rejected" || order?.orderVisibility === "cancelled";
+  return order?.orderVisibility === "payment-rejected" || order?.orderVisibility === "cancelled" || order?.orderVisibility === "switched";
 };
 
 // Pending-approval ranks WITH active (both 0) so a brand-new project — which starts life as
@@ -280,8 +283,9 @@ const getProjectSortRank = (order) => {
 };
 
 const getPlanSortRank = (plan) => {
-  if (getPlanDisplayStatus(plan) === "Completed") return 3;
-  if (getPlanDisplayStatus(plan) === "Expired" || getPlanDisplayStatus(plan) === "Inactive") return 2;
+  const label = getPlanDisplayStatus(plan);
+  if (label === "Completed") return 3;
+  if (label === "Expired" || label === "Inactive" || label === "Switched" || label === "Cancelled") return 2;
   return 0;
 };
 
@@ -320,6 +324,7 @@ const getProjectDisplayStatus = (order) => {
 
   // ── fallback: payloads that predate the engine ──
   if (order?.orderVisibility === "cancelled") return "Cancelled";
+  if (order?.orderVisibility === "switched") return "Switched";
   if (order?.orderVisibility === "pending-approval") return "Processing";
   if (order?.orderVisibility === "payment-rejected") return "Rejected";
   if ((order?.projectProgress || 0) >= 100 || order?.currentPhase === "completed") return "Completed";
@@ -333,6 +338,14 @@ const getProjectDisplayStatus = (order) => {
 const getProjectPhaseLabel = (order) => {
   if (order?.orderState?.phaseLabel) return order.orderState.phaseLabel;
   return getPhaseLabel(order?.currentPhase);
+};
+
+const canSwitchOrder = (item) => {
+  if (!item || (!item.isWebsiteProject && !item.isServicePlan)) return false;
+  if (["cancelled", "switched", "payment-rejected"].includes(item.orderVisibility)) return false;
+  if (item.isServicePlan && ["cancelled", "switched", "expired"].includes(item.servicePlanStatus)) return false;
+  if (!item.isServicePlan && (Number(item.projectProgress || 0) >= 100 || item.currentPhase === "completed")) return false;
+  return true;
 };
 
 const getPlanTypeLabel = (plan) => {
@@ -532,6 +545,7 @@ const AdminClientWorkspace = () => {
   const [cancelServiceRefs, setCancelServiceRefs] = useState({});
   const [cancelError, setCancelError] = useState("");
   const [cancellingOrderId, setCancellingOrderId] = useState(null);
+  const [switchTarget, setSwitchTarget] = useState(null);
   const cancelAmountFieldRef = useRef(null);
   const cancelModeButtonRefs = useRef([]);
   const cancelLegRefs = useRef([]);
@@ -1834,6 +1848,7 @@ const AdminClientWorkspace = () => {
                 onBack={handleBackToProjects}
                 onDelete={handleRequestDelete}
                 onCancel={handleRequestCancel}
+                onSwitch={setSwitchTarget}
                 deletingOrderId={deletingOrderId}
                 cancellingOrderId={cancellingOrderId}
                 getStatusLabel={getProjectDisplayStatus}
@@ -1894,6 +1909,7 @@ const AdminClientWorkspace = () => {
                 onBack={handleBackToPlans}
                 onDelete={handleRequestDelete}
                 onCancel={handleRequestCancel}
+                onSwitch={setSwitchTarget}
                 deletingOrderId={deletingOrderId}
                 cancellingOrderId={cancellingOrderId}
                 getStatusLabel={getPlanDisplayStatus}
@@ -1989,6 +2005,7 @@ const AdminClientWorkspace = () => {
                 onRowClick={(order) => (isPlanItem(order) ? handleOpenPlan(order) : handleOpenProject(order))}
                 onDelete={handleRequestDelete}
                 onCancel={handleRequestCancel}
+                onSwitch={setSwitchTarget}
                 deletingOrderId={deletingOrderId}
                 cancellingOrderId={cancellingOrderId}
                 headerAction={
@@ -2070,19 +2087,24 @@ const AdminClientWorkspace = () => {
                   const orderInvs = (allData.invoices || []).filter((inv) => matchesThisOrder(inv.orderId));
                   const pendingTxn = orderTxns.find((txn) => txn.status === "pending");
                   const actionablePlanInv = isPlan
-                    ? orderInvs.find((inv) => inv.invoiceType !== "project" && ["unpaid", "overdue"].includes(inv.status))
+                    ? orderInvs.find((inv) => inv.invoiceType !== "project" && ["unpaid", "partially_paid", "overdue"].includes(inv.status) && Number(inv.amount || 0) > Number(inv.amountPaid || 0))
                     : null;
                   const actionableInitialProjectInv = !isPlan && order.orderVisibility === "pending-approval" && orderTxns.length === 0
                     ? orderInvs
-                        .filter((inv) => inv.invoiceType === "project" && ["unpaid", "overdue"].includes(inv.status))
+                        .filter((inv) => inv.invoiceType === "project" && ["unpaid", "partially_paid", "overdue"].includes(inv.status))
                         .sort((a, b) => Number(a.installmentNumber || 1) - Number(b.installmentNumber || 1))[0]
                     : null;
+                  const actionableProjectBalance = !isPlan && !pendingTxn && !actionableInitialProjectInv && order.orderVisibility === "approved" && !order.paymentComplete && Number(order.remainingAmount || 0) > 0
+                    ? Number(order.remainingAmount)
+                    : 0;
                   const shortcut = pendingTxn
                     ? { label: `Review payment (${formatCurrency(pendingTxn.amount)})` }
                     : actionablePlanInv
-                    ? { label: `Record payment (${formatCurrency(actionablePlanInv.amount)})` }
+                    ? { label: `Record payment (${formatCurrency(Math.max(0, Number(actionablePlanInv.amount || 0) - Number(actionablePlanInv.amountPaid || 0)))})` }
                     : actionableInitialProjectInv
-                    ? { label: `Record payment (${formatCurrency(actionableInitialProjectInv.amount)})` }
+                    ? { label: `Record payment (${formatCurrency(Math.max(0, Number(actionableInitialProjectInv.amount || 0) - Number(actionableInitialProjectInv.amountPaid || 0)))})` }
+                    : actionableProjectBalance > 0
+                    ? { label: `Record payment (${formatCurrency(actionableProjectBalance)})` }
                     : null;
                   return (
                     <div className="flex flex-col items-end gap-1">
@@ -2836,6 +2858,23 @@ const AdminClientWorkspace = () => {
           </div>
         ) : null}
 
+        {switchTarget ? (
+          <AdminSwitchPackageModal
+            order={switchTarget}
+            onClose={() => setSwitchTarget(null)}
+            onSwitched={(data) => {
+              setWorkspaceRefreshKey((current) => current + 1);
+              if (activeProjectId || activePlanId) {
+                const next = data?.newOrder;
+                if (next?._id) {
+                  if (next.isServicePlan) handleOpenPlan(next);
+                  else handleOpenProject(next);
+                }
+              }
+            }}
+          />
+        ) : null}
+
         {deleteTarget ? (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 px-4 py-6">
             <div className="w-full max-w-xl rounded-[2rem] border border-slate-200 bg-white p-6 shadow-2xl">
@@ -3259,7 +3298,7 @@ const PaymentInvoicesPanel = ({
   const activeTransactions = transactions.filter((transaction) => !transaction?.orderDeleted);
   const activeInvoices = invoices.filter((invoice) => !invoice?.orderDeleted);
   const pendingPayments = activeTransactions.filter((transaction) => transaction?.status === "pending");
-  const unpaidInvoices = activeInvoices.filter((invoice) => ["unpaid", "overdue"].includes(invoice?.status));
+  const unpaidInvoices = activeInvoices.filter((invoice) => ["unpaid", "partially_paid", "overdue"].includes(invoice?.status));
   const paidInvoices = activeInvoices.filter((invoice) => invoice?.status === "paid");
   const completedPayments = activeTransactions.filter((transaction) => transaction?.status === "completed");
   const ledgerItems = buildLedgerItems(transactions, invoices).sort(
@@ -3958,6 +3997,16 @@ const PaymentOrderHistorySubpage = ({ customerId, orderId, onBack, embedded = fa
     ? order.installments.find((inst) => !inst.paid && Number(inst.installmentNumber) === Number(order.currentInstallment || 1))
       || order.installments.find((inst) => !inst.paid)
     : null;
+  const openProjectBalance = !nextUnpaidInstallment
+    && order?.isWebsiteProject
+    && !order?.isServicePlan
+    && order?.orderVisibility === "approved"
+    && !order?.isPartialPayment
+    && !order?.paymentComplete
+    && remainingAmount > 0
+    && !transactions.some((txn) => txn.status === "pending")
+    ? remainingAmount
+    : 0;
 
   const renderPaymentRecordsList = () => (
     paymentGroups.length === 0 ? (
@@ -3967,7 +4016,7 @@ const PaymentOrderHistorySubpage = ({ customerId, orderId, onBack, embedded = fa
         {paymentGroups.map((group) => {
           const renderLeg = ({ key, invoice, transaction }, { compact } = {}) => {
             const isRecurringPlanInvoice = invoice && invoice.invoiceType !== "project";
-            const canRecordPlanInvoice = invoice && isRecurringPlanInvoice && ["unpaid", "overdue"].includes(invoice.status);
+            const canRecordPlanInvoice = invoice && isRecurringPlanInvoice && ["unpaid", "partially_paid", "overdue"].includes(invoice.status) && Number(invoice.amount || 0) > Number(invoice.amountPaid || 0);
             const canResolvePendingProject = invoice
               && invoice.invoiceType === "project"
               && order?.orderVisibility === "pending-approval"
@@ -4166,6 +4215,18 @@ const PaymentOrderHistorySubpage = ({ customerId, orderId, onBack, embedded = fa
               >
                 Record Installment #{nextUnpaidInstallment.installmentNumber} ({formatCurrency(nextUnpaidInstallment.amount)})
               </button>
+            ) : openProjectBalance > 0 ? (
+              <button
+                type="button"
+                onClick={() => openAction("projectInstallment", {
+                  installmentNumber: null,
+                  amount: openProjectBalance,
+                  label: "Remaining project balance",
+                })}
+                className="rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700"
+              >
+                Record Payment ({formatCurrency(openProjectBalance)})
+              </button>
             ) : null}
             {finalInvoice ? (
               <div className="flex flex-wrap items-center gap-1.5">
@@ -4250,6 +4311,18 @@ const PaymentOrderHistorySubpage = ({ customerId, orderId, onBack, embedded = fa
               >
                 Record Installment #{nextUnpaidInstallment.installmentNumber} ({formatCurrency(nextUnpaidInstallment.amount)})
               </button>
+            ) : openProjectBalance > 0 ? (
+              <button
+                type="button"
+                onClick={() => openAction("projectInstallment", {
+                  installmentNumber: null,
+                  amount: openProjectBalance,
+                  label: "Remaining project balance",
+                })}
+                className="rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700"
+              >
+                Record Payment ({formatCurrency(openProjectBalance)})
+              </button>
             ) : null}
             {finalInvoice ? (
                 <>
@@ -4302,7 +4375,7 @@ const PaymentOrderHistorySubpage = ({ customerId, orderId, onBack, embedded = fa
                     ? `${formatCurrency(actionTarget.record.amount)} submitted via ${getPaymentMethodText(actionTarget.record.paymentMethod)}. Verify the reference before accepting.`
                     : actionTarget.type === "projectInstallment"
                     ? `${formatCurrency(actionTarget.record.amount)} · ${actionTarget.record.label || `Installment #${actionTarget.record.installmentNumber}`}`
-                    : `${formatCurrency(actionTarget.record.amount)} · ${getInvoiceLabel(actionTarget.record)}`}
+                    : `${formatCurrency(Math.max(0, Number(actionTarget.record.amount || 0) - Number(actionTarget.record.amountPaid || 0)))} · ${getInvoiceLabel(actionTarget.record)}`}
                 </p>
 
                 {actionTarget.type !== "transaction" ? (
@@ -4374,7 +4447,7 @@ const PaymentOrderHistorySubpage = ({ customerId, orderId, onBack, embedded = fa
   );
 };
 
-const CompactWorkspaceCard = ({ title, subtitle, items, emptyText, onRowClick, onDelete, onCancel, deletingOrderId, cancellingOrderId, renderMeta, renderRight, headerAction, toolbar }) => {
+const CompactWorkspaceCard = ({ title, subtitle, items, emptyText, onRowClick, onDelete, onCancel, onSwitch, deletingOrderId, cancellingOrderId, renderMeta, renderRight, headerAction, toolbar }) => {
   return (
     <div>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -4407,6 +4480,7 @@ const CompactWorkspaceCard = ({ title, subtitle, items, emptyText, onRowClick, o
               onRowClick={onRowClick}
               onDelete={onDelete}
               onCancel={onCancel}
+              onSwitch={onSwitch}
               deletingOrderId={deletingOrderId}
               cancellingOrderId={cancellingOrderId}
               renderMeta={renderMeta}
@@ -4423,7 +4497,7 @@ const CompactWorkspaceCard = ({ title, subtitle, items, emptyText, onRowClick, o
 // it uses for row-to-row ArrowUp/ArrowDown navigation, so a plain (non-forwardRef) component
 // here would silently drop that ref and break the list's existing keyboard navigation.
 const CompactWorkspaceRow = React.forwardRef(
-  ({ item, index, onRowClick, onDelete, onCancel, deletingOrderId, cancellingOrderId, renderMeta, renderRight, tabIndex = 0 }, ref) => {
+  ({ item, index, onRowClick, onDelete, onCancel, onSwitch, deletingOrderId, cancellingOrderId, renderMeta, renderRight, tabIndex = 0 }, ref) => {
     return (
       <div
         ref={ref}
@@ -4496,7 +4570,22 @@ const CompactWorkspaceRow = React.forwardRef(
               AdminWorkspaceList's row handler walk the same list of stops), and preventDefault on
               mousedown stops the browser's native focus-on-click, which would otherwise move
               focus off the row and leave arrow-navigation with nowhere to resume from. */}
-          {onCancel && item.orderVisibility !== "cancelled" ? (
+          {onSwitch && canSwitchOrder(item) ? (
+            <button
+              type="button"
+              tabIndex={-1}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={(event) => {
+                event.stopPropagation();
+                onSwitch(item);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-2xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs font-semibold text-indigo-700 opacity-0 transition hover:bg-indigo-100 focus:opacity-100 group-hover:opacity-100 group-focus:opacity-100"
+            >
+              <ArrowRightLeft size={14} />
+              Switch
+            </button>
+          ) : null}
+          {onCancel && item.orderVisibility !== "cancelled" && item.orderVisibility !== "switched" ? (
             <button
               type="button"
               tabIndex={-1}
@@ -5972,6 +6061,7 @@ const WorkspaceDetailSubpage = ({
   onBack,
   onDelete,
   onCancel,
+  onSwitch,
   deletingOrderId,
   cancellingOrderId,
   getStatusLabel,
@@ -6598,7 +6688,7 @@ const WorkspaceDetailSubpage = ({
   const setPlanSubTab = (nextTab) => onOpenView?.(nextTab === "overview" ? null : nextTab);
   const planUnpaidInvoicesCount = workspaceLoading || isProjectDetail
     ? 0
-    : (allInvoices || []).filter((inv) => sameOrder(inv.orderId) && inv.invoiceType !== "project" && ["unpaid", "overdue"].includes(inv.status)).length;
+    : (allInvoices || []).filter((inv) => sameOrder(inv.orderId) && inv.invoiceType !== "project" && ["unpaid", "partially_paid", "overdue"].includes(inv.status) && Number(inv.amount || 0) > Number(inv.amountPaid || 0)).length;
 
   if (!isProjectDetail) {
     return (
@@ -6634,7 +6724,19 @@ const WorkspaceDetailSubpage = ({
                   View Project
                 </a>
               ) : null}
-              {onCancel && item?.orderVisibility !== "cancelled" ? (
+              {onSwitch && canSwitchOrder(item) ? (
+                <button
+                  type="button"
+                  onClick={() => onSwitch(item)}
+                  disabled={!ready}
+                  className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100 disabled:opacity-50"
+                  title="Switch package"
+                >
+                  <ArrowRightLeft size={14} />
+                  Switch
+                </button>
+              ) : null}
+              {onCancel && item?.orderVisibility !== "cancelled" && item?.orderVisibility !== "switched" ? (
                 <button
                   type="button"
                   onClick={() => onCancel(item)}
@@ -6671,6 +6773,7 @@ const WorkspaceDetailSubpage = ({
 
         {activePlanSubTab === "overview" ? (
           <div className="space-y-5">
+            <PackageSwitchBanner order={item} isAdminView />
             {pendingPaymentsCount > 0 || planUnpaidInvoicesCount > 0 ? (
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-3 text-sm text-amber-900">
                 <span>
@@ -6787,7 +6890,13 @@ const WorkspaceDetailSubpage = ({
                   <RotateCcw size={15} />
                   Reset History
                 </button>
-                {onCancel && item?.orderVisibility !== "cancelled" ? (
+                {onSwitch && canSwitchOrder(item) ? (
+                  <button type="button" role="menuitem" onClick={() => closeMoreThen(() => onSwitch(item))} className={`${moreItemClassName} text-indigo-700 hover:bg-indigo-50`}>
+                    <ArrowRightLeft size={15} />
+                    Switch Package
+                  </button>
+                ) : null}
+                {onCancel && item?.orderVisibility !== "cancelled" && item?.orderVisibility !== "switched" ? (
                   <button type="button" role="menuitem" disabled={cancellingOrderId === item?._id} onClick={() => closeMoreThen(() => onCancel(item))} className={`${moreItemClassName} text-amber-700 hover:bg-amber-50`}>
                     <Ban size={15} />
                     Cancel Project
@@ -6886,6 +6995,7 @@ const WorkspaceDetailSubpage = ({
 
       {activeSubTab === "overview" ? (
         <div className="space-y-5">
+          <PackageSwitchBanner order={item} isAdminView />
           {isProjectDetail && ready && !workspaceLoading && item?.orderVisibility === "pending-approval" && hasPendingTransaction ? (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-3 text-sm text-amber-900">
               <span>Customer submitted a payment for this project — awaiting review.</span>
