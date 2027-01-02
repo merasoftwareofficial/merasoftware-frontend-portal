@@ -25,6 +25,7 @@ import { LeadFollowUpItemCard } from "../components/admin/LeadRemarksModal";
 import LeadRichMessageEditor, { markupToHtml } from "../components/admin/LeadRichMessageEditor";
 import ProposalSentBadge from "../components/admin/ProposalSentBadge";
 import WhatsAppPhoneBadge from "../components/admin/WhatsAppPhoneBadge";
+import { CallNumberModal, PhoneDialButton } from "../components/admin/CallNumberHelper";
 import AdminFollowUpControls, { DEFAULT_FOLLOW_UP_STATE, validateFollowUpState, buildFollowUpPayload } from "../components/admin/AdminFollowUpControls";
 
 const AdminLeadDetailPage = () => {
@@ -40,6 +41,8 @@ const AdminLeadDetailPage = () => {
   const [finalCountdown, setFinalCountdown] = useState("");
   const [messageBusy, setMessageBusy] = useState(false);
   const [sendMessageModalOpen, setSendMessageModalOpen] = useState(false);
+  const [callModalTarget, setCallModalTarget] = useState(null);
+  const [notifyAdmin, setNotifyAdmin] = useState(false);
 
   // Inline Send Message UI state (SSOT Manual Messages / Client Templates / Reminders vs System/Countdown Messages)
   const [msgSourceMode, setMsgSourceMode] = useState("manual_message"); // "manual_message" | "template" | "reminder" | "system"
@@ -502,6 +505,7 @@ const AdminLeadDetailPage = () => {
           ...(Object.keys(customVarValues).length ? { customValues: customVarValues } : {}),
           ...(skipMissing ? { skipMissing: true } : {}),
           ...(followUpState.includeStopFooter ? { includeStopFooter: true } : {}),
+          ...(notifyAdmin ? { notifyAdmin: true } : {}),
         }),
       });
       const result = await response.json().catch(() => null);
@@ -509,7 +513,8 @@ const AdminLeadDetailPage = () => {
         toast.error(result?.message || "Could not send message");
         return;
       }
-      toast.success("Message sent");
+      toast.success(result?.data?.adminNotice ? `Message sent (${result.data.adminNotice})` : "Message sent");
+      setNotifyAdmin(false);
       setSendMessageModalOpen(false);
       await fetchLead();
     } catch (error) {
@@ -940,10 +945,16 @@ const AdminLeadDetailPage = () => {
                   <Mail size={16} className="shrink-0 text-[var(--text-muted)]" />
                   <span className="truncate">{contactEmail || (loading ? "..." : "N/A")}</span>
                 </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <WhatsAppPhoneBadge phone={contactPhone} fallback={loading ? "..." : "N/A"} />
+                <div className="flex flex-col gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <WhatsAppPhoneBadge phone={contactPhone} fallback={loading ? "..." : "N/A"} />
+                    <PhoneDialButton phone={contactPhone} onOpenDesktopModal={setCallModalTarget} />
+                  </div>
                   {lead?.altPhone ? (
-                    <WhatsAppPhoneBadge phone={lead.altPhone} label="Alternate" />
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <WhatsAppPhoneBadge phone={lead.altPhone} label="Alternate" />
+                      <PhoneDialButton phone={lead.altPhone} label="Alternate" onOpenDesktopModal={setCallModalTarget} />
+                    </div>
                   ) : null}
                 </div>
               </div>
@@ -994,6 +1005,7 @@ const AdminLeadDetailPage = () => {
                     setTplPromptMode("");
                     setTplPromptError("");
                     setTplNotice("");
+                    setNotifyAdmin(false);
                     setSendMessageModalOpen(true);
                   }}
                   className="w-full"
@@ -1307,6 +1319,7 @@ const AdminLeadDetailPage = () => {
                 setSendMessageModalOpen(false);
                 setTplPromptMode("");
                 setTplPromptError("");
+                setNotifyAdmin(false);
               }}
             >
               Close
@@ -1708,6 +1721,24 @@ const AdminLeadDetailPage = () => {
               }
             }}
           />
+
+          {followUpState.mode !== "repeat" && !followUpState.scheduleLater ? (
+            <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-[var(--glass-border)] bg-[var(--glass-bg-subtle)] px-3 py-2.5 text-xs text-[var(--text-primary)]">
+              <input
+                type="checkbox"
+                checked={notifyAdmin}
+                disabled={messageBusy}
+                onChange={(e) => setNotifyAdmin(e.target.checked)}
+                className="mt-0.5 h-4 w-4 shrink-0 rounded border-[var(--glass-border-strong)] accent-[var(--nav-active-bg)]"
+              />
+              <span>
+                <span className="block font-semibold">Notify Admin</span>
+                <span className="block text-[11px] text-[var(--text-muted)]">
+                  Send an automated WhatsApp alert to Admin with the lead details and exact message sent.
+                </span>
+              </span>
+            </label>
+          ) : null}
         </div>
       </Modal>
 
@@ -1831,6 +1862,13 @@ const AdminLeadDetailPage = () => {
           onSaved={handleLeadSaved}
         />
       ) : null}
+
+      <CallNumberModal
+        open={Boolean(callModalTarget)}
+        onClose={() => setCallModalTarget(null)}
+        phone={callModalTarget?.phone || ""}
+        label={callModalTarget?.label || ""}
+      />
     </>
   );
 };

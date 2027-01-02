@@ -1,20 +1,14 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { QRCodeSVG } from "qrcode.react";
 import {
-  Check,
-  Copy,
   MapPin,
-  MessageCircle,
   Pencil,
   Phone,
   PhoneCall,
   Plus,
-  QrCode,
   RefreshCw,
   Save,
   Search,
-  Smartphone,
   Trash2,
   X,
 } from "lucide-react";
@@ -26,11 +20,11 @@ import GlassButton from "../GlassButton";
 import Badge from "../Badge";
 import Modal from "../Modal";
 import Spinner from "../Spinner";
-import { whatsappChatHref } from "../../helpers/whatsappChat";
 import { matchesSearch } from "../../helpers/searchText";
 import { normalizeLeadPhone10, validateLeadPhone10 } from "../../helpers/leadPhone";
 import CallingPhoneField, { normalizeClientPhoneDigits } from "./CallingPhoneField";
 import CreateLeadModal from "./CreateLeadModal";
+import { CallNumberHelper, toTelHref } from "./CallNumberHelper";
 
 const EMPTY_ROW = {
   name: "",
@@ -148,16 +142,6 @@ const GhostCellInput = ({
       />
     </div>
   );
-};
-
-const isMobileBrowser = () => {
-  if (typeof window === "undefined") return false;
-  return window.matchMedia?.("(pointer: coarse)")?.matches || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || "");
-};
-
-const toTelHref = (rawPhone) => {
-  const cleaned = String(rawPhone || "").replace(/[^\d+]/g, "");
-  return cleaned ? `tel:${cleaned}` : "";
 };
 
 const buildLeadNotesFromRow = (row) => (row?.note?.trim() ? row.note.trim() : "");
@@ -298,8 +282,6 @@ const CallingSheetModal = ({
   const callOutcomeRef = useRef("");
 
   // Laptop Call Helper
-  const [showQr, setShowQr] = useState(false);
-  const [copiedPhone, setCopiedPhone] = useState(false);
   const [sendingToPhone, setSendingToPhone] = useState(false);
 
   const quickNameRef = useRef(null);
@@ -583,8 +565,6 @@ const CallingSheetModal = ({
 
   const startCallFlow = async (entry) => {
     callOutcomeRef.current = "";
-    setShowQr(false);
-    setCopiedPhone(false);
     setCallTarget(entry);
 
     try {
@@ -657,17 +637,6 @@ const CallingSheetModal = ({
       await fetchEntries();
     } catch {
       // Ignore
-    }
-  };
-
-  const handleCopyPhone = async (phone) => {
-    try {
-      await navigator.clipboard.writeText(phone);
-      setCopiedPhone(true);
-      toast.success("Number copied");
-      setTimeout(() => setCopiedPhone(false), 2000);
-    } catch {
-      toast.error("Could not copy number");
     }
   };
 
@@ -820,60 +789,12 @@ const CallingSheetModal = ({
   };
 
   const callHelperSlot = callTarget ? (
-    <div className="rounded-2xl border border-[var(--glass-border-strong)] bg-[var(--glass-bg-subtle)] p-3.5">
-      <div>
-        <p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)]">Call This Number Using</p>
-        <p className="text-sm font-bold text-[var(--text-primary)]">
-          {callTarget.phone}
-          {callTarget.altPhone ? <span className="ml-2 text-xs font-normal text-[var(--text-secondary)]">Alt: {callTarget.altPhone}</span> : null}
-        </p>
-      </div>
-      <div className={`mt-2.5 grid w-full grid-cols-2 gap-1.5 ${whatsappChatHref(callTarget.phone) ? "sm:grid-cols-4" : "sm:grid-cols-3"}`}>
-        {isMobileBrowser() ? (
-          <a
-            href={toTelHref(callTarget.phone)}
-            className="inline-flex w-full min-w-0 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-2.5 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700 sm:px-2 sm:py-1.5"
-          >
-            <Phone size={13} className="shrink-0" />
-            <span className="truncate">Dial Now</span>
-          </a>
-        ) : (
-          <GlassButton size="sm" onClick={handleSendToPhone} disabled={sendingToPhone} className="w-full min-w-0 justify-center !rounded-xl !px-2.5 !py-2 !text-xs sm:!px-2 sm:!py-1.5">
-            <Smartphone size={13} className="shrink-0" />
-            <span className="truncate">{sendingToPhone ? "Sending..." : "Call"}</span>
-          </GlassButton>
-        )}
-        <GlassButton size="sm" onClick={() => setShowQr((v) => !v)} className="w-full min-w-0 justify-center !rounded-xl !px-2.5 !py-2 !text-xs sm:!px-2 sm:!py-1.5">
-          <QrCode size={13} className="shrink-0" />
-          <span className="truncate">QR</span>
-        </GlassButton>
-        <GlassButton size="sm" onClick={() => void handleCopyPhone(callTarget.phone)} className="w-full min-w-0 justify-center !rounded-xl !px-2.5 !py-2 !text-xs sm:!px-2 sm:!py-1.5">
-          {copiedPhone ? <Check size={13} className="shrink-0" /> : <Copy size={13} className="shrink-0" />}
-          <span className="truncate">{copiedPhone ? "Copied" : "Copy"}</span>
-        </GlassButton>
-        {whatsappChatHref(callTarget.phone) ? (
-          <a
-            href={whatsappChatHref(callTarget.phone)}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex w-full min-w-0 items-center justify-center gap-1.5 rounded-xl border border-[var(--glass-border-strong)] bg-[var(--glass-bg)] px-2.5 py-2 text-xs font-semibold text-[var(--text-primary)] transition hover:bg-[var(--glass-bg-hover)] sm:px-2 sm:py-1.5"
-          >
-            <MessageCircle size={13} className="shrink-0 text-emerald-400" />
-            <span className="truncate">WhatsApp</span>
-          </a>
-        ) : null}
-      </div>
-
-      {showQr ? (
-        <div className="mt-3 flex items-center gap-3 rounded-xl border border-[var(--glass-border)] bg-white p-3 text-slate-900">
-          <QRCodeSVG value={toTelHref(callTarget.phone)} size={84} />
-          <div className="text-xs">
-            <p className="font-bold">Scan with Phone Camera</p>
-            <p className="mt-0.5 text-slate-600">Opens your mobile dialer directly with {callTarget.phone}.</p>
-          </div>
-        </div>
-      ) : null}
-    </div>
+    <CallNumberHelper
+      phone={callTarget.phone}
+      altPhone={callTarget.altPhone}
+      onSendToPhone={handleSendToPhone}
+      sendingToPhone={sendingToPhone}
+    />
   ) : null;
 
   const hasChildDialog = Boolean(callTarget || deleteTarget || bulkDeleteStep > 0);
