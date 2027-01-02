@@ -608,7 +608,7 @@ const AdminLeadDetailPage = () => {
     const update = () => {
       const seconds = Math.max(0, Math.ceil((remaining - (performance.now() - started)) / 1000));
       setFinalCountdown(seconds ? `${Math.floor(seconds / 3600)}h ${Math.floor(seconds / 60) % 60}m ${seconds % 60}s remaining`
-        : finalMessage.listening === false ? "Time is up. WhatsApp is offline: Dead is decided when it reconnects." : "Time is up. Checking for a reply now…");
+        : finalMessage.listening === false ? "Time is up. WhatsApp is offline: Not Interested is decided when it reconnects." : "Time is up. Checking for a reply now…");
     };
     update();
     const timer = setInterval(update, 1000);
@@ -618,9 +618,9 @@ const AdminLeadDetailPage = () => {
   const finalMessageLine = !finalMessage ? (currentStatus === "Negative" ? "Not started. No countdown is running." : "") : {
     review: "Waiting for your Send or Don't Send. The countdown has not started.",
     queued: "Queued on WhatsApp. The countdown starts when it sends.",
-    waiting: `Sent. Waiting for a reply; ${isConverted ? "the current status" : "the lead"} moves to Dead after ${finalMessage.deadlineAt ? new Date(finalMessage.deadlineAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" }) : "the wait"}.`,
+    waiting: `Sent. Waiting for a reply; ${isConverted ? "the current status" : "the lead"} moves to Not Interested after ${finalMessage.deadlineAt ? new Date(finalMessage.deadlineAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" }) : "the wait"}.`,
     replied: finalMessage.decision ? `Replied: "${finalMessage.lastReplyText || "Message"}". Decision made.` : `Replied: "${finalMessage.lastReplyText || "Message"}". Decide in Communication → Final Message.`,
-    dead: `No reply in time. ${isConverted ? "Current status" : "Stage"} moved to Dead.`,
+    dead: `No reply in time. ${isConverted ? "Current status" : "Stage"} moved to Not Interested.`,
     "not-sent": "Not sent. No countdown is running.",
     "email-only": "Sent by email only, so no countdown runs.",
     stopped: `Stopped${finalMessage.stopReason ? `: ${finalMessage.stopReason}` : "."}`,
@@ -658,10 +658,11 @@ const AdminLeadDetailPage = () => {
     finally { setStoppingCountdown(false); }
   };
 
+  const stageChanged = followUpBadge !== currentStatus;
   const handleAddFollowUp = async (event) => {
     event.preventDefault();
-    if (!followUpNote.trim()) {
-      toast.error("Please write a follow-up note");
+    if (!followUpNote.trim() && !stageChanged) {
+      toast.error("Please write a follow-up note or choose a new stage");
       return;
     }
     try {
@@ -683,17 +684,17 @@ const AdminLeadDetailPage = () => {
       });
       const result = await response.json();
       if (!result.success) {
-        toast.error(result.message || "Failed to add follow-up");
+        toast.error(result.message || "Failed to update follow-up");
         return;
       }
-      toast.success("Follow-up added");
+      toast.success(followUpNote.trim() ? "Follow-up added" : "Stage updated");
       noticeFinalMessage(result.finalMessageNote);
       setFollowUpNote("");
       setFollowUpFile(null);
       await fetchLead();
     } catch (error) {
       console.error("Error adding follow-up:", error);
-      toast.error("Error adding follow-up");
+      toast.error("Error updating follow-up");
     } finally {
       setFollowUpSaving(false);
     }
@@ -1095,7 +1096,7 @@ const AdminLeadDetailPage = () => {
                       onKeyDown={focusNextOnEnter(followUpSubmitRef)}
                       value={followUpNote}
                       onChange={(e) => setFollowUpNote(e.target.value)}
-                      placeholder="Add a follow-up note (call summary, next step, etc.)"
+                      placeholder="Add a follow-up note (optional when changing stage)"
                       rows={3}
                       className="peer w-full rounded-2xl border border-[var(--glass-border)] bg-[var(--glass-bg)] px-4 py-2.5 text-sm text-[var(--text-primary)] outline-none transition placeholder:text-[var(--text-muted)] focus:border-[var(--glass-border-strong)] focus:bg-[var(--glass-bg-strong)]"
                     />
@@ -1112,7 +1113,11 @@ const AdminLeadDetailPage = () => {
                       className="disabled:opacity-60"
                     >
                       <MessageSquarePlus size={16} />
-                      {followUpSaving ? "Adding..." : "Add Follow-up"}
+                      {followUpSaving
+                        ? "Saving..."
+                        : !followUpNote.trim() && stageChanged
+                          ? (isConverted ? "Update Status" : "Update Stage")
+                          : "Add Follow-up"}
                     </GlassButton>
                   </div>
                 </form>
